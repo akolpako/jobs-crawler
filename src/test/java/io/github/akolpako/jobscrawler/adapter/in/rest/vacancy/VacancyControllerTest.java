@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
@@ -57,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -97,6 +99,9 @@ class VacancyControllerTest {
 
     @Autowired
     private LocateVacanciesUseCase places;
+
+    @Autowired
+    private QueryCompaniesUseCase companies;
 
     @Test
     void search_noFilters_returnsPageOfSummaries() {
@@ -276,8 +281,8 @@ class VacancyControllerTest {
         given(vacancies.find("v1")).willReturn(Optional.of(vacancy));
 
         assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"id": "v1", "company": null, "companyId": null, "role": "Senior Java Engineer", "city": null,
-                 "places": [], "remoteSpelling": null, "status": "fetched", "sources": %s, "attrs": %s, "postedAt": "2026-11-13",
+                {"id": "v1", "company": null, "postedCompany": null, "companyId": null, "role": "Senior Java Engineer",
+                 "city": null, "places": [], "remoteSpelling": null, "status": "fetched", "sources": %s, "attrs": %s, "postedAt": "2026-11-13",
                  "text": "We build payment systems in Java.", "translation": null, "filter": null, "rating": null,
                          "marks": [], "flags": [],
                  "criteriaVersion": null, "evaluatedAt": null, "rejectReason": null, "rejectLabel": null,
@@ -364,6 +369,51 @@ class VacancyControllerTest {
                         "We build payment systems.",
                         "at",
                         "2026-11-14T08:05:00Z"));
+    }
+
+    @Test
+    void search_linkedCompanyRenamed_namesTheCompanyRecord() {
+        Paging paging = new Paging(0, VacancyController.PAGE_SIZE);
+        VacancySummary summary = summaryAt("Example AG", "company-1");
+        given(vacancies.search(VacancySearch.ALL, paging)).willReturn(new ResultPage<>(List.of(summary), paging, 1));
+        given(vacancies.wordsOf(List.of(summary)))
+                .willReturn(Map.of("v1", new EvaluationWords(List.of(), List.of(), List.of(), null)));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/vacancies")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"items": [{"id": "v1", "company": "Gelbe Post AG", "companyId": "company-1"}]}""");
+    }
+
+    @Test
+    void search_noStoredCompany_namesTheSitesCompany() {
+        Paging paging = new Paging(0, VacancyController.PAGE_SIZE);
+        VacancySummary summary = summaryAt("Example AG", null);
+        given(vacancies.search(VacancySearch.ALL, paging)).willReturn(new ResultPage<>(List.of(summary), paging, 1));
+        given(vacancies.wordsOf(List.of(summary)))
+                .willReturn(Map.of("v1", new EvaluationWords(List.of(), List.of(), List.of(), null)));
+
+        assertThat(mvc.get().uri("/api/vacancies")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"items": [{"id": "v1", "company": "Example AG", "companyId": null}]}""");
+    }
+
+    @Test
+    void get_linkedCompanyRenamed_namesTheCompanyRecordAndTheSitesName() {
+        given(vacancies.find("v1"))
+                .willReturn(Optional.of(VacancyFixture.create().build()));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"company": "Gelbe Post AG", "postedCompany": "Example AG", "companyId": "company-1"}""");
+    }
+
+    @Test
+    void get_linkedCompanyDiffersInCaseOnly_hasNoPostedCompany() {
+        given(vacancies.find("v1"))
+                .willReturn(Optional.of(VacancyFixture.create().build()));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "EXAMPLE AG"));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"company": "EXAMPLE AG", "postedCompany": null, "companyId": "company-1"}""");
     }
 
     @Test
@@ -850,5 +900,28 @@ class VacancyControllerTest {
 
         assertThat(mvc.get().uri("/api/vacancies/v2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"duplicateOf": {"vacancyId": "v1", "similarity": 0.74, "kind": "doubtful"}}""");
+    }
+
+    private static VacancySummary summaryAt(String company, @Nullable String companyId) {
+        return new VacancySummary(
+                "v1",
+                company,
+                companyId,
+                "Senior Java Engineer",
+                null,
+                List.of(),
+                VacancyStatus.FETCHED,
+                List.of(SOURCE),
+                ATTRS,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                false,
+                null,
+                null);
     }
 }

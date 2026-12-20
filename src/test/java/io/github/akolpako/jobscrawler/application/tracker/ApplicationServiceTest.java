@@ -46,12 +46,14 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ApplicationServiceTest {
 
@@ -631,6 +633,27 @@ class ApplicationServiceTest {
 
             assertThat(page.page().items()).extracting(Application::id).containsExactly(ids.split(" "));
             assertThat(page.search()).isEqualTo(search.strip());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"gelbe post", "ALTE POST"})
+        void search_nameOrAliasOfTheStoredCompany(String search) {
+            storedThree();
+            Company renamed = companies.insert(CompanyFixture.create()
+                    .unsaved()
+                    .withName("Gelbe Post AG")
+                    .withAliases("Alte Post AG")
+                    .build());
+            Application posted = applications.insert(ApplicationFixture.create()
+                    .outsidePipeline()
+                    .withCompany("Example AG")
+                    .withCompanyId(Objects.requireNonNull(renamed.id()))
+                    .withLink(LINK + "/renamed")
+                    .build());
+
+            ApplicationPage page = service.page(query(ApplicationSegment.ALL, search, 0, null));
+
+            assertThat(page.page().items()).extracting(Application::id).containsExactly(posted.id());
         }
 
         @Test

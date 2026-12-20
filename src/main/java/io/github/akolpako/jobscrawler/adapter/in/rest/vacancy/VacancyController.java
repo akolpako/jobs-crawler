@@ -4,6 +4,8 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -49,16 +52,19 @@ class VacancyController {
     private final DecideUseCase decide;
     private final MergeDuplicatesUseCase duplicates;
     private final LocateVacanciesUseCase places;
+    private final QueryCompaniesUseCase companies;
 
     VacancyController(
             QueryVacanciesUseCase vacancies,
             DecideUseCase decide,
             MergeDuplicatesUseCase duplicates,
-            LocateVacanciesUseCase places) {
+            LocateVacanciesUseCase places,
+            QueryCompaniesUseCase companies) {
         this.vacancies = vacancies;
         this.decide = decide;
         this.duplicates = duplicates;
         this.places = places;
+        this.companies = companies;
     }
 
     /** Vacancies in every status, the rejected ones included; newest posting first. */
@@ -82,12 +88,15 @@ class VacancyController {
                 .map(vacancy -> new VacancyCity(vacancy.id(), vacancy.city(), vacancy.placeIds()))
                 .toList());
         Map<String, EvaluationWords> words = vacancies.wordsOf(found.items());
+        ShownCompanies shown =
+                ShownCompanies.of(companies, found.items().stream().map(VacancySummary::companyId));
         return PageResponse.of(
                 found,
                 vacancy -> VacancySummaryResponse.from(
                         vacancy,
                         located.getOrDefault(vacancy.id(), CityPlaces.UNRECOGNISED),
-                        Objects.requireNonNull(words.get(vacancy.id()), "every listed vacancy has its words")));
+                        Objects.requireNonNull(words.get(vacancy.id()), "every listed vacancy has its words"),
+                        shown));
     }
 
     /** The vacancy with its text, evaluation, notes and history. */
@@ -161,7 +170,10 @@ class VacancyController {
         String id = Objects.requireNonNull(vacancy.id(), "stored vacancy has no id");
         Map<String, CityPlaces> located =
                 places.placesOf(List.of(new VacancyCity(id, vacancy.city(), vacancy.placeIds())));
-        return VacancyDetailResponse.from(vacancy, located.getOrDefault(id, CityPlaces.UNRECOGNISED));
+        return VacancyDetailResponse.from(
+                vacancy,
+                located.getOrDefault(id, CityPlaces.UNRECOGNISED),
+                ShownCompanies.of(companies, Stream.of(vacancy.companyId())));
     }
 
     private static Vacancy change(String id, Supplier<Vacancy> change) {

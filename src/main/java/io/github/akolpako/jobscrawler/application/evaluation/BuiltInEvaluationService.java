@@ -229,6 +229,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                         .map(vacancy -> new SkippedVacancy(
                                 refusal.refused().vacancyId(),
                                 vacancy.role(),
+                                vacancy.companyId(),
                                 vacancy.company(),
                                 stage,
                                 refusal.refused().reason(),

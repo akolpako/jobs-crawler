@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
@@ -16,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A vacancy in a list: no text and no history.
  *
+ * @param company        the name of its stored company; the name the site gave while it is linked to none, and
+ *                       {@code null} when the posting hides the employer
  * @param places         the places its city stands for; empty while the spelling of the city is not recognised or
  *                       means remote work
  * @param remoteSpelling the key of the spelling of its city when it means remote work; {@code null} otherwise
@@ -61,11 +64,12 @@ record VacancySummaryResponse(
         List<String> marks,
         @Nullable Instant shortlistedAt) {
 
-    static VacancySummaryResponse from(VacancySummary vacancy, CityPlaces places, EvaluationWords words) {
+    static VacancySummaryResponse from(
+            VacancySummary vacancy, CityPlaces places, EvaluationWords words, ShownCompanies companies) {
         Rating rating = vacancy.rating();
         return new VacancySummaryResponse(
                 vacancy.id(),
-                vacancy.company(),
+                companies.nameOf(vacancy.companyId(), vacancy.company()),
                 vacancy.companyId(),
                 vacancy.role(),
                 vacancy.city(),

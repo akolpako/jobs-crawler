@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.config.source.SourceBadgeBody;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import java.util.List;
@@ -24,7 +25,8 @@ public record PipelineResponse(
         int openVacancies,
         List<FunnelStepBody> funnel) {
 
-    public static PipelineResponse from(Pipeline pipeline) {
+    /** @param companies the names of the companies of the vacancies the attention lists */
+    public static PipelineResponse from(Pipeline pipeline, ShownCompanies companies) {
         Pipeline.Collect collect = pipeline.collect();
         Pipeline.Evaluate evaluate = pipeline.evaluate();
         Pipeline.ReviewStage review = pipeline.review();
@@ -86,7 +88,9 @@ public record PipelineResponse(
                         applied.waitingForAgent(),
                         applied.total(),
                         applied.thisMonth()),
-                pipeline.attention().stream().map(AttentionBody::from).toList(),
+                pipeline.attention().stream()
+                        .map(attention -> AttentionBody.from(attention, companies))
+                        .toList(),
                 pipeline.openVacancies(),
                 pipeline.funnel().steps().stream().map(FunnelStepBody::from).toList());
     }

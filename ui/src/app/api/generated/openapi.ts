@@ -3054,6 +3054,7 @@ export interface components {
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             /** Format: date */
             readonly postedAt: string | null;
+            readonly postedCompany: string | null;
             readonly preparation: components["schemas"]["PreparationBody"] | null;
             readonly rating: components["schemas"]["RatingBody"] | null;
             readonly rejectLabel: string | null;

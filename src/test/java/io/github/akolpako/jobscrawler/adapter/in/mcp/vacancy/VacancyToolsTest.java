@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.RelatedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.place.CountSpellingsUseCase;
@@ -93,6 +94,9 @@ class VacancyToolsTest {
 
     @Autowired
     private TranslateUseCase translate;
+
+    @Autowired
+    private QueryCompaniesUseCase companies;
 
     private McpCalls mcp;
 
@@ -413,6 +417,15 @@ class VacancyToolsTest {
     }
 
     @Test
+    void get_linkedCompanyRenamed_namesTheCompanyRecordAndTheSitesName() {
+        given(query.find("v1")).willReturn(Optional.of(VacancyFixture.create().build()));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1"))).containsJson("""
+                {"company": "Gelbe Post AG", "postedCompany": "Example AG", "companyId": "company-1"}""");
+    }
+
+    @Test
     void get_closedUnseen_answersItsReason() {
         given(query.find("v1"))
                 .willReturn(Optional.of(VacancyFixture.create().closedUnseen().build()));
@@ -562,7 +575,7 @@ class VacancyToolsTest {
                  "lists": [
                    {"key": "green", "name": "Green", "rule": "Score 80 to 100", "count": 0, "rows": []},
                    {"key": "watch", "name": "Watch list", "rule": "Companies on the watch list", "count": 1,
-                    "rows": [{"id": "v1", "role": "Senior Software Engineer", "company": "Example AG",
+                    "rows": [{"id": "v1", "role": "Senior Software Engineer", "company": "Example Post AG",
                               "companyId": "company-1", "city": "Bern", "postedAt": "2026-11-13",
                               "sources": [{"source": "jobsch",
                                            "url": "https://www.jobs.ch/en/vacancies/detail/a1/",

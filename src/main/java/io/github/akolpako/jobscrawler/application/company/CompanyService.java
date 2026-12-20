@@ -18,10 +18,14 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -162,6 +166,16 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
     @Override
     public List<Company> list() {
         return companies.findAll();
+    }
+
+    @Override
+    public Map<String, String> namesOf(Collection<String> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return companies.findByIds(ids).stream()
+                .collect(Collectors.toMap(
+                        company -> Objects.requireNonNull(company.id(), "stored company has no id"), Company::name));
     }
 
     private void change(

@@ -952,6 +952,7 @@ class PipelineServiceTest {
             assertThat(service.pipeline().attention())
                     .containsExactly(new ClosedInPreparation(
                             closed.id(),
+                            "company-1",
                             "Example AG",
                             "Senior Software Engineer",
                             closed.history().getLast().at()));

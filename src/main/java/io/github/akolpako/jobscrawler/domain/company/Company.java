@@ -180,7 +180,8 @@ public record Company(
 
     /**
      * This company with what the user changes in it: the name, aliases, block, watch and target. What the agent
-     * found stays.
+     * found stays. A new name keeps the old one as an alias, so the next card with it still finds this company; an
+     * alias equal to the new name is dropped.
      *
      * @param version the version the user read, which the write is checked against
      */
@@ -188,7 +189,7 @@ public record Company(
         return new Company(
                 id,
                 edit.name(),
-                edit.aliases(),
+                aliasesBeside(edit.name(), Stream.concat(edit.aliases().stream(), Stream.of(name))),
                 edit.blocked(),
                 edit.watched(),
                 edit.target(),
@@ -208,11 +209,10 @@ public record Company(
      * postings of both may bring one: the other's picture goes with the other.
      */
     public Company mergedWith(Company other) {
-        List<String> merged = new ArrayList<>(aliases);
-        Stream.concat(Stream.of(other.name), other.aliases.stream())
-                .filter(alias -> !alias.equalsIgnoreCase(name)
-                        && merged.stream().noneMatch(known -> known.equalsIgnoreCase(alias)))
-                .forEach(merged::add);
+        List<String> merged = aliasesBeside(
+                name,
+                Stream.of(aliases.stream(), Stream.of(other.name), other.aliases.stream())
+                        .flatMap(s -> s));
         LocalDate wait = reapplyAfter;
         LocalDate otherWait = other.reapplyAfter;
         if (wait == null || (otherWait != null && otherWait.isAfter(wait))) {
@@ -236,6 +236,18 @@ public record Company(
                 wait,
                 logo.stored() ? logo : CompanyLogo.NONE,
                 version);
+    }
+
+    /** The {@code candidates} in their order, without {@code name} and without repeats, case ignored. */
+    private static List<String> aliasesBeside(String name, Stream<String> candidates) {
+        List<String> aliases = new ArrayList<>();
+        for (String candidate : candidates.toList()) {
+            if (!candidate.equalsIgnoreCase(name)
+                    && aliases.stream().noneMatch(known -> known.equalsIgnoreCase(candidate))) {
+                aliases.add(candidate);
+            }
+        }
+        return aliases;
     }
 
     /** Whether {@code otherName} is this company's name or one of its aliases. */

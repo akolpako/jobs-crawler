@@ -239,4 +239,71 @@ class CompanyTest {
 
         assertThat(keep.mergedWith(other).aliases()).containsExactly("Example", "Beispiel");
     }
+
+    @Nested
+    class UserFields {
+
+        private static CompanyEdit renamedTo(String name, String... aliases) {
+            return new CompanyEdit(name, List.of(aliases), null, false, null);
+        }
+
+        @Test
+        void withUserFields_newName_keepsOldNameAsAlias() {
+            Company company = CompanyFixture.create()
+                    .withName("Example Post AG")
+                    .withAliases("Muster Post")
+                    .build();
+
+            Company renamed = company.withUserFields(renamedTo("Gelbe Post AG", "Muster Post"), 0L);
+
+            assertThat(renamed.aliases()).containsExactly("Muster Post", "Example Post AG");
+        }
+
+        @Test
+        void withUserFields_nameChangedInCaseOnly_addsNoAlias() {
+            Company company =
+                    CompanyFixture.create().withName("Example Post AG").build();
+
+            Company renamed = company.withUserFields(renamedTo("EXAMPLE POST AG"), 0L);
+
+            assertThat(renamed.aliases()).isEmpty();
+        }
+
+        @Test
+        void withUserFields_renamedBack_keepsTheSecondNameOnly() {
+            Company company =
+                    CompanyFixture.create().withName("Example Post AG").build();
+            Company renamed = company.withUserFields(renamedTo("Gelbe Post AG"), 0L);
+
+            Company back = renamed.withUserFields(renamedTo("Example Post AG", "Example Post AG"), 1L);
+
+            assertThat(back.aliases()).containsExactly("Gelbe Post AG");
+        }
+
+        @Test
+        void withUserFields_renamedToOwnAlias_swapsNameAndAlias() {
+            Company company = CompanyFixture.create()
+                    .withName("Example Post AG")
+                    .withAliases("Gelbe Post")
+                    .build();
+
+            Company renamed = company.withUserFields(renamedTo("gelbe post", "Gelbe Post"), 0L);
+
+            assertThat(renamed)
+                    .extracting(Company::name, Company::aliases)
+                    .containsExactly("gelbe post", List.of("Example Post AG"));
+        }
+
+        @Test
+        void withUserFields_sameNameWithoutAlias_letsTheAliasGo() {
+            Company company = CompanyFixture.create()
+                    .withName("Example Post AG")
+                    .withAliases("Gelbe Post AG")
+                    .build();
+
+            Company saved = company.withUserFields(renamedTo("Example Post AG"), 0L);
+
+            assertThat(saved.aliases()).isEmpty();
+        }
+    }
 }

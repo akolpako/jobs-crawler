@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpViews;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.RelatedVacancy;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
@@ -14,6 +15,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A vacancy with everything stored about it.
  *
+ * @param company     the name of its stored company; the one the site gave while it has none
+ * @param postedCompany the name the site gave, when it differs from {@code company} beyond case; {@code null} otherwise
  * @param duplicateOf the earlier vacancy it may repeat; {@code null} when there is none
  * @param watched     the vacancy is on the watch list
  * @param mergedInto  the vacancy it is merged into; {@code null} unless {@code merged}
@@ -28,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 record VacancyView(
         String id,
         @Nullable String company,
+        @Nullable String postedCompany,
         @Nullable String companyId,
         String role,
         @Nullable String city,
@@ -55,11 +59,13 @@ record VacancyView(
         List<GroupMemberView> group,
         String language) {
 
-    static VacancyView from(Vacancy vacancy, List<RelatedVacancy> group, MainLanguage language) {
+    static VacancyView from(
+            Vacancy vacancy, List<RelatedVacancy> group, ShownCompanies companies, MainLanguage language) {
         Evaluation evaluation = vacancy.evaluation();
         return new VacancyView(
                 McpViews.idOf(vacancy),
-                vacancy.company(),
+                companies.nameOf(vacancy.companyId(), vacancy.company()),
+                companies.postedOf(vacancy.companyId(), vacancy.company()),
                 vacancy.companyId(),
                 vacancy.role(),
                 vacancy.city(),

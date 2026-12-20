@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyView;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.place.PlaceView;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
@@ -30,7 +31,7 @@ record BatchView(
         List<PlaceView> knownPlaces,
         String language) {
 
-    static BatchView from(Batch batch, LocalDate today, MainLanguage language) {
+    static BatchView from(Batch batch, ShownCompanies companies, LocalDate today, MainLanguage language) {
         Criteria criteria = batch.criteria().criteria();
         int version = batch.criteria().version();
         Object stageCriteria = switch (batch.stage()) {
@@ -42,7 +43,9 @@ record BatchView(
                 McpKeys.of(batch.stage()),
                 batch.leasedUntil(),
                 stageCriteria,
-                batch.vacancies().stream().map(BatchVacancyView::from).toList(),
+                batch.vacancies().stream()
+                        .map(vacancy -> BatchVacancyView.from(vacancy, companies))
+                        .toList(),
                 batch.companies().stream()
                         .map(company -> CompanyView.from(company, today))
                         .toList(),

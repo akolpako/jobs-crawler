@@ -10,11 +10,13 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
@@ -59,6 +61,9 @@ class MongoVacancyFinderTest {
     private MongoVacancyRepository repository;
 
     @Autowired
+    private MongoCompanyRepository companies;
+
+    @Autowired
     private MongoOperations mongo;
 
     private Vacancy storedAsIs(VacancyFixture fixture) {
@@ -85,6 +90,27 @@ class MongoVacancyFinderTest {
         vacancy.attachText("We build payment systems in Java.", Attrs.NONE, NOW);
         repository.update(vacancy);
         return vacancy;
+    }
+
+    private void postedByRenamedCompany() {
+        Company company = companies.insert(CompanyFixture.create()
+                .unsaved()
+                .withName("Gelbe Post AG")
+                .withAliases("Alte Post AG")
+                .build());
+        repository.insert(Vacancy.discover(
+                VacancyCardFixture.create()
+                        .withExternalId("a1")
+                        .withRole("Java Engineer")
+                        .withCompany("Example AG")
+                        .build(),
+                RULES,
+                company.id(),
+                NOW));
+        stored(VacancyCardFixture.create()
+                .withExternalId("a2")
+                .withRole("Kotlin Engineer")
+                .withCompany("Sample SA"));
     }
 
     private List<String> roles(VacancySearch search) {
@@ -564,6 +590,16 @@ class MongoVacancyFinderTest {
                 .toList();
 
         assertThat(companies).containsExactly("Sample SA");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"gelbe post", "ALTE POST"})
+    void search_byNameOrAliasOfTheLinkedCompany_returnsItsVacancies(String text) {
+        postedByRenamedCompany();
+
+        List<String> roles = roles(new VacancySearch(Set.of(), null, text));
+
+        assertThat(roles).containsExactly("Java Engineer");
     }
 
     @Test

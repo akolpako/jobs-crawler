@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationAnchor;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPage;
@@ -37,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jspecify.annotations.Nullable;
@@ -75,6 +77,9 @@ class ApplicationControllerTest {
 
     @Autowired
     private TrackApplicationsUseCase applications;
+
+    @Autowired
+    private QueryCompaniesUseCase companies;
 
     private static ApplicationFixture brisago() {
         return ApplicationFixture.create()
@@ -144,6 +149,18 @@ class ApplicationControllerTest {
 
     @Nested
     class Listing {
+
+        @Test
+        void list_companyRenamed_namesTheCompanyRecord() {
+            given(applications.page(any())).willReturn(pageOf(BRISAGO, null, null));
+            given(companies.namesOf(Set.of("c1"))).willReturn(Map.of("c1", "Gelbe Post AG"));
+
+            assertThat(mvc.get().uri("/api/applications"))
+                    .hasStatusOk()
+                    .bodyJson()
+                    .isLenientlyEqualTo("""
+                    {"items": [{"id": "a1", "company": "Gelbe Post AG", "companyId": "c1"}]}""");
+        }
 
         @Test
         void list_stored_returnsPageWithNumbers() {
@@ -360,6 +377,16 @@ class ApplicationControllerTest {
 
     @Nested
     class Update {
+
+        @Test
+        void update_companyRenamed_answersWithTheCompanyRecordsName() {
+            given(applications.update("a1", INTERVIEW_TODAY, 3L)).willReturn(in(ApplicationStatus.OFFER));
+            given(companies.namesOf(Set.of("c1"))).willReturn(Map.of("c1", "Gelbe Post AG"));
+
+            assertThat(patch("""
+                    {"version": 3, "event": {"status": "interview"}}""")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                            {"id": "a1", "company": "Gelbe Post AG", "companyId": "c1"}""");
+        }
 
         @Test
         void update_eventAndFields_returnsChangedApplication() {

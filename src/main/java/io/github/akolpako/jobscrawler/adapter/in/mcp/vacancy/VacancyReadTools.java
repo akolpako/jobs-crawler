@@ -3,8 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
-import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
-import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
@@ -38,22 +36,15 @@ public class VacancyReadTools {
             .toList();
 
     private final QueryVacanciesUseCase query;
-    private final QueryDuplicatesUseCase duplicates;
     private final ToolResults results;
-    private final MainLanguageQuery language;
     private final SearchAnswers answers;
+    private final VacancyViews views;
 
-    VacancyReadTools(
-            QueryVacanciesUseCase query,
-            QueryDuplicatesUseCase duplicates,
-            ToolResults results,
-            MainLanguageQuery language,
-            SearchAnswers answers) {
+    VacancyReadTools(QueryVacanciesUseCase query, ToolResults results, SearchAnswers answers, VacancyViews views) {
         this.query = query;
-        this.duplicates = duplicates;
         this.results = results;
-        this.language = language;
         this.answers = answers;
+        this.views = views;
     }
 
     @McpTool(
@@ -118,11 +109,7 @@ public class VacancyReadTools {
                             openWorldHint = false))
     CallToolResult get(@McpToolParam(description = "The vacancy id") String id) {
         return results.call(
-                "vacancy_get",
-                () -> VacancyView.from(
-                        query.find(id).orElseThrow(() -> new UnknownVacancyException(id)),
-                        duplicates.related(id),
-                        language.mainLanguage()));
+                "vacancy_get", () -> views.of(query.find(id).orElseThrow(() -> new UnknownVacancyException(id)), id));
     }
 
     private static Set<VacancyStatus> statuses(@Nullable List<String> keys) {

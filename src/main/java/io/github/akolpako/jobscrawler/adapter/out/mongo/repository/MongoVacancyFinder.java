@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.Keys;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.bson.Document;
@@ -136,7 +138,7 @@ public class MongoVacancyFinder implements VacancyFinder {
                 : Sort.by(Sort.Order.desc("rating.score")).and(newest);
     }
 
-    private static Criteria criteria(VacancySearch search) {
+    private Criteria criteria(VacancySearch search) {
         List<Criteria> parts = new ArrayList<>();
         if (!search.statuses().isEmpty()) {
             parts.add(
@@ -166,14 +168,35 @@ public class MongoVacancyFinder implements VacancyFinder {
         if (search.untranslated()) {
             parts.add(where("translation").exists(false));
         }
-        String text = search.text();
-        if (text != null && !text.isBlank()) {
-            Pattern part =
-                    Pattern.compile(Pattern.quote(text.strip()), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            parts.add(new Criteria()
-                    .orOperator(where("role").regex(part), where("company").regex(part)));
-        }
+        byText(search.text()).ifPresent(parts::add);
         return parts.isEmpty() ? new Criteria() : new Criteria().andOperator(parts);
+    }
+
+    /**
+     * The role or the site's company name holds the text, or the vacancy is linked to a company whose name or an alias
+     * holds it: a renamed company is found by its new name and by the old one.
+     */
+    private Optional<Criteria> byText(@Nullable String text) {
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        Pattern part = Pattern.compile(Pattern.quote(text.strip()), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        List<String> companyIds = mongo
+                .find(
+                        Query.query(new Criteria()
+                                .orOperator(
+                                        where("name").regex(part),
+                                        where("aliases").regex(part))),
+                        CompanyDocument.class)
+                .stream()
+                .map(CompanyDocument::id)
+                .filter(Objects::nonNull)
+                .toList();
+        return Optional.of(new Criteria()
+                .orOperator(
+                        where("role").regex(part),
+                        where("company").regex(part),
+                        where("companyId").in(companyIds)));
     }
 
     /** A band leaves out the vacancies on the watch list, which make the watch group with their ratings. */

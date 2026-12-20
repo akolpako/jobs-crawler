@@ -2,7 +2,10 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -19,16 +22,20 @@ import org.springframework.web.bind.annotation.RestController;
 class SkippedVacancyController {
 
     private final RunBuiltInEvaluationUseCase builtIn;
+    private final QueryCompaniesUseCase companies;
 
-    SkippedVacancyController(RunBuiltInEvaluationUseCase builtIn) {
+    SkippedVacancyController(RunBuiltInEvaluationUseCase builtIn, QueryCompaniesUseCase companies) {
         this.builtIn = builtIn;
+        this.companies = companies;
     }
 
     /** Latest refusal first; the same vacancies {@code builtIn.skipped} of the pipeline counts. */
     @GetMapping
     List<SkippedVacancyResponse> list() {
-        return builtIn.skippedVacancies().stream()
-                .map(SkippedVacancyResponse::from)
+        List<SkippedVacancy> skipped = builtIn.skippedVacancies();
+        ShownCompanies shown = ShownCompanies.of(companies, skipped.stream().map(SkippedVacancy::companyId));
+        return skipped.stream()
+                .map(vacancy -> SkippedVacancyResponse.from(vacancy, shown))
                 .toList();
     }
 

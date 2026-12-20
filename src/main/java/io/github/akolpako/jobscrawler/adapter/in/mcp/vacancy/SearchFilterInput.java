@@ -21,7 +21,9 @@ record SearchFilterInput(
         @JsonPropertyDescription("Source id, for example jobsch") @Nullable
         String source,
 
-        @JsonPropertyDescription("Part of the role or the company, case ignored") @Nullable
+        @JsonPropertyDescription(
+                "Part of the role or the company, a name or an alias of the stored company included, case ignored")
+        @Nullable
         String q,
 
         @JsonPropertyDescription(

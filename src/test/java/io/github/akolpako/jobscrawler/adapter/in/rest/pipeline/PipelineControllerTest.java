@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +52,9 @@ class PipelineControllerTest {
 
     @Autowired
     private StatsUseCase stats;
+
+    @Autowired
+    private QueryCompaniesUseCase companies;
 
     @BeforeEach
     void standTheCalendar() {
@@ -184,6 +189,30 @@ class PipelineControllerTest {
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "places_waiting", "unrecognisedPlaces": 3, "duplicatePlaces": 1,
                                 "waiting": null}]}""");
+    }
+
+    @Test
+    void pipeline_closedInPreparationAtRenamedCompany_namesTheCompanyRecord() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(new Pipeline.ClosedInPreparation(
+                                "v1",
+                                "company-1",
+                                "Example AG",
+                                "Senior Software Engineer",
+                                HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
+                        0,
+                        NO_FUNNEL));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"attention": [{"kind": "closed_in_preparation", "vacancyId": "v1", "company": "Gelbe Post AG",
+                                "role": "Senior Software Engineer"}]}""");
     }
 
     @Test

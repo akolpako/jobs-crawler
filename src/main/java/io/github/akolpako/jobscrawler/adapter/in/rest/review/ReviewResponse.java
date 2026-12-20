@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.review;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.run.RunResponse;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import java.util.List;
@@ -23,15 +24,18 @@ record ReviewResponse(
         List<RunResponse> lastCollects,
         ReviewApplicationsBody applications) {
 
-    /** @param places what the city of each vacancy of the lists stands for, by vacancy id */
-    static ReviewResponse from(Review review, Map<String, CityPlaces> places) {
+    /**
+     * @param places    what the city of each vacancy of the lists stands for, by vacancy id
+     * @param companies the names of the companies of the vacancies of the lists
+     */
+    static ReviewResponse from(Review review, Map<String, CityPlaces> places, ShownCompanies companies) {
         return new ReviewResponse(
                 review.criteriaVersion(),
                 Stream.concat(
-                                review.lists().stream().map(list -> ReviewListBody.from(list, places)),
+                                review.lists().stream().map(list -> ReviewListBody.from(list, places, companies)),
                                 Stream.of(
-                                        ReviewListBody.from(review.duplicates(), places),
-                                        ReviewListBody.from(review.rejected(), places)))
+                                        ReviewListBody.from(review.duplicates(), places, companies),
+                                        ReviewListBody.from(review.rejected(), places, companies)))
                         .toList(),
                 review.duplicates().threshold(),
                 review.lastCollects().stream().map(RunResponse::from).toList(),

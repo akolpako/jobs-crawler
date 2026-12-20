@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
@@ -15,6 +16,8 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -31,6 +34,9 @@ class SkippedVacancyControllerTest {
     @Autowired
     private RunBuiltInEvaluationUseCase builtIn;
 
+    @Autowired
+    private QueryCompaniesUseCase companies;
+
     @Test
     void list_skipped_answersWithReasonStageAndRun() {
         given(builtIn.skippedVacancies())
@@ -38,6 +44,7 @@ class SkippedVacancyControllerTest {
                         new SkippedVacancy(
                                 "v1",
                                 "Senior Java Engineer",
+                                null,
                                 "Example Systems AG",
                                 RunStage.RATING,
                                 "Vacancy v1: the answer gave nothing for it",
@@ -46,6 +53,7 @@ class SkippedVacancyControllerTest {
                         new SkippedVacancy(
                                 "v2",
                                 "Platform Engineer",
+                                null,
                                 null,
                                 RunStage.FILTER,
                                 "Vacancy v2: bad role",
@@ -62,6 +70,27 @@ class SkippedVacancyControllerTest {
                          {"vacancyId": "v2", "title": "Platform Engineer", "company": null,
                           "stage": "filter", "reason": "Vacancy v2: bad role", "runId": "r1",
                           "refusedAt": "2026-12-05T09:00:00Z"}]""");
+    }
+
+    @Test
+    void list_skippedAtRenamedCompany_namesTheCompanyRecord() {
+        given(builtIn.skippedVacancies())
+                .willReturn(List.of(new SkippedVacancy(
+                        "v1",
+                        "Senior Java Engineer",
+                        "company-1",
+                        "Example Systems AG",
+                        RunStage.RATING,
+                        "Vacancy v1: the answer gave nothing for it",
+                        "r2",
+                        REFUSED_AT)));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/evaluation/skipped"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                [{"vacancyId": "v1", "company": "Gelbe Post AG"}]""");
     }
 
     @Test

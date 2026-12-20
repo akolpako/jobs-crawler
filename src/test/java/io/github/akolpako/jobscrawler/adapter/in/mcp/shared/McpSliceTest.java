@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.config.TitleRulesTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.cv.CvTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.duplicate.DuplicateTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.BatchViews;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationGuideTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.FilterSchemaRefusals;
@@ -16,6 +17,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.tracker.ApplicationTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.SearchAnswers;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyViews;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
@@ -77,11 +79,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             ToolResults.class,
             CollectTools.class,
             EvaluationTools.class,
+            BatchViews.class,
             FilterSchemaRefusals.class,
             EvaluationGuideTools.class,
             VacancyTools.class,
             VacancyReadTools.class,
             SearchAnswers.class,
+            VacancyViews.class,
             DuplicateTools.class,
             ReviewTools.class,
             CompanyTools.class,

@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.AttrsBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.JudgedRuleBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancyPlaceBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancySourceBody;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review.DuplicatePair;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review.ReviewRow;
 import io.github.akolpako.jobscrawler.domain.company.Company;
@@ -21,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A vacancy waiting for the user's decision, or one the user rejected lately.
  *
- * @param company  {@code null} when the posting hides the employer
+ * @param company  the name of its stored company; the name the site gave while it is linked to none, and
+ *                 {@code null} when the posting hides the employer
  * @param places   the places its city stands for; empty while the spelling of the city is not recognised or means
  *                 remote work
  * @param remoteSpelling the key of the spelling of its city when it means remote work; {@code null} otherwise
@@ -63,16 +65,20 @@ record ReviewRowBody(
         @Nullable DuplicateBody duplicate,
         @Nullable RejectionBody rejection) {
 
-    /** @param places what the city of each vacancy stands for, by vacancy id */
-    static ReviewRowBody from(ReviewRow row, Map<String, CityPlaces> places) {
-        return from(row, places, null);
+    /**
+     * @param places    what the city of each vacancy stands for, by vacancy id
+     * @param companies the names of the companies of the vacancies
+     */
+    static ReviewRowBody from(ReviewRow row, Map<String, CityPlaces> places, ShownCompanies companies) {
+        return from(row, places, companies, null);
     }
 
     /** A row of the possible duplicates: the later vacancy with the earlier one, no rating parts. */
-    static ReviewRowBody from(DuplicatePair pair, Map<String, CityPlaces> places) {
+    static ReviewRowBody from(DuplicatePair pair, Map<String, CityPlaces> places, ShownCompanies companies) {
         return from(
                 new ReviewRow(pair.vacancy(), null, List.of(), List.of(), List.of(), List.of()),
                 places,
+                companies,
                 DuplicateBody.from(pair, placesOf(pair.original(), places)));
     }
 
@@ -83,7 +89,10 @@ record ReviewRowBody(
     }
 
     private static ReviewRowBody from(
-            ReviewRow row, Map<String, CityPlaces> places, @Nullable DuplicateBody duplicate) {
+            ReviewRow row,
+            Map<String, CityPlaces> places,
+            ShownCompanies companies,
+            @Nullable DuplicateBody duplicate) {
         Vacancy vacancy = row.vacancy();
         CityPlaces located = placesOf(vacancy, places);
         Rating rating = vacancy.evaluation().findRating().orElse(null);
@@ -92,7 +101,7 @@ record ReviewRowBody(
         return new ReviewRowBody(
                 Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
                 vacancy.role(),
-                vacancy.company(),
+                companies.nameOf(vacancy.companyId(), vacancy.company()),
                 vacancy.companyId(),
                 vacancy.city(),
                 VacancyPlaceBody.listOf(located),

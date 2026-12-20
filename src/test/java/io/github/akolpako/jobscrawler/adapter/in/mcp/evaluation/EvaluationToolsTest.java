@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
 import io.github.akolpako.jobscrawler.adapter.out.model.Schemas;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
@@ -102,6 +103,9 @@ class EvaluationToolsTest {
     @Autowired
     private EvaluationTools tools;
 
+    @Autowired
+    private QueryCompaniesUseCase companies;
+
     private static final RuleBreach EMPLOYMENT = FilterResultFixture.rule("employment", "Contract for 6 months");
     private static final RuleBreach LANGUAGE = FilterResultFixture.rule("language", "German C1");
 
@@ -143,6 +147,24 @@ class EvaluationToolsTest {
                         .get("criteria")
                         .has("plus"))
                 .isFalse();
+    }
+
+    @Test
+    void nextBatch_companyRenamed_namesTheCompanyRecord() {
+        Batch batch = new Batch(
+                "b1",
+                EvaluationStage.FILTER,
+                LEASED_UNTIL,
+                CRITERIA,
+                List.of(VacancyFixture.create().fetched().build()),
+                List.of(),
+                SpellingBatch.NONE);
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 5, null)).willReturn(Optional.of(batch));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5)))
+                .containsJson("""
+                {"vacancies": [{"id": "v1", "company": "Gelbe Post AG", "companyId": "company-1"}]}""");
     }
 
     @Test

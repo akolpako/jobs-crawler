@@ -51,9 +51,10 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **The interface, the API and MCP**
 
 - The app opens with a short onboarding. It speaks English, German and Russian, has a light and a dark theme, and fits a phone.
-- An agent works through the [MCP tools](docs/mcp.md); for Claude Code there is [the /jobs skill](docs/skill.md). Programs can use the [REST API](docs/api.md).
+- An agent works through the [MCP tools](docs/mcp.md); for Claude Code there is [the /jobs skill](docs/skill.md), whose report takes its numbers from the server and lists the first 10 of a long red band. Programs can use the [REST API](docs/api.md).
 
 ### Updating
 
 - A new installation has nothing to do. For every later version, take a backup first and then move to the newest tag: [Update](README.md#update) in the README.
 - If you set `jobs.linkedin.curl.target` (`JOBS_LINKEDIN_CURL_TARGET`) by hand, set it to `chrome154` or remove it, so that the profile and the headers name the same Chrome.
+- If you copied the /jobs skill and its agents rather than linked them, make the copy again after an update: [the /jobs skill](docs/skill.md).

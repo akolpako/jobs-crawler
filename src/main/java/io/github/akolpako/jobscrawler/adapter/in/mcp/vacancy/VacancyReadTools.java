@@ -12,14 +12,17 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
+import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
@@ -31,6 +34,11 @@ import org.springframework.stereotype.Component;
 public class VacancyReadTools {
 
     static final int PAGE_SIZE = 50;
+
+    private static final List<String> GROUPS = Stream.concat(
+                    Arrays.stream(Band.values()).map(Band::key),
+                    Stream.of(VacancySearch.WATCH_GROUP, VacancySearch.RATED_GROUP))
+            .toList();
 
     private final QueryVacanciesUseCase query;
     private final CountSpellingsUseCase spellings;
@@ -59,7 +67,10 @@ public class VacancyReadTools {
                             + " per page. Each item carries the keys of the hard rules that filtered it out (rules), of the agent's marks (marks, other for its own words) and of the system flags (flags, such as quote_not_found). Statuses: discovered, title_rejected, fetched, passed, "
                             + "filtered, new, shortlisted, preparing, rejected, prepared, applied, closed. To check what one evaluation filtered "
                             + "out, pass status filtered and evaluatedSince with the moment it started. To find rated vacancies that still "
-                            + "need a translation, pass status new and untranslated true. placesWaiting counts the spellings of places "
+                            + "need a translation, pass status new and untranslated true. To count what one evaluation "
+                            + "rated, take total with evaluatedSince and group: rated for all of them, green, yellow or "
+                            + "red for a band, watch for the watch list; a band leaves out the watch list, so the bands "
+                            + "and watch add up to rated; with a band or watch the best score comes first. placesWaiting counts the spellings of places "
                             + "waiting for the filter agent, which marks them in step 2a besides fetched vacancies; those a batch holds "
                             + "now count too. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.",
             annotations =
@@ -73,13 +84,14 @@ public class VacancyReadTools {
                     SearchFilterInput filter,
             @McpToolParam(description = "Zero-based page; default 0", required = false) @Nullable Integer page) {
         return results.call("vacancies_search", () -> {
-            SearchFilterInput given = filter == null ? new SearchFilterInput(null, null, null, null, null) : filter;
+            SearchFilterInput given =
+                    filter == null ? new SearchFilterInput(null, null, null, null, null, null) : filter;
             VacancySearch search = new VacancySearch(
                     statuses(given.status()),
                     blankToNull(given.source()),
                     blankToNull(given.q()),
                     instant(given.evaluatedSince()),
-                    null,
+                    group(given.group()),
                     null,
                     null,
                     null,
@@ -127,6 +139,14 @@ public class VacancyReadTools {
             keys.forEach(key -> statuses.add(McpKeys.parse(VacancyStatus.class, key, "status")));
         }
         return statuses;
+    }
+
+    private static @Nullable String group(@Nullable String value) {
+        String group = blankToNull(value);
+        if (group != null && !GROUPS.contains(group)) {
+            throw new InvalidValueException(McpRefusal.UNKNOWN_KEY.with("group", group, GROUPS.toString()));
+        }
+        return group;
     }
 
     private static @Nullable Instant instant(@Nullable String value) {

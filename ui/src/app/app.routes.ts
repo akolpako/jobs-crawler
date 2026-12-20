@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { pageTitle } from './routing/page-title';
 import { discardUnsavedChanges } from './routing/unsaved-changes';
+import { evaluateViewAddress } from './evaluate/evaluate-views';
 import { appWhenConfigured, onboardingWhenNeeded } from './onboarding/onboarding-gate';
 
 /** The screens of the app inside the shell. */
@@ -47,6 +48,7 @@ export const screens: Routes = [
     title: pageTitle((t) => t.screens.evaluate),
     loadComponent: () => import('./evaluate/evaluate-page').then((m) => m.EvaluatePage),
   },
+  { path: 'evaluate/:view', redirectTo: evaluateViewAddress },
   {
     path: 'review',
     title: pageTitle((t) => t.screens.review),

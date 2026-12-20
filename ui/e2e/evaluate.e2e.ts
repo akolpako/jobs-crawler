@@ -217,6 +217,17 @@ for (const look of ['light', 'dark', 'phone'] as const) {
   });
 }
 
+test.describe('Evaluate, typed address', () => {
+  test('/evaluate/runs opens the runs of the evaluation', async ({ page }) => {
+    await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
+    await page.request.post(`${SERVER}/e2e/agent-runs`);
+    await page.goto('/evaluate/runs');
+
+    await expect(screen(page).pane.locator('app-kv').first()).toContainText('37 taken');
+    await expect(page).toHaveURL(/\/evaluate\?view=runs$/);
+  });
+});
+
 test.describe('Evaluate, structure', () => {
   test('keeps the parts of the rated rows and the pane', async ({ page }) => {
     const { current, rows, pane } = screen(page);

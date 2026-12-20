@@ -18,9 +18,8 @@ import { RatedView } from './rated-view';
 import { EvaluationRunsView } from './runs-view';
 import { WaitingView } from './waiting-view';
 import { shownOnce } from '../shared/shown-once';
+import { EVALUATE_VIEWS, EvaluateView } from './evaluate-views';
 
-export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'runs';
-const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'runs'];
 /** The dot of a band among the chips on a phone. */
 const BAND_DOTS: Readonly<Record<string, string>> = {
   green: 'var(--plus)',
@@ -130,7 +129,7 @@ export class EvaluatePage {
   /** The skipped vacancies are a mark inside To evaluate: an old link to their list opens it. */
   protected readonly current = computed<EvaluateView>(() => {
     const view = this.view() === 'skipped' ? 'waiting' : (this.view() as EvaluateView);
-    return VIEWS.includes(view) ? view : 'waiting';
+    return EVALUATE_VIEWS.includes(view) ? view : 'waiting';
   });
   protected readonly selected = computed(() => {
     const key = this.key();

@@ -36,6 +36,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **Reviewing and applying**
 
 - Review shows each vacancy with the reasons for its score. You shortlist it, or reject it with a reason.
+- A translated vacancy text says that quotes are marked in the original only when one is.
 - Applied keeps a timeline of each application and reminds you to follow up after 14 quiet days. The app never applies or writes to anyone for you.
 - A company brief is plain text, paragraphs and lists: Markdown signs in it, also in a brief stored before, are not shown.
 - Evaluate → Runs says how many vacancies of an agent run passed or were rated and how many were filtered out. Answers of the agent that the server sent back are folded behind one line, and are shown as errors only when the run failed.

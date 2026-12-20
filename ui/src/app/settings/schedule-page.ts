@@ -87,7 +87,8 @@ export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule
 
 /**
  * When collections start on their own: on or off, a usual schedule or a Spring cron of its own, and the
- * time zone. A collection also starts after a day without a run, whatever the schedule says.
+ * time zone. A collection also starts after a day without a run, whatever the schedule says. A server started
+ * without the schedule starts neither; the page says so and keeps what is set.
  */
 @Component({
   selector: 'app-schedule-page',
@@ -112,6 +113,9 @@ export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule
             <h2 #heading tabindex="-1">{{ w().title }}</h2>
           </div>
         </div>
+        @if (serverOff()) {
+          <p class="server-off notice-warn">{{ w().serverOff }}</p>
+        }
         <label class="switch on">
           <input type="checkbox" role="switch" [formField]="scheduleForm.enabled" />
           {{ w().enabled }}
@@ -170,10 +174,10 @@ export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule
         <p id="cron-hint" class="note">
           @if (draft().kind === 'custom') {
             {{ w().sixFields }} <code>0 0 6 * * *</code> {{ w().sixFieldsExample }}
-            <b>{{ words().runs }}</b>{{ draft().enabled ? '' : w().off }}.
+            <b>{{ words().runs }}</b>{{ draft().enabled && !serverOff() ? '' : w().off }}.
           } @else if (!schedule().cron) {
             {{ w().giveTime }}
-          } @else if (draft().enabled && words().next) {
+          } @else if (!serverOff() && draft().enabled && words().next) {
             <span [appTip]="w().runsTip(words().runs, schedule().cron)" tipReach
               >{{ w().nextRun }} <b>{{ words().next }}</b></span
             >
@@ -246,6 +250,10 @@ export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule
       font-weight: 500;
       box-shadow: inset 0 0 0 1px var(--line-strong);
     }
+    .server-off {
+      margin: 16px 0 0;
+      overflow-wrap: anywhere;
+    }
     .on {
       margin-top: 20px;
     }
@@ -302,6 +310,11 @@ export class SchedulePage implements HasUnsavedChanges {
     }
     return error ? problemMessage(error, this.t().problem) : null;
   });
+
+  /** This server starts no collection on its own, whatever is saved here. */
+  protected readonly serverOff = computed(
+    () => this.settings.hasValue() && !this.settings.value().scheduleRuns,
+  );
 
   protected readonly repeats = REPEATS;
   protected readonly everyHours = EVERY_HOURS;
@@ -366,6 +379,11 @@ export class SchedulePage implements HasUnsavedChanges {
     this.say('ok', this.unsavedChanges() > 0 ? words.rebased : words.alreadyStored);
   }
 
+  private savedWords(enabled: boolean): string {
+    if (!enabled) return this.w().savedOff;
+    return this.serverOff() ? this.w().savedServerOff : this.w().savedOn;
+  }
+
   private say(kind: 'ok' | 'error', text: string): void {
     this.message.set({ kind, text });
     focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
@@ -382,7 +400,7 @@ export class SchedulePage implements HasUnsavedChanges {
       try {
         this.settings.value.set(await this.api.saveSettings({ ...current, schedule }));
         this.scheduleForm().reset();
-        this.say('ok', schedule.enabled ? this.w().savedOn : this.w().savedOff);
+        this.say('ok', this.savedWords(schedule.enabled));
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.conflict.set(problemMessage(error, this.t().problem));

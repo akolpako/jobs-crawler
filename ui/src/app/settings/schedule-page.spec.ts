@@ -30,7 +30,10 @@ describe('SchedulePage', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
 
-  async function open(cron = SETTINGS.schedule.cron): Promise<void> {
+  async function open(
+    cron = SETTINGS.schedule.cron,
+    server: Partial<Settings> = {},
+  ): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SchedulePage);
@@ -38,7 +41,7 @@ describe('SchedulePage', () => {
     TestBed.tick();
     http
       .expectOne('/api/settings')
-      .flush({ ...SETTINGS, schedule: { ...SETTINGS.schedule, cron } });
+      .flush({ ...SETTINGS, schedule: { ...SETTINGS.schedule, cron }, ...server });
     await fixture.whenStable();
   }
 
@@ -87,6 +90,7 @@ describe('SchedulePage', () => {
     await open();
 
     expect((element.querySelector('input[role=switch]') as HTMLInputElement).checked).toBe(false);
+    expect(element.querySelector('.server-off')).toBeNull();
     expect(element.querySelector('#cron-hint')?.textContent?.trim()).toBe('');
     expect(saveButton()).toBeNull();
   });
@@ -199,6 +203,60 @@ describe('SchedulePage', () => {
     expect(element.querySelector('.notice-ok')?.textContent).toBe(
       'Saved. Collections follow the new schedule.',
     );
+  });
+
+  describe('on a server without the schedule', () => {
+    const NO_SCHEDULE = { scheduleRuns: false };
+    const scheduleOn = { ...SETTINGS.schedule, enabled: true };
+    const line = () => element.querySelector('.server-off')?.textContent?.trim();
+    const hint = () =>
+      element.querySelector('#cron-hint')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    async function saved(): Promise<unknown> {
+      saveButton().click();
+      const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
+      put.flush({ ...SETTINGS, ...NO_SCHEDULE, schedule: put.request.body.schedule, version: 5 });
+      await fixture.whenStable();
+      return element.querySelector('.notice-ok')?.textContent;
+    }
+
+    it.each([true, false])(
+      'says it and shows no next run, the schedule on: %s',
+      async (enabled) => {
+        await open(undefined, { ...NO_SCHEDULE, schedule: { ...SETTINGS.schedule, enabled } });
+
+        expect(line()).toBe(
+          'This server runs without the schedule (JOBS_SCHEDULE_ENABLED=false): ' +
+            'what is set here is kept but starts nothing.',
+        );
+        expect(hint()).toBe('');
+      },
+    );
+
+    it('reads a custom cron as off, though the schedule is on', async () => {
+      await open(undefined, {
+        ...NO_SCHEDULE,
+        schedule: { ...scheduleOn, cron: '0 0 7 * * MON,WED' },
+      });
+
+      expect(hint()).toContain('Now: cron 0 0 7 * * MON,WED, off.');
+    });
+
+    it('saves the schedule switched on without saying that collections follow it', async () => {
+      await open(undefined, NO_SCHEDULE);
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      await fixture.whenStable();
+
+      expect(await saved()).toBe('Saved. This server starts no collection on its own.');
+    });
+
+    it('saves the schedule switched off as off', async () => {
+      await open(undefined, { ...NO_SCHEDULE, schedule: scheduleOn });
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      await fixture.whenStable();
+
+      expect(await saved()).toBe('Saved. The schedule is off.');
+    });
   });
 
   describe('a save that runs', () => {

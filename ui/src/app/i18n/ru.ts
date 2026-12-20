@@ -332,6 +332,9 @@ export const ru: Catalog = {
       save: 'Сохранить',
       savedOn: 'Сохранено. Сбор идёт по новому расписанию.',
       savedOff: 'Сохранено. Расписание выключено.',
+      savedServerOff: 'Сохранено. Этот сервер сам сбор не запускает.',
+      serverOff:
+        'Сервер работает без расписания (JOBS_SCHEDULE_ENABLED=false): заданное здесь сохраняется, но ничего не запускает.',
     },
     titleRules: {
       title: 'Фильтр названий',
@@ -1772,6 +1775,9 @@ export const ru: Catalog = {
     schedule: {
       title: 'Расписание',
       offTitle: 'Расписание выключено',
+      serverOffTitle: 'Расписание выключено на сервере',
+      serverOff:
+        'Этот сервер запущен без расписания (JOBS_SCHEDULE_ENABLED): никакая настройка не запустит сбор.',
       nextTitle: (at) => `Следующий запуск: ${at}`,
       runsLine: (runs) => `Запускается ${runs}.`,
       catchUp: 'Запускается сам после дня без запусков.',

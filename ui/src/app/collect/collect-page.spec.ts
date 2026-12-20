@@ -89,6 +89,24 @@ describe('CollectPage', () => {
     ]);
   });
 
+  it.each([true, false])(
+    'on a server without the schedule promises no run and says why, the schedule on: %s',
+    async (enabled) => {
+      await load({
+        ...SETTINGS,
+        schedule: { ...SETTINGS.schedule, enabled },
+        scheduleRuns: false,
+      });
+
+      expect(hint().querySelector('h2')?.textContent?.trim()).toBe('Schedule off on the server');
+      expect([...hint().querySelectorAll('p')].map((p) => p.textContent?.trim())).toEqual([
+        'This server was started without the schedule (JOBS_SCHEDULE_ENABLED): ' +
+          'no setting starts a collection.',
+        'Change schedule',
+      ]);
+    },
+  );
+
   it('shows the requests of each enabled source today, a blocked one with when it may run again', async () => {
     const blocked = run({
       id: 'r2',

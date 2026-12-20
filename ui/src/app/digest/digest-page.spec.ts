@@ -332,6 +332,22 @@ describe('DigestPage', () => {
     expect(element.querySelector('[role=alert]')).not.toBeNull();
   });
 
+  it('stays drawn while Retry reads the failed starts again', async () => {
+    const starts = '/api/runs?stage=collect&page=0';
+    await readPipeline({ running: true, lastRunAt: PIPELINE.collect.lastRunAt! });
+    await readPipeline({ running: false, lastRunAt: PIPELINE.collect.lastRunAt! });
+    http.expectOne('/api/sources').flush([source('jobsch', { requestsToday: 236 })]);
+    flushProblem(http.expectOne(starts), 503, 'Down');
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+    TestBed.tick();
+
+    expect(element.querySelector('app-pipeline')).not.toBeNull();
+    expect(usage()).toContain('236 / 400');
+    http.expectOne(starts).flush({ items: [launch()], page: 0, size: 20, total: 1 });
+  });
+
   it('sends one start for the fix button of a row and the Play of its stage', async () => {
     const stopped = withBuiltIn({ state: 'idle', canStart: true, blockedBy: null }, [
       attention({ kind: 'evaluation_failed', reason: 'rate_limited' }),

@@ -9,6 +9,7 @@ import { Bar, BarList } from '../shared/bar-list/bar-list';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pipeline } from '../shell/pipeline/pipeline';
 import { Sheet } from '../shared/sheet/sheet';
+import { shownOnce } from '../shared/shown-once';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
 import { LoadProblem } from '../shared/load-problem/load-problem';
@@ -81,7 +82,7 @@ export class DigestPage {
    * The reads that set the heights of the blocks have answered, or failed: until then the page shows only its title,
    * so nothing on it moves when they come.
    */
-  protected readonly ready = computed(
+  protected readonly ready = shownOnce(
     () =>
       !this.pipeline.loading() &&
       [this.settings, this.month, this.sources, this.launches].every(answered),

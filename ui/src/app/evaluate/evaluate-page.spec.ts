@@ -1014,6 +1014,79 @@ describe('EvaluatePage', () => {
     expect(rowPills()[1]).toContain('Skipped');
   });
 
+  describe('the next step of the queue without an API key', () => {
+    const nextStep = () => element.querySelector('app-waiting-view [list] .next-step');
+    const words = () => nextStep()?.textContent?.replace(/\s+/g, ' ').trim();
+    const heldByAgent: Pipeline = {
+      ...PIPELINE,
+      evaluate: { ...PIPELINE.evaluate, leased: 2 },
+    };
+
+    it('names the command above the list', async () => {
+      await openWaiting([]);
+
+      expect(words()).toBe('Run /jobs evaluate in Claude Code to evaluate them.');
+      expect(nextStep()?.querySelector('code')?.textContent).toBe('/jobs evaluate');
+      expect(nextStep()?.nextElementSibling?.tagName).toBe('APP-EVAL-LIST');
+    });
+
+    it.each<[string, Pipeline]>([
+      ['a key is set', withBuiltIn({ blockedBy: null, canStart: true })],
+      ['the agent holds vacancies of the queue', heldByAgent],
+    ])('says nothing while %s', async (_, pipeline) => {
+      await openWaiting([], pipeline);
+
+      expect(rowPills()).toHaveLength(2);
+      expect(nextStep()).toBeNull();
+    });
+
+    it('says nothing of one for an empty list, where the empty state speaks', async () => {
+      await open('/evaluate?view=waiting', false);
+      await answer('/api/pipeline', PIPELINE);
+      await answer('/api/vacancies?page=0&status=fetched&status=passed', page([]));
+      await answer('/api/sources', []);
+      await answer('/api/evaluation/skipped', []);
+      await render();
+
+      expect(element.querySelector('app-waiting-view app-empty-state')).not.toBeNull();
+      expect(nextStep()).toBeNull();
+    });
+
+    it('speaks of one vacancy as one', async () => {
+      await open('/evaluate?view=waiting', false);
+      await answer('/api/pipeline', PIPELINE);
+      await answer(
+        '/api/vacancies?page=0&status=fetched&status=passed',
+        page([summary({ status: 'fetched' })]),
+      );
+      await answer('/api/sources', []);
+      await answer('/api/evaluation/skipped', []);
+      await answer('/api/vacancies/v1', detail({ status: 'fetched', rating: null }));
+      await render();
+
+      expect(words()).toBe('Run /jobs evaluate in Claude Code to evaluate it.');
+    });
+
+    it('says nothing while the pipeline is not read', async () => {
+      await open('/evaluate?view=waiting&id=v2', false);
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne('/api/pipeline').flush(null, { status: 503, statusText: 'Down' });
+      });
+      await answer(
+        '/api/vacancies?page=0&status=fetched&status=passed',
+        page([summary({ status: 'fetched' }), summary({ id: 'v2', status: 'fetched' })]),
+      );
+      await answer('/api/sources', []);
+      await answer('/api/evaluation/skipped', []);
+      await answer('/api/vacancies/v2', detail({ id: 'v2', status: 'fetched', rating: null }));
+      await render();
+
+      expect(rowPills()).toHaveLength(2);
+      expect(nextStep()).toBeNull();
+    });
+  });
+
   it('says why To evaluate could not be read and reads it again', async () => {
     await open('/evaluate?view=waiting');
     await vi.waitFor(() => {

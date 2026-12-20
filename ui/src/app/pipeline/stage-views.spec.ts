@@ -127,7 +127,7 @@ describe('stageViews', () => {
         'nokey',
         { blockedBy: 'key_missing' },
         'settings',
-        'Set an API key in Settings → AI to evaluate here',
+        'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
       ],
       ['empty', { blockedBy: 'nothing_waits' }, 'off', 'Nothing to evaluate: the queues are empty'],
       [

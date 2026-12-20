@@ -2152,10 +2152,11 @@ export const de: Catalog = {
         ok: 'Erfolgreich',
       },
       rowTitle: (at: string, who: string) => `${at}, ${who}`,
-      filtered: (done: number, taken: number) =>
-        done < taken ? `geprüft: ${num(done)} von ${num(taken)}` : `geprüft: ${num(done)}`,
-      rated: (done: number, taken: number) =>
-        done < taken ? `bewertet: ${num(done)} von ${num(taken)}` : `bewertet: ${num(done)}`,
+      evaluatedOf: (done: number, taken: number) => `bewertet: ${num(done)} von ${num(taken)}`,
+      refusals: (n: number) =>
+        `Der Server hat ${num(n)} ${n === 1 ? 'Antwort' : 'Antworten'} zurückgeschickt`,
+      refusalsCorrected: (n: number) =>
+        `Der Server hat ${num(n)} ${n === 1 ? 'Antwort' : 'Antworten'} zurückgeschickt; der Agent hat sie korrigiert`,
       notReturnedLine: (n: number) =>
         `Nicht rechtzeitig zurückgegeben, warten wieder auf die Bewertung: ${vacancies(n)}.`,
       by: 'Von',
@@ -2194,10 +2195,16 @@ export const de: Catalog = {
           ? `statt ${name}: für diesen Schlüssel nicht verfügbar`
           : 'Ersatzmodell der Stufe: das erste ist für diesen Schlüssel nicht verfügbar',
       vacancies: 'Stellen',
-      filterLine: (taken: number, passed: number, filtered: number) =>
+      takenLine: (taken: number, parts: string) =>
+        parts ? `genommen: ${num(taken)}, ${parts}` : `genommen: ${num(taken)}`,
+      passedParts: (passed: number, filtered: number) =>
         [
-          `genommen: ${num(taken)}`,
           ...(passed > 0 ? [`durchgelassen: ${num(passed)}`] : []),
+          ...(filtered > 0 ? [`aussortiert: ${num(filtered)}`] : []),
+        ].join(', '),
+      ratedParts: (rated: number, filtered: number) =>
+        [
+          ...(rated > 0 ? [`bewertet: ${num(rated)}`] : []),
           ...(filtered > 0 ? [`aussortiert: ${num(filtered)}`] : []),
         ].join(', '),
       places: 'Orte',

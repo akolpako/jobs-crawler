@@ -110,7 +110,7 @@ export function builtInSteps(t: Catalog, f: Formats, builtIn: BuiltInRun): KvPai
   if (filtered > 0) {
     steps.push({
       label: t.evaluate.steps.filter,
-      value: w.filterLine(filtered, builtIn.passed, builtIn.filtered),
+      value: w.takenLine(filtered, w.passedParts(builtIn.passed, builtIn.filtered)),
     });
   }
   if (builtIn.places > 0) steps.push({ label: w.places, value: w.placesLine(builtIn.places) });

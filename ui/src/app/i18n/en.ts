@@ -2209,10 +2209,12 @@ export const en = {
         ok: 'Succeeded',
       },
       rowTitle: (at: string, who: string) => `${at}, ${who}`,
-      filtered: (done: number, taken: number) =>
-        done < taken ? `${num(done)} of ${num(taken)} filtered` : `${num(done)} filtered`,
-      rated: (done: number, taken: number) =>
-        done < taken ? `${num(done)} of ${num(taken)} rated` : `${num(done)} rated`,
+      evaluatedOf: (done: number, taken: number) => `${num(done)} of ${num(taken)} evaluated`,
+      refusals: (n: number) => `The server sent back ${num(n)} ${n === 1 ? 'answer' : 'answers'}`,
+      refusalsCorrected: (n: number) =>
+        n === 1
+          ? 'The server sent back 1 answer; the agent corrected it'
+          : `The server sent back ${num(n)} answers; the agent corrected them`,
       notReturnedLine: (n: number) =>
         `${num(n)} ${n === 1 ? 'vacancy was' : 'vacancies were'} not returned in time; ${n === 1 ? 'it waits' : 'they wait'} for evaluation again.`,
       by: 'By',
@@ -2251,11 +2253,18 @@ export const en = {
           ? `instead of ${name}: not available to this key`
           : 'a second choice of the tier: the first is not available to this key',
       vacancies: 'Vacancies',
-      filterLine: (taken: number, passed: number, filtered: number) =>
-        `${num(taken)} taken: ${[
+      takenLine: (taken: number, parts: string) =>
+        parts ? `${num(taken)} taken: ${parts}` : `${num(taken)} taken`,
+      passedParts: (passed: number, filtered: number) =>
+        [
           ...(passed > 0 ? [`${num(passed)} passed`] : []),
           ...(filtered > 0 ? [`${num(filtered)} filtered`] : []),
-        ].join(', ')}`,
+        ].join(', '),
+      ratedParts: (rated: number, filtered: number) =>
+        [
+          ...(rated > 0 ? [`${num(rated)} rated`] : []),
+          ...(filtered > 0 ? [`${num(filtered)} filtered`] : []),
+        ].join(', '),
       places: 'Places',
       placesLine: (n: number) => `${num(n)} ${n === 1 ? 'spelling' : 'spellings'} marked`,
       ratingLine: (taken: number, rated: number, rejected: number) =>

@@ -16,6 +16,7 @@ import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHints } from '../shared/key-hints/key-hints';
 import { Kv, KvPair } from '../shared/kv/kv';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { More } from '../shared/more/more';
 import { AttentionItem, AttentionList } from '../digest/attention/attention';
 import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { shownOnce } from '../shared/shown-once';
@@ -46,11 +47,37 @@ function step(t: Catalog, run: Run): string {
   return run.stage === 'rating' ? t.evaluate.steps.rating : t.evaluate.steps.filter;
 }
 
-/** What a step of the agent did in the word of its step: `12 filtered`, `6 of 9 rated`. */
-export function agentDid(t: Catalog, run: Run): string {
+/** The parts of what came back in the words of the step: `31 passed, 6 filtered`. */
+function splitWords(t: Catalog, run: Run, rejected: number): string {
   const w = t.evaluate.runs;
+  const through = run.counters.submitted - rejected;
+  return run.stage === 'rating'
+    ? w.ratedParts(through, rejected)
+    : w.passedParts(through, rejected);
+}
+
+/**
+ * What a step of the agent did: `37 taken: 31 passed, 6 filtered`. A run that did not count the filtered ones claims no
+ * split: `6 of 9 evaluated`.
+ */
+function agentDid(t: Catalog, run: Run): string {
+  const w = t.evaluate.runs;
+  const { submitted, taken, rejected } = run.counters;
+  if (rejected !== null) return w.takenLine(taken, splitWords(t, run, rejected));
+  return submitted < taken ? w.evaluatedOf(submitted, taken) : w.evaluatedCount(submitted);
+}
+
+/** A record the server opens for a refused answer alone takes nothing, so nothing of it came back. */
+function allCameBack(run: Run): boolean {
   const { submitted, taken } = run.counters;
-  return run.stage === 'rating' ? w.rated(submitted, taken) : w.filtered(submitted, taken);
+  return taken > 0 && submitted >= taken;
+}
+
+/** The line of a row: the number taken is left out once the run is over and all of it came back. */
+function agentSummary(t: Catalog, run: Run): string {
+  const { rejected } = run.counters;
+  const over = run.status !== 'running' && allCameBack(run);
+  return over && rejected !== null ? splitWords(t, run, rejected) : agentDid(t, run);
 }
 
 function runRow(t: Catalog, f: Formats, run: Run): RunRow {
@@ -67,7 +94,7 @@ function runRow(t: Catalog, f: Formats, run: Run): RunRow {
       status,
       statusText: w.status[status],
       title: w.rowTitle(at, w.kinds.agent),
-      summary: agentDid(t, run),
+      summary: agentSummary(t, run),
       took,
     };
   }
@@ -126,6 +153,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
     StageProblems,
     LoadProblem,
     AttentionList,
+    More,
   ],
   template: `
     <app-sheet
@@ -192,7 +220,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
               <app-attention [items]="[missing]" />
             </section>
           }
-          @if (run.errors.length > 0) {
+          @if (run.status === 'failed' && run.errors.length > 0) {
             <section>
               @for (error of run.errors; track $index) {
                 <p class="notice-error message">{{ error }}</p>
@@ -208,6 +236,18 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
               <app-kv [pairs]="marks()" />
             </section>
           }
+          @if (run.status !== 'failed' && run.errors.length > 0) {
+            <section>
+              <!-- Tracked by the run, so the disclosure of another run starts closed. -->
+              @for (shown of [run]; track shown.id) {
+                <app-more [label]="refusalsLine(shown)">
+                  @for (error of shown.errors; track $index) {
+                    <p class="refusal">{{ error }}</p>
+                  }
+                </app-more>
+              }
+            </section>
+          }
         }
       </div>
       <app-key-hints keys [hints]="keys()" />
@@ -217,6 +257,12 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
   styles: `
     .list {
       margin-top: 12px;
+    }
+    .refusal {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: var(--t-meta);
+      overflow-wrap: anywhere;
     }
   `,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -351,6 +397,18 @@ export class EvaluationRunsView {
       queryParams: { view: 'waiting' },
     };
   }
+
+  /**
+   * The answers of the agent the server refused, on a run that did not fail. That the agent corrected them is known only
+   * once the run is over and everything it took came back.
+   */
+  protected refusalsLine(run: Run): string {
+    const w = this.t().evaluate.runs;
+    const count = run.errors.length;
+    const corrected = run.status === 'ok' && allCameBack(run);
+    return corrected ? w.refusalsCorrected(count) : w.refusals(count);
+  }
+
   protected readonly marks = computed<KvPair[]>(() =>
     markPairs(this.t().shared.runMarks, this.run()?.marks ?? []),
   );

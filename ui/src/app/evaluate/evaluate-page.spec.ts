@@ -12,7 +12,7 @@ import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { expectBusy, expectIdle } from '../api/write-testing';
 import { Pipeline } from '../api/pipeline';
-import { SkippedVacancy } from '../api/run';
+import { Run, SkippedVacancy } from '../api/run';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
@@ -1055,7 +1055,7 @@ describe('EvaluatePage', () => {
     await render();
 
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
-    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 filtered');
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 evaluated');
     expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
       '3 vacancies were not returned in time; they wait for evaluation again.',
     );
@@ -1063,7 +1063,10 @@ describe('EvaluatePage', () => {
       '/evaluate?view=waiting',
     );
     expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Agent');
-    expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');
+    expect(element.querySelector('[pane] .notice-error')).toBeNull();
+    expect(element.querySelector('[pane] app-more summary')?.textContent?.trim()).toBe(
+      'The server sent back 1 answer',
+    );
     const mark = element.querySelectorAll('[pane] app-kv')[1];
     expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
     expect(mark.querySelector('dt [aria-description]')?.getAttribute('aria-description')).toBe(
@@ -1085,6 +1088,114 @@ describe('EvaluatePage', () => {
     if (journal) await answerJournal(journal);
     await render();
   }
+
+  async function openAgentRun(changes: Partial<Run>): Promise<void> {
+    await openRuns([{ ...AGENT_RUN, ...changes }], []);
+  }
+
+  function counted(taken: number, submitted: number, rejected: number | null): Run['counters'] {
+    return { ...run().counters, taken, submitted, rejected };
+  }
+
+  function paneVacancies(): string | undefined {
+    const term = [...element.querySelectorAll('[pane] app-kv dt')].find(
+      (dt) => dt.textContent?.trim() === 'Vacancies',
+    );
+    return term?.nextElementSibling?.textContent?.trim();
+  }
+
+  const REFUSALS = [
+    'Vacancies appear more than once: vacancy-made-up-1',
+    'Unknown plus numbers: 7',
+  ];
+
+  it.each([
+    ['filter', 'ok', 37, 37, 6, '37 taken: 31 passed, 6 filtered', '31 passed, 6 filtered'],
+    ['rating', 'ok', 72, 72, 10, '72 taken: 62 rated, 10 filtered', '62 rated, 10 filtered'],
+    ['filter', 'ok', 5, 5, 0, '5 taken: 5 passed', '5 passed'],
+    ['rating', 'ok', 5, 5, 5, '5 taken: 5 filtered', '5 filtered'],
+    ['filter', 'ok', 9, 6, 1, '9 taken: 5 passed, 1 filtered', '9 taken: 5 passed, 1 filtered'],
+    [
+      'filter',
+      'running',
+      9,
+      9,
+      1,
+      '9 taken: 8 passed, 1 filtered',
+      '9 taken: 8 passed, 1 filtered',
+    ],
+    ['filter', 'running', 9, 0, 0, '9 taken', '9 taken'],
+    ['filter', 'ok', 0, 0, 0, '0 taken', '0 taken'],
+    ['filter', 'ok', 37, 37, null, '37 evaluated', '37 evaluated'],
+    ['rating', 'ok', 9, 6, null, '6 of 9 evaluated', '6 of 9 evaluated'],
+  ] as const)(
+    'says in the pane and the row of a %s run (%s) what came of %i taken, %i back and %s filtered',
+    async (stage, status, taken, submitted, rejected, fact, row) => {
+      await openAgentRun({ stage, status, counters: counted(taken, submitted, rejected) });
+
+      expect(paneVacancies()).toBe(fact);
+      expect(element.querySelector('app-run-list .sub')?.textContent).toBe(row);
+    },
+  );
+
+  it('folds the refusals of a run that succeeded behind one line, closed at first', async () => {
+    await openAgentRun({ errors: REFUSALS });
+
+    const more = element.querySelector<HTMLDetailsElement>('[pane] app-more details');
+    expect(more?.open).toBe(false);
+    expect(more?.querySelector('summary')?.textContent?.trim()).toBe(
+      'The server sent back 2 answers; the agent corrected them',
+    );
+    expect([...(more?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(REFUSALS);
+    expect(element.querySelector('[pane] .notice-error')).toBeNull();
+  });
+
+  it.each([
+    ['running', 4, 4],
+    ['ok', 4, 3],
+    ['ok', 0, 0],
+  ] as const)(
+    'does not say the agent corrected its answers: the run is %s, %i taken, %i back',
+    async (status, taken, submitted) => {
+      await openAgentRun({ status, counters: counted(taken, submitted, 0), errors: REFUSALS });
+
+      expect(element.querySelector('[pane] app-more summary')?.textContent?.trim()).toBe(
+        'The server sent back 2 answers',
+      );
+    },
+  );
+
+  it('shows the errors of a failed run as errors', async () => {
+    await openAgentRun({ status: 'failed', errors: REFUSALS });
+
+    expect([...element.querySelectorAll('[pane] .notice-error')].map((p) => p.textContent)).toEqual(
+      REFUSALS,
+    );
+    expect(element.querySelector('[pane] app-more')).toBeNull();
+  });
+
+  it('closes the refusals again when another run is picked', async () => {
+    await openRuns(
+      [
+        { ...AGENT_RUN, errors: REFUSALS },
+        {
+          ...AGENT_RUN,
+          id: 'f2',
+          startedAt: new Date(2026, 10, 15, 8, 0).toISOString(),
+          errors: REFUSALS,
+        },
+      ],
+      [],
+    );
+    const refusals = () => element.querySelector<HTMLDetailsElement>('[pane] app-more details');
+    element.querySelector<HTMLElement>('[pane] app-more summary')?.click();
+    expect(refusals()?.open).toBe(true);
+
+    element.querySelectorAll<HTMLElement>('app-run-list .runrow')[1].click();
+    await render();
+
+    expect(refusals()?.open).toBe(false);
+  });
 
   async function answerJournal(journal: ModelCalls | JournalAnswer): Promise<void> {
     const reply: JournalAnswer =
@@ -1759,8 +1870,8 @@ describe('evaluationDays', () => {
       ['Today', '18:40, Agent run running', '18:32, Agent ok 2 min'],
       ['Yesterday', '06:10, Agent warn 34 min'],
     ]);
-    expect(days[0].rows.map((row) => row.summary)).toEqual(['6 of 9 rated', '12 filtered']);
-    expect(days[1].rows[0].summary).toBe('6 of 9 rated');
+    expect(days[0].rows.map((row) => row.summary)).toEqual(['6 of 9 evaluated', '12 evaluated']);
+    expect(days[1].rows[0].summary).toBe('6 of 9 evaluated');
   });
 });
 

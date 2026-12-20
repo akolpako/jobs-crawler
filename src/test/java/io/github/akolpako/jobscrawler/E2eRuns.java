@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import java.time.Instant;
 
@@ -19,12 +20,16 @@ import java.time.Instant;
  * the site stopped with its check. Only that one is a problem: Collect shows it as a warning.
  *
  * <p>{@link #seedWaiting} stores another one apart from them: a LinkedIn run that goes, refused twice on one page.
+ * {@link #seedAgent} stores the runs of Evaluate: a rating step of the agent and, after it, a filter step that succeeded
+ * though two of its answers were refused.
  */
 final class E2eRuns {
 
     private static final Instant SCHEDULED_AT = Instant.parse("2026-11-13T06:00:00Z");
     private static final Instant THROTTLED_AT = Instant.parse("2026-11-13T04:00:00Z");
     private static final Instant DRY_RUN_AT = Instant.parse("2026-11-13T05:10:00Z");
+    private static final Instant AGENT_RATING_AT = Instant.parse("2026-11-13T06:40:00Z");
+    private static final Instant AGENT_FILTER_AT = Instant.parse("2026-11-13T07:15:00Z");
 
     private final RunRepository runs;
 
@@ -70,6 +75,24 @@ final class E2eRuns {
                 .startedAt(SCHEDULED_AT.plusSeconds(315))
                 .withCounters(new RunCounters(17, 4, 1, 3, 3, 7, 0, 0, 0, 0, null))
                 .succeededAt(SCHEDULED_AT.plusSeconds(352))
+                .build());
+    }
+
+    void seedAgent() {
+        runs.insert(RunFixture.evaluation(RunStage.RATING)
+                .startedAt(AGENT_RATING_AT)
+                .withCounters(RunCounters.evaluation(72, 72, 10))
+                .succeededAt(AGENT_RATING_AT.plusSeconds(420))
+                .build());
+        runs.insert(RunFixture.evaluation(RunStage.FILTER)
+                .startedAt(AGENT_FILTER_AT)
+                .withCounters(RunCounters.evaluation(37, 37, 6))
+                .withErrors(
+                        "Vacancies not in the batch or already submitted: [665f0000000000000000a001]; nothing was"
+                                + " stored. The batch still waits for: [665f0000000000000000a002,"
+                                + " 665f0000000000000000a003]",
+                        "Unknown plus numbers: [7]")
+                .succeededAt(AGENT_FILTER_AT.plusSeconds(180))
                 .build());
     }
 

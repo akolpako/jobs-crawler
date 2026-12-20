@@ -20,6 +20,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - Each site has its own search words, locations and limits: pages per search, texts per run, the pause between requests, the time between runs and requests a day.
 - LinkedIn is asked with the TLS and HTTP/2 fingerprint of Chrome 154, and the headers name the same Chrome on macOS. The requests for employers' pages and logos name it too.
 - A collection starts at the button or on a schedule. A site that blocks a request is left alone for 6 hours, and for up to 48 when it happens again and again. If the site itself asks for a longer wait, it gets up to 7 days.
+- A server started without the schedule (`JOBS_SCHEDULE_ENABLED=false`) says so on Collect and in Settings → Schedule and promises no next run; the settings of the REST API say it as `scheduleRuns`.
 - Titles you do not want are dropped, and the same vacancy from several sites is merged. Vacancies that wait for you are checked again and closed when the site has taken them down.
 
 **Evaluating**

@@ -56,7 +56,9 @@ import { I18n } from '../i18n/i18n';
       @if (ready()) {
         <app-stage-hint cards collapsible="collect" [title]="scheduleTitle()">
           @if (schedule(); as words) {
-            @if (scheduleOn()) {
+            @if (serverOff()) {
+              <p class="server-off">{{ t().collect.schedule.serverOff }}</p>
+            } @else if (scheduleOn()) {
               <p>{{ t().collect.schedule.runsLine(words.runs) }}</p>
               <p>{{ t().collect.schedule.catchUp }}</p>
             }
@@ -75,6 +77,9 @@ import { I18n } from '../i18n/i18n';
   styles: `
     p {
       margin: 0;
+    }
+    .server-off {
+      overflow-wrap: anywhere;
     }
     .today {
       display: grid;
@@ -148,11 +153,16 @@ export class CollectPage implements SideReads {
   protected readonly scheduleOn = computed(
     () => this.settings.hasValue() && this.settings.value().schedule.enabled,
   );
-  /** `Next run tomorrow 06:00` while the schedule is on; else whether it is off. */
+  /** This server starts no collection on its own, whatever the settings say. */
+  protected readonly serverOff = computed(
+    () => this.settings.hasValue() && !this.settings.value().scheduleRuns,
+  );
+  /** `Next run tomorrow 06:00` while the schedule is on and the server runs it; else who has it off. */
   protected readonly scheduleTitle = computed(() => {
     const w = this.t().collect.schedule;
     const words = this.schedule();
     if (words === null) return w.title;
+    if (this.serverOff()) return w.serverOffTitle;
     if (!this.scheduleOn()) return w.offTitle;
     return words.next ? w.nextTitle(words.next) : w.title;
   });

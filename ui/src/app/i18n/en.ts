@@ -332,6 +332,9 @@ export const en = {
       save: 'Save',
       savedOn: 'Saved. Collections follow the new schedule.',
       savedOff: 'Saved. The schedule is off.',
+      savedServerOff: 'Saved. This server starts no collection on its own.',
+      serverOff:
+        'This server runs without the schedule (JOBS_SCHEDULE_ENABLED=false): what is set here is kept but starts nothing.',
     },
     titleRules: {
       title: 'Title filter',
@@ -1826,6 +1829,9 @@ export const en = {
     schedule: {
       title: 'Schedule',
       offTitle: 'Schedule off',
+      serverOffTitle: 'Schedule off on the server',
+      serverOff:
+        'This server was started without the schedule (JOBS_SCHEDULE_ENABLED): no setting starts a collection.',
       /** "Next run tomorrow 06:00": the folded hint of the side. */
       nextTitle: (at: string) => `Next run ${at}`,
       runsLine: (runs: string) => `Runs ${runs}.`,

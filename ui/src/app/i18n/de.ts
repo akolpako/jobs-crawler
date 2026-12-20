@@ -328,6 +328,9 @@ export const de: Catalog = {
       save: 'Speichern',
       savedOn: 'Gespeichert. Sammlungen folgen dem neuen Zeitplan.',
       savedOff: 'Gespeichert. Der Zeitplan ist aus.',
+      savedServerOff: 'Gespeichert. Dieser Server startet von selbst keine Sammlung.',
+      serverOff:
+        'Dieser Server läuft ohne Zeitplan (JOBS_SCHEDULE_ENABLED=false): Was hier eingestellt ist, wird gespeichert, startet aber nichts.',
     },
     titleRules: {
       title: 'Titelfilter',
@@ -1786,6 +1789,9 @@ export const de: Catalog = {
     schedule: {
       title: 'Zeitplan',
       offTitle: 'Zeitplan aus',
+      serverOffTitle: 'Zeitplan am Server aus',
+      serverOff:
+        'Dieser Server wurde ohne Zeitplan gestartet (JOBS_SCHEDULE_ENABLED): Keine Einstellung startet eine Sammlung.',
       nextTitle: (at) => `Nächster Lauf ${at}`,
       runsLine: (runs) => `Läuft ${runs}.`,
       catchUp: 'Startet von selbst nach einem Tag ohne Lauf.',

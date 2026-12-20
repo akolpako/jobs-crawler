@@ -30,6 +30,7 @@ export function pauseWords(
   }
 }
 
-function lengthWords(w: Catalog['collect'], minutes: number): string {
+/** The minimum time between two runs in words: whole hours when it has them, else minutes. */
+export function lengthWords(w: Catalog['collect'], minutes: number): string {
   return minutes % 60 === 0 ? w.pause.hours(minutes / 60) : w.pause.minutes(minutes);
 }

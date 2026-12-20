@@ -1864,7 +1864,7 @@ export const en = {
     /** Why a source was not started and from when it can be. */
     pause: {
       interval: (name: string, ago: string, from: string) =>
-        `${name} was collected less than ${ago} ago. It can start again from ${from}.`,
+        `The last run of ${name} was less than ${ago} ago. It can start again from ${from}.`,
       blocked: (name: string, until: string) =>
         `${name} is paused until ${until}: the site blocked requests.`,
       hours: (n: number) => `${num(n)} ${n === 1 ? 'hour' : 'hours'}`,
@@ -1885,6 +1885,8 @@ export const en = {
       collectTitle: (who: string, most: string) => `Collect from ${who}, ${most}?`,
       close: 'Close',
       paused: (name: string, until: string) => `${name} is paused until ${until}.`,
+      pausedByInterval: (name: string, until: string, length: string) =>
+        `${name} is paused until ${until}: at least ${length} must pass between two runs.`,
       pausedByBlocks: (name: string, until: string, n: number) =>
         `${name} is paused until ${until}: the site blocked the last ${n === 1 ? 'attempt' : `${num(n)} attempts`}.`,
       noBudget: (name: string) => `${name} has no requests left today.`,

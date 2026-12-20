@@ -175,7 +175,7 @@ export function runRequests(
   };
 }
 
-/** The pause of a source collected less than six hours ago, unless overridden. */
+/** The pause of a source that ran less than six hours ago, unless overridden. */
 export function pause(overrides: Partial<RunPause> = {}): RunPause {
   return {
     reason: 'interval',

@@ -4,7 +4,7 @@ import { SourceConfig } from '../api/source';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { Question } from '../shared/confirm/question';
-import { timeWords } from './cooldown-words';
+import { lengthWords, timeWords } from './cooldown-words';
 
 /** What a start of the collector asks for: one source or every enabled one, live or dry. */
 export interface CollectAsk {
@@ -98,16 +98,24 @@ function idleNotes({ t, f }: QuestionWords, source: SourceConfig, now: Date): st
   const w = t.collect.question;
   const notes: string[] = [];
   if (source.nextRunAt !== null && isPaused(source, now)) {
-    const until = timeWords(f, new Date(source.nextRunAt), now);
-    const blocks = source.nextRunReason === 'blocked' ? source.blockedInARow : null;
-    notes.push(
-      blocks === null
-        ? w.paused(nameOf(source), until)
-        : w.pausedByBlocks(nameOf(source), until, blocks),
-    );
+    notes.push(pauseNote(t, source, timeWords(f, new Date(source.nextRunAt), now)));
   }
   if (budgetLeft(source) <= 0) notes.push(w.noBudget(nameOf(source)));
   return notes;
+}
+
+/** Until when the source is paused and, when the server says it, why. */
+function pauseNote(t: Catalog, source: SourceConfig, until: string): string {
+  const w = t.collect.question;
+  const name = nameOf(source);
+  if (source.nextRunReason === 'interval') {
+    const length = lengthWords(t.collect, source.limits.minIntervalMinutes);
+    return w.pausedByInterval(name, until, length);
+  }
+  if (source.nextRunReason === 'blocked' && source.blockedInARow !== null) {
+    return w.pausedByBlocks(name, until, source.blockedInARow);
+  }
+  return w.paused(name, until);
 }
 
 /**

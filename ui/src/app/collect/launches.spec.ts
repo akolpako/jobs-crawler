@@ -152,7 +152,7 @@ describe('launchRow', () => {
     const row = launchRow(WORDS, launch({ runs: [pausedRun()] }), names, NOON);
 
     expect(row.summary).toBe(
-      'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.',
+      'The last run of LinkedIn was less than 6 hours ago. It can start again from 18:00.',
     );
     expect(row.wraps).toBe(true);
   });
@@ -404,7 +404,7 @@ describe('launchProblems', () => {
       {
         status: 'idle',
         label: 'Did not run',
-        text: 'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.',
+        text: 'The last run of LinkedIn was less than 6 hours ago. It can start again from 18:00.',
       },
     ]);
   });

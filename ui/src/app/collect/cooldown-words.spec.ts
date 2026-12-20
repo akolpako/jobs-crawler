@@ -40,21 +40,26 @@ describe('pauseWords', () => {
   const BLOCKED = pause({ reason: 'blocked', blockedInARow: 2 });
 
   it.each([
-    ['en-GB', en, 'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.'],
-    ['ru', ru, 'LinkedIn: последний сбор был меньше 6 часов назад. Снова запустить можно с 18:00.'],
+    [
+      'en-GB',
+      en,
+      'The last run of LinkedIn was less than 6 hours ago. It can start again from 18:00.',
+    ],
+    [
+      'ru',
+      ru,
+      'LinkedIn: последний запуск был меньше 6 часов назад. Снова запустить можно с 18:00.',
+    ],
     [
       'de',
       de,
-      'Aus LinkedIn wurde vor weniger als 6 Stunden gesammelt. Ein neuer Start ist ab 18:00 möglich.',
+      'Der letzte Lauf von LinkedIn ist weniger als 6 Stunden her. Ein neuer Start ist ab 18:00 möglich.',
     ],
-  ])(
-    'says how long ago a source was collected and from when it can start: %s',
-    (locale, t, text) => {
-      const words = { w: t.collect, f: new Formats(locale) };
+  ])('says how long ago a source last ran and from when it can start: %s', (locale, t, text) => {
+    const words = { w: t.collect, f: new Formats(locale) };
 
-      expect(pauseWords(words, 'LinkedIn', INTERVAL, NOON)).toBe(text);
-    },
-  );
+    expect(pauseWords(words, 'LinkedIn', INTERVAL, NOON)).toBe(text);
+  });
 
   it.each([
     ['en-GB', en, 'LinkedIn is paused until 18:00: the site blocked requests.'],

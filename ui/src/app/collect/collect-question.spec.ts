@@ -1,6 +1,7 @@
 import { SourceConfig } from '../api/source';
 import { collectQuestion, collectRequest } from './collect-question';
 import { at, source } from './test-data';
+import { de } from '../i18n/de';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
@@ -70,7 +71,46 @@ describe('collectQuestion', () => {
     const tomorrow = sourceWith({ nextRunAt: at(9, 10, 17), nextRunReason: 'interval' });
 
     expect(collectQuestion({ t: en, f: F }, [tomorrow], LIVE, NOON).text).toBe(
-      'jobsch is paused until 17 Nov 2026, 09:10.',
+      'jobsch is paused until 17 Nov 2026, 09:10: at least 1 hour must pass between two runs.',
+    );
+  });
+
+  it.each([
+    ['for one source, live', { source: 'jobsch', dryRun: false }],
+    ['for one source, dry', { source: 'jobsch', dryRun: true }],
+    ['for every source, live', LIVE],
+    ['for every source, dry', { source: null, dryRun: true }],
+  ])('says that the interval holds a paused source %s', (_, ask) => {
+    const held = sourceWith({ nextRunAt: at(18), nextRunReason: 'interval' });
+
+    expect(collectQuestion({ t: en, f: F }, [held], ask, NOON).text).toBe(
+      'jobsch is paused until 18:00: at least 1 hour must pass between two runs.',
+    );
+  });
+
+  it.each([
+    [120, '2 hours'],
+    [90, '90 minutes'],
+  ])('writes a minimum interval of %i minutes as %s', (minIntervalMinutes, length) => {
+    const held = sourceWith({
+      nextRunAt: at(18),
+      nextRunReason: 'interval',
+      limits: { ...LIMITS, minIntervalMinutes },
+    });
+
+    expect(collectQuestion({ t: en, f: F }, [held], LIVE, NOON).text).toBe(
+      `jobsch is paused until 18:00: at least ${length} must pass between two runs.`,
+    );
+  });
+
+  it.each([
+    ['no reason', { nextRunReason: null }],
+    ['blocks without their count', { nextRunReason: 'blocked' as const, blockedInARow: null }],
+  ])('says only until when a source is paused that has %s', (_, reason) => {
+    const held = sourceWith({ nextRunAt: at(18), ...reason });
+
+    expect(collectQuestion({ t: en, f: F }, [held], LIVE, NOON).text).toBe(
+      'jobsch is paused until 18:00.',
     );
   });
 
@@ -133,7 +173,7 @@ describe('collectQuestion', () => {
 
     expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, interval], ask, NOON)).toEqual({
       title: 'Search jobsch without saving, up to 30 requests?',
-      text: 'jobsch is paused until 18:00.',
+      text: 'jobsch is paused until 18:00: at least 1 hour must pass between two runs.',
       confirm: 'Start anyway',
       force: true,
     });
@@ -281,6 +321,43 @@ describe('collectQuestion in Russian', () => {
   it('names a paused source with the time it is paused until', () => {
     expect(collectQuestion(RU, [SWISSDEVJOBS, LINKEDIN_PAUSED], LIVE, NOON).text).toBe(
       'LinkedIn на паузе до 18:00: сайт заблокировал последние 2 попытки.',
+    );
+  });
+
+  it.each([
+    [1, '1 минуты'],
+    [60, '1 часа'],
+    [120, '2 часов'],
+    [90, '90 минут'],
+  ])('says the minimum interval of %i minutes as «%s»', (minIntervalMinutes, length) => {
+    const held = sourceWith({
+      nextRunAt: at(18),
+      nextRunReason: 'interval',
+      limits: { ...LIMITS, minIntervalMinutes },
+    });
+
+    expect(collectQuestion(RU, [held], LIVE, NOON).text).toBe(
+      `jobsch на паузе до 18:00: между запусками должно пройти не меньше ${length}.`,
+    );
+  });
+});
+
+describe('collectQuestion in German', () => {
+  const DE = { t: de, f: new Formats('de') };
+
+  it.each([
+    [60, '1 Stunde'],
+    [120, '2 Stunden'],
+    [90, '90 Minuten'],
+  ])('says the minimum interval of %i minutes as "%s"', (minIntervalMinutes, length) => {
+    const held = sourceWith({
+      nextRunAt: at(18),
+      nextRunReason: 'interval',
+      limits: { ...LIMITS, minIntervalMinutes },
+    });
+
+    expect(collectQuestion(DE, [held], LIVE, NOON).text).toBe(
+      `jobsch pausiert bis 18:00: Der Mindestabstand zwischen zwei Läufen ist ${length}.`,
     );
   });
 });

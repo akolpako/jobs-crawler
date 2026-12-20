@@ -529,7 +529,7 @@ describe('RunsPage', () => {
         'Collection started: 1 run, skipped: 1.',
       );
       expect(message()?.querySelector('li')?.textContent).toContain(
-        'linkedin was collected less than 6 hours ago.',
+        'The last run of linkedin was less than 6 hours ago.',
       );
       expect(anyway()?.textContent?.trim()).toBe('Start anyway');
     });

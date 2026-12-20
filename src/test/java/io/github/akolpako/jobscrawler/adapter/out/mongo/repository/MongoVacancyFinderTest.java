@@ -339,6 +339,30 @@ class MongoVacancyFinderTest {
     }
 
     @Test
+    void search_byBandAndEvaluatedSince_returnsTheBandEvaluatedFromThen() {
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x1")
+                .withRole("Earlier")
+                .rated(Band.RED, 1));
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x2")
+                .withRole("Later")
+                .rated(Band.RED, 1)
+                .withEvaluatedAt(VacancyFixture.EVALUATED_AT.plusSeconds(60)));
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x3")
+                .withRole("Other band")
+                .rated(Band.GREEN, 1)
+                .withEvaluatedAt(VacancyFixture.EVALUATED_AT.plusSeconds(60)));
+        VacancySearch redOfTheLaterRun = new VacancySearch(
+                Set.of(), null, null, VacancyFixture.EVALUATED_AT.plusSeconds(60), "red", null, null, null, false);
+
+        List<VacancySummary> items = finder.search(redOfTheLaterRun, FIRST_PAGE).items();
+
+        assertThat(items).extracting(VacancySummary::role).containsExactly("Later");
+    }
+
+    @Test
     void search_byCriterion_returnsVacanciesThatFilterRejected() {
         storedAsIs(VacancyFixture.create()
                 .withIdAndSource("x1")

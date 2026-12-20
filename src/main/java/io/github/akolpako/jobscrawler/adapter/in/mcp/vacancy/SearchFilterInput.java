@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param q              {@code null} for any role and company
  * @param evaluatedSince {@code null} for any evaluation time
  * @param untranslated   {@code null} counts as {@code false}
+ * @param group          {@code null} for any vacancy, rated or not
  */
 record SearchFilterInput(
         @JsonPropertyDescription("Any of these statuses; omit for every status") @Nullable
@@ -31,4 +32,9 @@ record SearchFilterInput(
         @JsonPropertyDescription("true for only the vacancies without a translation saved with "
                 + "vacancy_save_translation, an English one included; default false")
         @Nullable
-        Boolean untranslated) {}
+        Boolean untranslated,
+
+        @JsonPropertyDescription("Only rated vacancies: green, yellow or red for one band, without the watch list; "
+                + "watch for those on the watch list; rated for all of them; omit for any vacancy")
+        @Nullable
+        String group) {}

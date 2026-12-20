@@ -38,8 +38,6 @@ When you stop, answer in one short block:
 
 ```
 batches: <n>
-rated: <n> (green: <n>, yellow: <n>, red: <n>)
-rejected: <n> (<criterion>: <n>, ...)
 briefs: <company names>
 watch list suggestions: <company: source, or none>
 queue empty: yes | no

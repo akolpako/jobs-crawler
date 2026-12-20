@@ -174,6 +174,27 @@ class VacancyToolsTest {
     }
 
     @Test
+    void search_groupAndEvaluatedSince_asksForTheBandOfOneEvaluation() {
+        VacancySearch search = new VacancySearch(
+                Set.of(), null, null, Instant.parse("2026-11-15T08:00:00Z"), "red", null, null, null, false);
+        Paging paging = new Paging(0, VacancyReadTools.PAGE_SIZE);
+        given(query.search(search, paging)).willReturn(new ResultPage<>(List.of(), paging, 48));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "vacancies_search",
+                        Map.of("filter", Map.of("group", "red", "evaluatedSince", "2026-11-15T08:00:00Z"))))
+                .containsJson("""
+                        {"total": 48}""");
+    }
+
+    @Test
+    void search_unknownGroup_answersErrorWithTheGroups() {
+        ToolCallAssert.assertThat(mcp.call("vacancies_search", Map.of("filter", Map.of("group", "blue"))))
+                .isError("Unbekannter Wert für group: „blue“, erwartet einer von [green, yellow, red, watch, rated]");
+        verifyNoInteractions(query);
+    }
+
+    @Test
     void search_spellingsWaitForTheAgent_countsThem() {
         given(query.search(any(), any())).willReturn(new ResultPage<>(List.of(), new Paging(0, 50), 0));
         given(spellings.waitingForAgent()).willReturn(7L);

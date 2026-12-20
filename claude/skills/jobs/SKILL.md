@@ -74,7 +74,13 @@ Evaluation of what is in the database. Never call `collect_run` here.
 
 ### 2. Rating
 
-The same with `filter: {status: ["passed"]}` and `jobs-rating` subagents, one per 20 vacancies, at most 3. Prompt: "Run step 2b until the rating queue is empty or your batch limit is reached." The subagent also translates what it rated.
+Note the moment the step starts (UTC, ISO 8601). The same rounds as in step 1 with `filter: {status: ["passed"]}` and `jobs-rating` subagents, one per 20 vacancies, at most 3. Prompt: "Run step 2b until the rating queue is empty or your batch limit is reached." The subagent also translates what it rated.
+
+Then count from the server, never from the subagents' blocks, each number a `total` of `vacancies_search` with `evaluatedSince: <start of this step>` in its `filter`:
+
+- Rated in this run: `group: "rated"`. By band: `group: "green"`, `"yellow"`, `"red"`; on the watch list, which the bands leave out: `group: "watch"`. The three bands and the watch list add up to the rated; a difference goes into the report with both numbers.
+- Rejected by the rating: `status: ["filtered"]`; split it by rule from `rules` of the items, all pages.
+- From the blocks of this step and step 3 take only what the server does not give: `briefs`, `watch list suggestions`, `translated`, `already in language`, `kept`, `problems`.
 
 ### 3. Catch-up translation
 
@@ -87,8 +93,8 @@ Vacancies rated without a translation:
 
 `review_get`, then "Feedback" (step 5), then one short answer (in `/jobs run` the collection lines come first):
 
-1. **Evaluation:** passed, rejected (vacancies; then by rule), marked (by mark) and `quote not found` by the hard rules, as step 1.4 counted them; the refusals of the server from step 1.4; places still waiting (`placesWaiting`, when more than 0, named by the keys of `places unanswered` from step 1.6) and the places the subagents name as refused; the difference of step 1.5; rejected by the rating (by criterion); rated by band; new briefs; translated (by language), already in the main language, kept; subagent problems.
-2. **Review:** by band in the review's order: company, role, city, score with its `breakdown`, marks, a red flag with its fact, source and date. Then the watch list. Then `duplicates.pairs`, if any: both vacancies and the similarity, for the user to say whether they are one. The UI link.
+1. **Evaluation:** passed, rejected (vacancies; then by rule), marked (by mark) and `quote not found` by the hard rules, as step 1.4 counted them; the refusals of the server from step 1.4; places still waiting (`placesWaiting`, when more than 0, named by the keys of `places unanswered` from step 1.6) and the places the subagents name as refused; the difference of step 1.5; as step 2 counted them, rated in this run (in all, by band, on the watch list), rejected by the rating (by rule) and its difference; new briefs; translated (by language), already in the main language, kept; subagent problems.
+2. **Review:** what waits for a decision, earlier runs included: say so, these numbers differ from those rated in this run. By band in the review's order, then the watch list; the number in a heading is `count` of the list. A line: company, role, city, score with its `breakdown`, marks, a red flag with its fact, source and date. Every row of `rows` is listed, once, in the order of `rows`, never regrouped. Only red is cut, after its first 10 rows, and its heading says so ("Red: 48, the first 10 shown"). Then `duplicates.pairs`, if any: both vacancies and the similarity, for the user to say whether they are one. The UI link, `<UI>/review`, for the decisions and the rest of red.
 3. **Suggestions:** companies the subagents suggest for the watch list, with the source.
 4. **Rule changes:** the block of step 5.
 

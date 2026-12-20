@@ -26,6 +26,19 @@ async function open(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
+/** What the browser shows in red: console errors, uncaught errors and answers of 400 and up, as they come. */
+function failures(page: Page): string[] {
+  const seen: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') seen.push(message.text());
+  });
+  page.on('pageerror', (error) => seen.push(error.message));
+  page.on('response', (response) => {
+    if (response.status() >= 400) seen.push(`${response.status()} ${response.url()}`);
+  });
+  return seen;
+}
+
 const NAMES = [
   'Language',
   'Country',
@@ -110,6 +123,19 @@ test.describe('Onboarding', () => {
     await expect(page).toHaveURL(/\/digest$/);
   });
 
+  test('the first opening of a clean database fails no request and logs no error', async ({
+    page,
+    request,
+  }) => {
+    await emptyDatabase(request);
+    const seen = failures(page);
+
+    await open(page);
+    await page.waitForLoadState('networkidle');
+
+    expect(seen).toEqual([]);
+  });
+
   test('pages 1 and 2 with the keyboard, and the draft after a reload', async ({
     page,
     request,
@@ -150,6 +176,7 @@ test.describe('Onboarding', () => {
   test('imports a configuration from page 1 and opens Digest', async ({ page, request }) => {
     const archive = await exportedConfiguration(request);
     await emptyDatabase(request);
+    const seen = failures(page);
     await open(page);
 
     await page.locator('#import input[type=file]').setInputFiles(archive);
@@ -170,10 +197,13 @@ test.describe('Onboarding', () => {
     expect(
       await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
+    await page.waitForLoadState('networkidle');
+    expect(seen).toEqual([]);
   });
 
   test('the whole way from page 1 to Digest with the keyboard', async ({ page, request }) => {
     await emptyDatabase(request);
+    const seen = failures(page);
     await open(page);
 
     for (let at = 1; at <= 9; at++) {
@@ -204,6 +234,8 @@ test.describe('Onboarding', () => {
     expect(
       await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
+    await page.waitForLoadState('networkidle');
+    expect(seen).toEqual([]);
   });
 
   for (const words of OTHER_LANGUAGES) {

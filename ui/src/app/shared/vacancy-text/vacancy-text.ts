@@ -143,7 +143,8 @@ export interface TextTranslation {
  * The text of a vacancy as paragraphs and lists. The quotes of the filter are marked where they stand; the quotes of the
  * minuses are marked red, focusable, and name their minus on hover and focus. With a translation, a switch shows the
  * original or the translation, named by its language in the language of the interface, the translation first; the
- * choice is one for the app ({@link TextLanguage}). Only the original is marked.
+ * choice is one for the app ({@link TextLanguage}). Only the original is marked, and the line above the translation says
+ * so when something is.
  */
 @Component({
   selector: 'app-vacancy-text',
@@ -169,7 +170,7 @@ export interface TextTranslation {
           </button>
         </div>
         @if (shown()) {
-          <p class="hint">{{ words().hint }}</p>
+          <p class="hint">{{ quotesMarked() ? words().hintMarked : words().hint }}</p>
         }
       }
       <div class="text" [attr.lang]="shown() ? translated()?.targetLanguage : null">
@@ -360,12 +361,19 @@ export class VacancyText {
     () => this.translated() !== null && this.language.translated(),
   );
 
+  private readonly originalBlocks = computed(() =>
+    textBlocks(this.text() ?? '', this.quotes(), this.minuses()),
+  );
   protected readonly blocks = computed(() => {
     const translated = this.translated();
-    return this.shown() && translated
-      ? textBlocks(translated.text, [])
-      : textBlocks(this.text() ?? '', this.quotes(), this.minuses());
+    return this.shown() && translated ? textBlocks(translated.text, []) : this.originalBlocks();
   });
+  /** Whether the original has a marked quote: a quote that is not found in the text marks nothing. */
+  protected readonly quotesMarked = computed(() =>
+    this.originalBlocks()
+      .flatMap((block) => (block.kind === 'p' ? [block.pieces] : block.items))
+      .some((line) => line.some((piece) => piece.marked || piece.minus)),
+  );
 
   /**
    * Scrolls the quote of minus `n` into view and focuses it, which shows its minus; `false` when it is not marked.

@@ -208,6 +208,33 @@ describe('VacancyText', () => {
       );
     });
 
+    function hint(quotes: string[], minusQuote: string | null): string | null | undefined {
+      const fixture = translated();
+      fixture.componentRef.setInput('quotes', quotes);
+      fixture.componentRef.setInput(
+        'minuses',
+        minusQuote === null ? [] : [{ n: 2, quote: minusQuote, label: 'Consulting' }],
+      );
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.hint')?.textContent;
+    }
+
+    it.each([
+      { marked: 'a quote of the filter', quotes: ['Deutsch zwingend'], minusQuote: null },
+      { marked: 'a quote of a minus', quotes: [], minusQuote: 'Beratungsfirma' },
+    ])('says that quotes are marked with $marked in the original', ({ quotes, minusQuote }) => {
+      expect(hint(quotes, minusQuote)).toBe(
+        'Translated by the agent. Quotes are marked in the original.',
+      );
+    });
+
+    it.each([
+      { original: 'there is no quote', quotes: [], minusQuote: null },
+      { original: 'no quote is found', quotes: ['Französisch'], minusQuote: 'Homeoffice' },
+    ])('says nothing of quotes when $original', ({ quotes, minusQuote }) => {
+      expect(hint(quotes, minusQuote)).toBe('Translated by the agent.');
+    });
+
     it('marks the text with the language it is shown in', () => {
       const element: HTMLElement = translated({
         sourceLanguage: 'de',

@@ -50,7 +50,12 @@ export function collectQuestion(
   const ready = withBudget.filter((source) => !isPaused(source, now));
   const force = ask.force === true || ready.length === 0;
   const asked = force ? withBudget : ready;
-  const notes = picked.flatMap((source) => idleNotes({ t, f }, source, now)).join(' ');
+  const notes = picked
+    .flatMap((source) => [
+      ...idleNotes({ t, f }, source, now),
+      ...keywordNotes(w, source, !ask.dryRun && asked.includes(source)),
+    ])
+    .join(' ');
   if (asked.length === 0) {
     return {
       title: w.noneTitle,
@@ -103,6 +108,19 @@ function idleNotes({ t, f }: QuestionWords, source: SourceConfig, now: Date): st
   }
   if (budgetLeft(source) <= 0) notes.push(w.noBudget(nameOf(source)));
   return notes;
+}
+
+/**
+ * A source without keywords searches nothing. A live run it takes part in (`loads`) still sends requests for its
+ * waiting texts and the checks of its stored vacancies.
+ */
+function keywordNotes(
+  w: Catalog['collect']['question'],
+  source: SourceConfig,
+  loads: boolean,
+): string[] {
+  if (!source.adapter || source.keywords.length > 0) return [];
+  return [loads ? w.noKeywordsLoads(nameOf(source)) : w.noKeywords(nameOf(source))];
 }
 
 function requestsAtMost(source: SourceConfig, dryRun: boolean): number {

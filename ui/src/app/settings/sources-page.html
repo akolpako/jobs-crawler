@@ -53,6 +53,9 @@
                     data-edit-handoff
                     [attr.data-add]="draft.id + ':keywords'"
                     [attr.aria-label]="w().addKeywordsTo(name(draft))"
+                    [attr.aria-describedby]="
+                      wordless().has(draft.id) ? draft.id + '-no-words' : null
+                    "
                     (click)="add(draft.id)"
                   >
                     + {{ w().addKeywords }}
@@ -87,6 +90,23 @@
                   </app-edit-line>
                 }
               </div>
+              @if (wordless().has(draft.id)) {
+                @if (draft.enabled) {
+                  <app-load-problem
+                    class="no-words"
+                    [attr.id]="draft.id + '-no-words'"
+                    kind="warn"
+                    quiet
+                    [label]="t().digest.attention"
+                    [text]="w().noKeywords"
+                    fix=""
+                  />
+                } @else {
+                  <p class="no-words note" [attr.id]="draft.id + '-no-words'">
+                    {{ w().noKeywords }}
+                  </p>
+                }
+              }
             </div>
             <div class="list">
               <h4>

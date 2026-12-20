@@ -465,6 +465,7 @@ export const en = {
       lead: 'Which sites the collector reads and what it searches: each keyword in each location. Every site is an adapter in the server; a new one shows up here switched off. Each source saves on its own',
       keywords: 'Keywords',
       addKeywords: 'Add keywords',
+      noKeywords: 'Without keywords a collection finds nothing new on this site.',
       addKeywordsTo: (name: string) => `Add keywords to ${name}`,
       keywordsLine: (value: string) => `Keywords ${value || 'new'}`,
       changeKeyword: (value: string) => `Change keyword ${value}`,
@@ -539,6 +540,7 @@ export const en = {
       skippedIcon: 'Skipped',
       noSources: 'No sources. The server adds one for each adapter when it starts.',
       savedOn: (name: string) => `Saved. The next collection reads ${name}.`,
+      savedOnNoWords: (name: string) => `Saved. ${name} is on, but has nothing to search for.`,
       savedOff: (name: string) => `Saved. ${name} is off: the next collection skips it.`,
       nothingToReset: (name: string) =>
         `Nothing to reset: ${name} sent no requests today and may run now.`,
@@ -1884,6 +1886,9 @@ export const en = {
       pausedByBlocks: (name: string, until: string, n: number) =>
         `${name} is paused until ${until}: the site blocked the last ${n === 1 ? 'attempt' : `${num(n)} attempts`}.`,
       noBudget: (name: string) => `${name} has no requests left today.`,
+      noKeywords: (name: string) => `${name} has no keywords, so it finds nothing new.`,
+      noKeywordsLoads: (name: string) =>
+        `${name} has no keywords: it finds nothing new and only loads waiting texts and checks stored vacancies.`,
     },
     triggers: {
       schedule: 'schedule',

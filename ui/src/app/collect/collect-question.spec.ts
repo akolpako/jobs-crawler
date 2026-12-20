@@ -200,6 +200,62 @@ describe('collectQuestion', () => {
   });
 });
 
+describe('collectQuestion, a source without keywords', () => {
+  const WORDLESS = source('tecnoempleo', {
+    badge: { name: 'Tecnoempleo', letter: 'T', color: '#00529b' },
+  });
+  const LOADS =
+    'Tecnoempleo has no keywords: it finds nothing new and only loads waiting texts and checks stored vacancies.';
+  const NOTHING = 'Tecnoempleo has no keywords, so it finds nothing new.';
+
+  it('says what a live run of it still does and counts its requests as before', () => {
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, WORDLESS], LIVE, NOON)).toEqual({
+      title: 'Collect from 2 sources, up to 221 requests?',
+      text: LOADS,
+      confirm: 'Collect',
+      force: false,
+    });
+  });
+
+  it('says only that a dry run of it finds nothing', () => {
+    const ask = { source: 'tecnoempleo', dryRun: true };
+
+    expect(collectQuestion({ t: en, f: F }, [WORDLESS], ask, NOON).text).toBe(NOTHING);
+  });
+
+  it('keeps it apart from the budget spent', () => {
+    const spent = { ...WORDLESS, requestsToday: WORDLESS.limits.requestsPerDay };
+
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, spent], LIVE, NOON).text).toBe(
+      `Tecnoempleo has no requests left today. ${NOTHING}`,
+    );
+  });
+
+  it('says nothing of loading for a paused one the start leaves out', () => {
+    const paused = { ...WORDLESS, nextRunAt: at(18) };
+
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, paused], LIVE, NOON).text).toBe(
+      `Tecnoempleo is paused until 18:00. ${NOTHING}`,
+    );
+  });
+
+  it('says what a forced start of a paused one does', () => {
+    const paused = { ...WORDLESS, nextRunAt: at(18) };
+
+    expect(collectQuestion({ t: en, f: F }, [paused], LIVE, NOON).text).toBe(
+      `Tecnoempleo is paused until 18:00. ${LOADS}`,
+    );
+  });
+
+  it('adds no note to a source without an adapter', () => {
+    const unknown = source('careers', { adapter: false });
+
+    expect(
+      collectQuestion({ t: en, f: F }, [unknown], { source: 'careers', dryRun: false }, NOON).text,
+    ).toBe('');
+  });
+});
+
 describe('collectRequest', () => {
   it('sends force only for a question that forces', () => {
     const ordinary = collectQuestion({ t: en, f: F }, [JOBS_CH], LIVE, NOON);

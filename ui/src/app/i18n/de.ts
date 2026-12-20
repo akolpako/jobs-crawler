@@ -464,6 +464,7 @@ export const de: Catalog = {
       lead: 'Welche Seiten der Sammler liest und was er sucht: jedes Stichwort an jedem Ort. Jede Seite ist ein Adapter im Server; ein neuer erscheint hier ausgeschaltet. Jede Quelle wird für sich gespeichert',
       keywords: 'Stichwörter',
       addKeywords: 'Stichwörter hinzufügen',
+      noKeywords: 'Ohne Stichwörter findet eine Sammlung auf dieser Seite nichts Neues.',
       addKeywordsTo: (name) => `Stichwörter hinzufügen zu ${name}`,
       keywordsLine: (value) => `Stichwörter ${value || 'neu'}`,
       changeKeyword: (value) => `Stichwort ${value} ändern`,
@@ -535,6 +536,7 @@ export const de: Catalog = {
       skippedIcon: 'Übersprungen',
       noSources: 'Keine Quellen. Der Server legt beim Start eine für jeden Adapter an.',
       savedOn: (name) => `Gespeichert. Die nächste Sammlung liest ${name}.`,
+      savedOnNoWords: (name) => `Gespeichert. ${name} ist an, hat aber nichts zu suchen.`,
       savedOff: (name) => `Gespeichert. ${name} ist aus: die nächste Sammlung überspringt sie.`,
       nothingToReset: (name) =>
         `Nichts zurückzusetzen: ${name} hat heute keine Anfragen gesendet und darf jetzt laufen.`,
@@ -1840,6 +1842,9 @@ export const de: Catalog = {
       pausedByBlocks: (name, until, n) =>
         `${name} pausiert bis ${until}: Die Seite hat ${n === 1 ? 'den letzten Versuch' : `die letzten ${num(n)} Versuche`} blockiert.`,
       noBudget: (name) => `${name} hat heute keine Anfragen mehr.`,
+      noKeywords: (name) => `${name} hat keine Stichwörter und findet daher nichts Neues.`,
+      noKeywordsLoads: (name) =>
+        `${name} hat keine Stichwörter: Nichts Neues wird gefunden, nur wartende Texte werden geladen und gespeicherte Stellen geprüft.`,
     },
     triggers: {
       schedule: 'Zeitplan',

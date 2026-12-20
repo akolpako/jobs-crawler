@@ -1,9 +1,15 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Settings } from '../api/settings';
 import { CollectPage } from './collect-page';
 import { RawPage } from './raw-page';
+import { RunsPage } from './runs-page';
+import { PipelineStore } from '../pipeline/pipeline-store';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Launch } from '../api/run';
 import { launch, run, source } from './test-data';
@@ -136,6 +142,21 @@ describe('CollectPage', () => {
     );
   });
 
+  it('says the requests of a source include held ones only while its run goes', async () => {
+    const going = run({ id: 'r2', source: 'linkedin', status: 'running', finishedAt: null });
+    await load(SETTINGS, [launch({ status: 'running', finishedAt: null, runs: [run(), going] })]);
+
+    expect(
+      [...element.querySelectorAll('.today .use')].map((use) =>
+        use.getAttribute('aria-description'),
+      ),
+    ).toEqual([
+      '212 of 400 requests today; the count starts again at midnight',
+      '38 of 400 requests today, including a few held for the running collection; ' +
+        'the count starts again at midnight',
+    ]);
+  });
+
   it('switches between runs and raw vacancies', async () => {
     await load(SETTINGS);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
@@ -195,5 +216,113 @@ describe('CollectPage and its view after a failed read', () => {
     expect(await settle()).toBe(2);
     expect(element.querySelector('app-load-problem')).toBeNull();
     expect(element.querySelectorAll('.today li')).toHaveLength(1);
+  });
+});
+
+describe('CollectPage once a run of its view ends', () => {
+  const GOING = run({ status: 'running', finishedAt: null });
+  const ENDED = run({ counters: { ...run().counters, requests: 36 } });
+  const DOWN = { status: 503, statusText: 'Down' };
+
+  let element: HTMLElement;
+  let harness: RouterTestingHarness;
+  let ended: boolean;
+  let sourcesDown: boolean;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'collect',
+            component: CollectPage,
+            children: [
+              { path: 'runs', component: RunsPage },
+              { path: 'raw', component: RawPage },
+            ],
+          },
+        ]),
+      ],
+    });
+    ended = false;
+    sourcesDown = false;
+    harness = await RouterTestingHarness.create();
+    element = harness.fixture.nativeElement as HTMLElement;
+    await open('/collect/runs');
+  });
+
+  function answer(request: TestRequest): void {
+    const url = request.request.url;
+    if (url === '/api/sources' && sourcesDown) request.flush(null, DOWN);
+    else if (url === '/api/sources') {
+      request.flush([source('jobsch', { requestsToday: ended ? 36 : 40 })]);
+    } else if (url === '/api/settings') request.flush(SETTINGS);
+    else if (url === '/api/pipeline') request.flush(null, DOWN);
+    else if (url === '/api/runs') {
+      const items = ended
+        ? [launch({ runs: [ENDED] })]
+        : [launch({ status: 'running', finishedAt: null, runs: [GOING] })];
+      request.flush({ items, page: 0, size: 20, total: 1 });
+    } else request.flush({ items: [], places: [], page: 0, size: 20, total: 0 });
+  }
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 8; round++) {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.inject(HttpTestingController)
+        .match((request) => request.method === 'GET')
+        .filter((request) => !request.cancelled)
+        .forEach(answer);
+    }
+    harness.detectChanges();
+  }
+
+  async function open(url: string): Promise<void> {
+    void harness.navigateByUrl(url);
+    await settle();
+  }
+
+  /** The list is read again as after a start, well before the next poll. */
+  async function endRun(): Promise<void> {
+    ended = true;
+    TestBed.inject(PipelineStore).collected();
+    await settle();
+  }
+
+  const card = () => element.querySelector('.today .use')?.textContent?.trim();
+  const table = () =>
+    element.querySelector('app-data-table tbody tr td:last-child')?.textContent?.trim();
+
+  it('shows in the card the requests the run table shows', async () => {
+    expect(card()).toBe('40 / 400');
+
+    await endRun();
+
+    expect([card(), table()]).toEqual(['36 / 400', '36']);
+  });
+
+  it('reads the card again when the run ended while another view was open', async () => {
+    await open('/collect/raw');
+    ended = true;
+
+    await open('/collect/runs');
+
+    expect(card()).toBe('36 / 400');
+  });
+
+  it('keeps the card while a read of it fails and while Retry is on its way', async () => {
+    sourcesDown = true;
+    await endRun();
+    expect(card()).toBe('40 / 400');
+
+    sourcesDown = false;
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    harness.detectChanges();
+    expect(card()).toBe('40 / 400');
+
+    await settle();
+    expect(card()).toBe('36 / 400');
   });
 });

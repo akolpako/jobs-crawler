@@ -17,7 +17,6 @@ import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { SourceConfig } from '../api/source';
-import { Launch } from '../api/run';
 import { VacancyPage } from '../api/vacancy';
 import { failedReads, Read, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
@@ -46,6 +45,7 @@ import { phoneWidth } from '../evaluate/phone';
 import { CompanyLogos } from '../api/company-logos';
 import {
   dayLabel,
+  latestEnd,
   launchDays,
   launchProblems,
   launchRow,
@@ -120,7 +120,7 @@ export class RunsPage {
   protected readonly launches = this.api.launches(this.pageIndex);
   protected readonly sources = this.api.sources();
   protected readonly sourceList = computed(() => readList(this.sources));
-  private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
+  private readonly side = inject(SideReads, { optional: true });
 
   /** The sources a start can name; the server would also collect a disabled one. */
   protected readonly startable = computed(() => this.sourceList().filter(canStart));
@@ -248,7 +248,7 @@ export class RunsPage {
 
   protected readonly failed = failedReads(
     () => this.t().problem,
-    () => [this.launches, this.sources, this.freshProblem, ...this.side],
+    () => [this.launches, this.sources, this.freshProblem, ...(this.side?.sideReads ?? [])],
   );
 
   protected readonly freshRows = computed<TableRow<FreshRow>[]>(() => {
@@ -345,6 +345,7 @@ export class RunsPage {
       untracked(() => {
         if (lastEnd !== undefined && end > lastEnd) this.sources.reload();
         lastEnd = Math.max(end, lastEnd ?? 0);
+        this.side?.runEnded(end);
       });
     });
     // A collection started from the strip shows up here at once.
@@ -463,12 +464,6 @@ export class RunsPage {
     this.launches.reload();
     return shown;
   };
-}
-
-/** When the newest ended run of the starts ended; 0 when none has. */
-function latestEnd(launches: readonly Launch[]): number {
-  const ends = launches.flatMap((launch) => launch.runs).map((run) => run.finishedAt);
-  return Math.max(0, ...ends.filter((end) => end !== null).map((end) => Date.parse(end)));
 }
 
 /** What the start form holds; an empty source is every enabled one. */

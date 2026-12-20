@@ -1,6 +1,7 @@
 import { Component, computed, forwardRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
+import { lastAnswer } from '../api/last-answer';
 import { injectPath } from '../routing/current-url';
 import { shownOnce } from '../shared/shown-once';
 import { ScreenNav } from '../shared/screen-nav/screen-nav';
@@ -9,6 +10,7 @@ import { SidePanel } from '../shared/side-panel/side-panel';
 import { StageHint } from '../shared/stage-hint/stage-hint';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Tip } from '../shared/tip/tip';
+import { latestEnd } from './launches';
 import { scheduleWords } from './schedule-words';
 import { sourcesToday } from './source-today';
 import { SideReads } from './side-reads';
@@ -41,7 +43,9 @@ import { I18n } from '../i18n/i18n';
                 <span
                   class="use"
                   [class.full]="source.used >= source.limit"
-                  [appTip]="t().collect.side.usage(source.used, source.limit)"
+                  [appTip]="
+                    t().collect.side.usage(source.used, source.limit, source.status === 'run')
+                  "
                   tipReach
                   >{{ source.used }} / {{ source.limit }}</span
                 >
@@ -123,11 +127,13 @@ export class CollectPage implements SideReads {
   ]);
   protected readonly view = computed(() => this.path()[1] ?? 'runs');
 
-  private readonly now = new Date();
   private readonly sources = this.api.sources();
   private readonly settings = this.api.settings();
   private readonly launches = this.api.launches(() => 0);
   readonly sideReads = [this.sources, this.settings, this.launches];
+  /** The card keeps its numbers while they are read again, and when that read fails. */
+  private readonly sourcesRead = lastAnswer(this.sources);
+  private readonly launchesRead = lastAnswer(this.launches);
 
   /** The side shows once its reads answer, so its cards do not push each other in. */
   protected readonly ready = shownOnce(() =>
@@ -135,14 +141,12 @@ export class CollectPage implements SideReads {
   );
 
   protected readonly today = computed(() =>
-    this.sources.hasValue()
-      ? sourcesToday(
-          { t: this.t(), f: this.i18n.formats() },
-          this.sources.value(),
-          this.launches.hasValue() ? this.launches.value().items : [],
-          this.now,
-        )
-      : [],
+    sourcesToday(
+      { t: this.t(), f: this.i18n.formats() },
+      this.sourcesRead() ?? [],
+      this.launchesRead()?.items ?? [],
+      new Date(),
+    ),
   );
 
   protected readonly schedule = computed(() =>
@@ -166,6 +170,13 @@ export class CollectPage implements SideReads {
     if (!this.scheduleOn()) return w.offTitle;
     return words.next ? w.nextTitle(words.next) : w.title;
   });
+
+  runEnded(at: number): void {
+    const read = this.launchesRead();
+    if (!read || at <= latestEnd(read.items)) return;
+    this.sources.reload();
+    this.launches.reload();
+  }
 
   protected open(view: string): void {
     void this.router.navigate(['/collect', view]);

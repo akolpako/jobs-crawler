@@ -1814,8 +1814,8 @@ export const de: Catalog = {
     },
     side: {
       unit: 'Anfragen',
-      usage: (used, limit) =>
-        `${num(used)} von ${num(limit)} Anfragen heute; die Zählung beginnt um Mitternacht neu`,
+      usage: (used, limit, running) =>
+        `${num(used)} von ${num(limit)} Anfragen heute${running ? ', darunter einige für die laufende Sammlung reservierte' : ''}; die Zählung beginnt um Mitternacht neu`,
     },
     blocked: (n) => `${num(n)}× in Folge blockiert`,
     pause: {

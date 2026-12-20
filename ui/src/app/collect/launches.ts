@@ -328,3 +328,9 @@ export function sum(runs: readonly Run[], count: (run: Run) => number): number {
 function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
+
+/** When the newest ended run of the starts ended; 0 when none has. */
+export function latestEnd(launches: readonly Launch[]): number {
+  const ends = launches.flatMap((launch) => launch.runs).map((run) => run.finishedAt);
+  return Math.max(0, ...ends.filter((end) => end !== null).map((end) => Date.parse(end)));
+}

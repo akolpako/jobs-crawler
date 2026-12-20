@@ -286,6 +286,52 @@ describe('DigestPage', () => {
     ]);
   });
 
+  const usage = () => element.querySelector('app-data-table tbody tr td:last-child')?.textContent;
+
+  async function readPipeline(collect: { running: boolean; lastRunAt: string }): Promise<void> {
+    TestBed.inject(PipelineStore).reload();
+    TestBed.tick();
+    http
+      .expectOne('/api/pipeline')
+      .flush({ ...PIPELINE, collect: { ...PIPELINE.collect, ...collect } });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  function answerSources(status = 200): void {
+    const sources = [source('jobsch', { requestsToday: 236 })];
+    http.expectOne('/api/sources').flush(status === 200 ? sources : null, {
+      status,
+      statusText: status === 200 ? 'OK' : 'Down',
+    });
+    http
+      .expectOne('/api/runs?stage=collect&page=0')
+      .flush({ items: [launch()], page: 0, size: 20, total: 1 });
+  }
+
+  it.each([
+    ['was seen running', [true, false], '2026-11-16T05:00:00Z'],
+    ['began and ended between two reads', [false], '2026-11-16T06:00:00Z'],
+  ])('reads the requests again once a collection that %s has ended', async (_, states, at) => {
+    for (const running of states) {
+      await readPipeline({ running, lastRunAt: at });
+    }
+    answerSources();
+    await fixture.whenStable();
+
+    expect(usage()).toContain('236 / 400');
+  });
+
+  it('keeps the numbers of the sources when reading them again fails', async () => {
+    await readPipeline({ running: true, lastRunAt: PIPELINE.collect.lastRunAt! });
+    await readPipeline({ running: false, lastRunAt: PIPELINE.collect.lastRunAt! });
+    answerSources(503);
+    await fixture.whenStable();
+
+    expect(usage()).toContain('212 / 400');
+    expect(element.querySelector('[role=alert]')).not.toBeNull();
+  });
+
   it('sends one start for the fix button of a row and the Play of its stage', async () => {
     const stopped = withBuiltIn({ state: 'idle', canStart: true, blockedBy: null }, [
       attention({ kind: 'evaluation_failed', reason: 'rate_limited' }),

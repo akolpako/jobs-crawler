@@ -1799,8 +1799,8 @@ export const ru: Catalog = {
     },
     side: {
       unit: 'запросы',
-      usage: (used, limit) =>
-        `Запросов сегодня: ${num(used)} из ${num(limit)}; счёт начинается заново в полночь`,
+      usage: (used, limit, running) =>
+        `Запросов сегодня: ${num(used)} из ${num(limit)}${running ? ', включая несколько забронированных для идущего сбора' : ''}; счёт начинается заново в полночь`,
     },
     blocked: (count) => `заблокирован ${num(count)}× подряд`,
     pause: {

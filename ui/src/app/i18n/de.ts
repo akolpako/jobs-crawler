@@ -2228,6 +2228,7 @@ export const de: Catalog = {
         cost: 'Kosten',
       },
       notes: 'Hinweise',
+      faultLog: 'Alle Einzelheiten stehen im Protokoll des Servers, mit Docker:',
       stop: 'Anhalten',
       stopNote: 'Der laufende Aufruf wird beendet und behalten.',
       stopFailed: 'Der Lauf konnte nicht angehalten werden:',
@@ -2357,10 +2358,11 @@ export const de: Catalog = {
         rate_limited: 'Bewertung angehalten: Anthropic hat die Anfragen begrenzt.',
         unavailable: 'Bewertung angehalten: Anthropic war nicht erreichbar.',
         interrupted: 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
-        fault: 'Bewertung durch einen Serverfehler angehalten.',
       } as Readonly<Record<string, string>>,
       builtInRejected: (error: string | null) =>
         `Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
+      builtInFault: (error: string | null) =>
+        `Bewertung durch einen Serverfehler angehalten${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Die Bewertung ist fehlgeschlagen.',
       skipped: (n) =>
         `${num(n)} ${plural('de', n, { one: 'Stelle wurde', other: 'Stellen wurden' })} von der eingebauten Bewertung übersprungen.`,

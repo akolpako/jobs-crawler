@@ -21,6 +21,9 @@ const FIXED_IN_SETTINGS: Readonly<Record<string, keyof Catalog['digest']['fixes'
 /** Reasons that pass by themselves: starting the run again is the fix. */
 const TRY_AGAIN: ReadonlySet<string> = new Set(['rate_limited', 'unavailable', 'interrupted']);
 
+/** How the server starts the error of a run it ended on its own fault; the sentence says as much. */
+const FAULT_PREFIX = /^Fault of the server: /;
+
 /**
  * What needs the user now, from `GET /api/pipeline`: one sentence and one button named after the fix per row, at most
  * {@link ATTENTION_ROWS}, in this order: a stopped evaluation, a stopped source, a closed vacancy in preparation, the
@@ -245,14 +248,14 @@ function evaluateRuns(t: Catalog, text: string): AttentionItem {
   };
 }
 
-/** A built-in run that stopped for `reason`: one sentence, the error of the provider at its end, and the fix. */
+/**
+ * A built-in run that stopped for `reason`: one sentence and the fix. A rejected request and a fault of the server
+ * end with `error`, the one that ended the run.
+ */
 export function builtInFailed(t: Catalog, reason: string, error: string | null): AttentionItem {
   const w = t.digest.kinds;
   const settingsFix = FIXED_IN_SETTINGS[reason];
-  const text =
-    reason === 'rejected_request'
-      ? w.builtInRejected(error)
-      : (w.builtInFailed[reason] ?? w.builtInFailedOther);
+  const text = builtInText(w, reason, error);
   if (settingsFix) {
     return { status: 'fail', text, fix: t.digest.fixes[settingsFix], link: '/settings/ai' };
   }
@@ -260,4 +263,10 @@ export function builtInFailed(t: Catalog, reason: string, error: string | null):
     return { status: 'fail', text, fix: t.digest.fixes.tryAgain, act: 'evaluate' };
   }
   return evaluateRuns(t, text);
+}
+
+function builtInText(w: Catalog['digest']['kinds'], reason: string, error: string | null): string {
+  if (reason === 'rejected_request') return w.builtInRejected(error);
+  if (reason === 'fault') return w.builtInFault(error?.replace(FAULT_PREFIX, '') ?? null);
+  return w.builtInFailed[reason] ?? w.builtInFailedOther;
 }

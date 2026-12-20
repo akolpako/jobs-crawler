@@ -1551,11 +1551,33 @@ describe('EvaluatePage', () => {
       'Evaluation stopped: no known model is available to the API key.',
     );
     expect(element.querySelector('[pane] app-attention .btn')?.textContent).toBe('Choose model');
+    expect(element.querySelector('[pane] .fault-log')).toBeNull();
     expect(element.querySelector('[pane] .usage')).toBeNull();
     expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
       'Stopped: no supported model',
     );
   });
+
+  it.each([
+    [
+      [
+        'No brief of Example Systems AG: no answer',
+        'Fault of the server: java.lang.IllegalStateException: No rules',
+      ],
+      'Evaluation stopped by a server error (java.lang.IllegalStateException: No rules).',
+    ],
+    [[], 'Evaluation stopped by a server error.'],
+  ])(
+    'gives the error that ended a run on a fault and where the log is: %j',
+    async (errors, sentence) => {
+      await openRuns([], [builtInRunOf({ status: 'failed', errors }, { stopReason: 'fault' })]);
+
+      expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(sentence);
+      expect(element.querySelector('[pane] .fault-log code')?.textContent).toBe(
+        'docker compose logs app',
+      );
+    },
+  );
 
   it('stops a running built-in run from its pane', async () => {
     await openRuns(

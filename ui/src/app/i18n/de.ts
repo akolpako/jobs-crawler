@@ -101,7 +101,8 @@ export const de: Catalog = {
     evaluationRunning: 'Die Bewertung läuft bereits: Sie wurde in einem anderen Tab gestartet.',
     builtIn: {
       start: 'Eingebaute Bewertung starten',
-      noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
+      noKey:
+        'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest oder führen Sie /jobs evaluate in Claude Code aus',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
       price: (model: string | null) =>
         `Der Preis des manuell gewählten Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0`,
@@ -2136,6 +2137,8 @@ export const de: Catalog = {
       list: 'Stellen, die auf die Bewertung warten',
       emptyTitle: 'Nichts wartet auf die Bewertung',
       emptyText: 'Jede ganz geladene Stelle ist bewertet.',
+      agentBefore: 'Führen Sie',
+      agentAfter: () => 'in Claude Code aus, um sie zu bewerten.',
       all: 'Alle',
       batch: 'Stapel',
       inBatch: (until) => `in einem Stapel bis ${until}`,

@@ -110,7 +110,7 @@ export const en = {
     evaluationRunning: 'Evaluation is already running: it was started from another tab.',
     builtIn: {
       start: 'Start the built-in evaluation',
-      noKey: 'Set an API key in Settings → AI to evaluate here',
+      noKey: 'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
         `The price of ${model ?? 'the model'}, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI`,
@@ -2191,6 +2191,8 @@ export const en = {
       list: 'Vacancies that wait for evaluation',
       emptyTitle: 'Nothing waits for evaluation',
       emptyText: 'Every fully loaded vacancy is evaluated.',
+      agentBefore: 'Run',
+      agentAfter: (n: number): string => `in Claude Code to evaluate ${n === 1 ? 'it' : 'them'}.`,
       all: 'All',
       batch: 'Batch',
       inBatch: (until: string) => `in a batch until ${until}`,

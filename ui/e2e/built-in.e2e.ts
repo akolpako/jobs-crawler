@@ -66,12 +66,18 @@ async function expectWholeTable(page: Page): Promise<void> {
   expect(await wrap.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
 
+const NO_KEY = 'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code';
+
 test.describe('Built-in evaluation', () => {
-  test('without a key play is a grey link to Settings → AI', async ({ page }) => {
+  test('without a key play is a grey link to Settings → AI', async ({ page, request }) => {
+    expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
     await page.goto('/evaluate');
 
     const play = stripButton(page);
-    await expect(play).toHaveAccessibleName('Set an API key in Settings → AI to evaluate here');
+    await expect(play).toHaveAccessibleName(NO_KEY);
+    await expect(page.locator('app-waiting-view .next-step')).toHaveText(
+      'Run /jobs evaluate in Claude Code to evaluate them.',
+    );
     await play.click();
 
     await expect(page).toHaveURL(/\/settings\/ai$/);
@@ -139,10 +145,7 @@ test.describe('Built-in evaluation', () => {
     await page.getByRole('textbox', { name: 'API key', exact: true }).fill(KEY);
     await page.getByRole('button', { name: 'Save key' }).click();
 
-    await expect(stripButton(page)).not.toHaveAccessibleName(
-      'Set an API key in Settings → AI to evaluate here',
-      { timeout: 5_000 },
-    );
+    await expect(stripButton(page)).not.toHaveAccessibleName(NO_KEY, { timeout: 5_000 });
   });
 
   test('says on Digest when no model is available to the key', async ({ page, request }) => {

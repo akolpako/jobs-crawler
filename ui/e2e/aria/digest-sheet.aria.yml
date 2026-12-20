@@ -8,7 +8,7 @@
   - listitem:
     - link "Evaluate":
       - /url: /evaluate
-    - link "Set an API key in Settings → AI to evaluate here":
+    - link "Set an API key in Settings → AI, or run /jobs evaluate in Claude Code":
       - /url: /settings/ai
   - listitem:
     - link "Review":

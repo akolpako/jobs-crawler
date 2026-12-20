@@ -84,7 +84,8 @@ export function batchText(
 /**
  * Vacancies with text not evaluated yet, as Review's rows with the step each waits for: the filter comes first, the
  * rating second. Those a built-in run gave up on carry the mark Skipped; one notice above the list lets the next
- * built-in run take them again, and the pane says why each was skipped, with a button for that one alone.
+ * built-in run take them again, and the pane says why each was skipped, with a button for that one alone. Without an
+ * API key a quiet line names the command that evaluates them.
  */
 @Component({
   selector: 'app-waiting-view',
@@ -147,6 +148,12 @@ export function batchText(
           @if (vacancies.hasValue()) {
             @let result = vacancies.value();
             @if (result.items.length > 0) {
+              @if (onlyAgentStarts()) {
+                <p class="note next-step">
+                  {{ w().agentBefore }} <code>/jobs evaluate</code>
+                  {{ w().agentAfter(result.total) }}
+                </p>
+              }
               <app-eval-list
                 [label]="w().list"
                 [rows]="rows()"
@@ -278,6 +285,12 @@ export function batchText(
         margin-top: 8px;
       }
     }
+    .next-step {
+      margin: 12px 0 0;
+    }
+    .next-step code {
+      white-space: nowrap;
+    }
     .text-start {
       margin: 0;
       max-width: 68ch;
@@ -338,6 +351,11 @@ export class WaitingView {
   protected readonly busy = computed(() => {
     const state = this.pipeline.value()?.evaluate.builtIn.state;
     return state !== undefined && state !== 'idle';
+  });
+  /** Without an API key only the agent starts the evaluation; not so while it holds vacancies of the queue. */
+  protected readonly onlyAgentStarts = computed(() => {
+    const stage = this.stage();
+    return stage?.builtIn.blockedBy === 'key_missing' && stage.leased === 0;
   });
   protected readonly resetting = signal(false);
   protected readonly resetDone = signal(false);

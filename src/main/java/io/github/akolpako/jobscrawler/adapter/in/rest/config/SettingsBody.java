@@ -12,6 +12,7 @@ import java.util.Objects;
  * @param dedupThreshold       from above 0 to 1: the containment of texts from which postings make a strong pair
  * @param dedupLevelWords      words of a title that say its level; two titles with different ones are two vacancies
  * @param dedupReferenceLabels what a text writes before the employer's number of the vacancy
+ * @param scheduleRuns         whether this server starts collections on its own; no setting, so a save ignores it
  * @param language             the main language
  * @param version              the version to send back with a save
  */
@@ -23,10 +24,11 @@ public record SettingsBody(
         List<String> dedupLevelWords,
         List<String> dedupReferenceLabels,
         ScheduleBody schedule,
+        boolean scheduleRuns,
         @KeysOf(MainLanguage.class) String language,
         long version) {
 
-    public static SettingsBody from(Settings settings) {
+    public static SettingsBody from(Settings settings, boolean scheduleRuns) {
         return new SettingsBody(
                 TitleRulesBody.from(settings.titleRules()),
                 settings.companySuffixes(),
@@ -35,6 +37,7 @@ public record SettingsBody(
                 settings.dedupWords().levelWords(),
                 settings.dedupWords().referenceLabels(),
                 ScheduleBody.from(settings.schedule()),
+                scheduleRuns,
                 settings.language().key(),
                 Objects.requireNonNull(settings.version(), "stored settings have no version"));
     }

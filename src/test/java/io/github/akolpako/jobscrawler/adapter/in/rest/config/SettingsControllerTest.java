@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
@@ -35,7 +36,7 @@ class SettingsControllerTest {
              "companySuffixes": ["AG", "(Schweiz)"], "reevaluateDays": 30, "dedupThreshold": 0.9,
              "dedupLevelWords": ["junior", "senior"], "dedupReferenceLabels": ["Job ID"],
              "schedule": {"enabled": true, "cron": "0 0 7 * * *", "zone": "Europe/Zurich"},
-             "language": "ru", "version": 4}""";
+             "scheduleRuns": false, "language": "ru", "version": 4}""";
     private static final Settings SETTINGS = SettingsFixture.create()
             .withTitleRules(
                     new TitleRules(List.of("java", "entwickler"), List.of("junior", "praktik*"), List.of("java")))
@@ -56,11 +57,25 @@ class SettingsControllerTest {
     @Autowired
     private ConfigureUseCase configure;
 
+    @Autowired
+    private ServerSchedule serverSchedule;
+
     @Test
     void get_configured_returnsTitleRules() {
         given(configure.settings()).willReturn(Optional.of(SETTINGS));
 
         assertThat(mvc.get().uri("/api/settings")).hasStatusOk().bodyJson().isStrictlyEqualTo(SETTINGS_JSON);
+    }
+
+    @Test
+    void get_serverRunsTheSchedule_saysSo() {
+        given(configure.settings()).willReturn(Optional.of(SETTINGS));
+        given(serverSchedule.runs()).willReturn(true);
+
+        assertThat(mvc.get().uri("/api/settings"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo(SETTINGS_JSON.replace("\"scheduleRuns\": false", "\"scheduleRuns\": true"));
     }
 
     @Test
@@ -77,6 +92,17 @@ class SettingsControllerTest {
                 .uri("/api/settings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(SETTINGS_JSON)
+                .exchange();
+
+        verify(configure).saveSettings(SETTINGS);
+    }
+
+    @Test
+    void put_bodyAsReadFromAServerThatRunsTheSchedule_savesTheSettings() {
+        mvc.put()
+                .uri("/api/settings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SETTINGS_JSON.replace("\"scheduleRuns\": false", "\"scheduleRuns\": true"))
                 .exchange();
 
         verify(configure).saveSettings(SETTINGS);

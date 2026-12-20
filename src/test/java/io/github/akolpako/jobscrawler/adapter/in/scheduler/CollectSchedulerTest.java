@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class CollectSchedulerTest {
@@ -73,7 +74,7 @@ class CollectSchedulerTest {
     class Switch {
 
         private final ApplicationContextRunner runner = new ApplicationContextRunner()
-                .withUserConfiguration(CollectScheduler.class)
+                .withUserConfiguration(CollectScheduler.class, ServerScheduleConfiguration.class)
                 .withBean(ConfigureUseCase.class, () -> mock(ConfigureUseCase.class))
                 .withBean(CollectUseCase.class, () -> mock(CollectUseCase.class))
                 .withBean(Clock.class, Clock::systemUTC);
@@ -87,6 +88,21 @@ class CollectSchedulerTest {
         @Test
         void context_propertyMissing_hasNoScheduler() {
             runner.run(context -> assertThat(context).doesNotHaveBean(CollectScheduler.class));
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void serverSchedule_propertySet_runsAsItSays(boolean enabled) {
+            runner.withPropertyValues(CollectScheduler.PROPERTY + "=" + enabled)
+                    .run(context -> assertThat(
+                                    context.getBean(ServerSchedule.class).runs())
+                            .isEqualTo(enabled));
+        }
+
+        @Test
+        void serverSchedule_propertyMissing_doesNotRun() {
+            runner.run(context ->
+                    assertThat(context.getBean(ServerSchedule.class).runs()).isFalse());
         }
     }
 

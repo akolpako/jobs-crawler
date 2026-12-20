@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -153,6 +154,17 @@ class E2eServerTest {
         assertThat(JsonPath.<Integer>read(requests, "$.next.pauseSeconds")).isEqualTo(120);
         assertThat(JsonPath.<List<String>>read(requests, "$.requests.items[*].outcome"))
                 .containsExactly("throttled", "throttled", "ok");
+    }
+
+    @Test
+    void settings_ofTheStand_sayItRunsTheScheduleItDoesNotHave() {
+        RestClient client = local();
+        client.post().uri("/e2e/reset").retrieve().toBodilessEntity();
+
+        String settings = client.get().uri("/api/settings").retrieve().body(String.class);
+
+        assertThat(JsonPath.<Boolean>read(settings, "$.scheduleRuns")).isTrue();
+        assertThat(server.getBeanNamesForAnnotation(EnableScheduling.class)).isEmpty();
     }
 
     @Test

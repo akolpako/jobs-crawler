@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
@@ -19,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 class SettingsController {
 
     private final ConfigureUseCase configure;
+    private final ServerSchedule serverSchedule;
 
-    SettingsController(ConfigureUseCase configure) {
+    SettingsController(ConfigureUseCase configure, ServerSchedule serverSchedule) {
         this.configure = configure;
+        this.serverSchedule = serverSchedule;
     }
 
     /** 404 until a preset or an archive configures the database. */
@@ -29,7 +32,7 @@ class SettingsController {
     SettingsBody get() {
         return configure
                 .settings()
-                .map(SettingsBody::from)
+                .map(this::body)
                 .orElseThrow(() -> new NotFoundException(RestRefusal.NO_SETTINGS.with()));
     }
 
@@ -43,6 +46,10 @@ class SettingsController {
         Optional<Settings> stored = configure.settings();
         DuplicateWords words = stored.map(Settings::dedupWords).orElseGet(DuplicateWords::defaults);
         MainLanguage language = stored.map(Settings::language).orElse(MainLanguage.EN);
-        return SettingsBody.from(configure.saveSettings(body.toDomain(words, language)));
+        return body(configure.saveSettings(body.toDomain(words, language)));
+    }
+
+    private SettingsBody body(Settings settings) {
+        return SettingsBody.from(settings, serverSchedule.runs());
     }
 }

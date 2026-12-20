@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
@@ -131,6 +132,16 @@ public final class E2eServer {
         @Primary
         E2eModelClient e2eModelClient() {
             return new E2eModelClient();
+        }
+
+        /**
+         * The server runs without the schedule, as every test does, but says it has one: the screens show the usual
+         * case. An e2e test of the other case changes the answer of {@code /api/settings} in the browser.
+         */
+        @Bean
+        @Primary
+        ServerSchedule e2eServerSchedule() {
+            return () -> true;
         }
 
         @Bean

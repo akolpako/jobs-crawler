@@ -483,6 +483,30 @@ function smallOrCut(page: Page): Promise<string[]> {
   );
 }
 
+/** Words past the five a row names, the first of them far wider than a phone. */
+const MANY_WORDS = [
+  'Softwarearchitekturverantwortungsbereichsleitungsfunktion',
+  'kotlin',
+  'scala',
+  'golang',
+  'rust',
+  'python',
+];
+
+/** The rows of the summary whose "Change" left the top right corner of its row. */
+function misplacedChange(page: Page): Promise<string[]> {
+  return page.locator('app-summary-step .sum li').evaluateAll((rows) =>
+    rows
+      .filter((row) => {
+        const box = row.getBoundingClientRect();
+        const value = row.querySelector('span')!.getBoundingClientRect();
+        const link = row.querySelector('a')!.getBoundingClientRect();
+        return Math.abs(link.right - box.right) > 1 || Math.abs(link.top - value.top) > 1;
+      })
+      .map((row) => row.textContent!.trim()),
+  );
+}
+
 test.describe('Onboarding on a phone', () => {
   test.use({ ...LOOKS.phone, reducedMotion: 'reduce' });
 
@@ -522,6 +546,43 @@ test.describe('Onboarding on a phone', () => {
         ).toBe(0);
         expect(await smallOrCut(page), `page ${at}`).toEqual([]);
       }
+    });
+  }
+
+  for (const [language, spoken] of Object.entries(SPOKEN)) {
+    test(`keeps long lists and a long word of page 10 within the width, ${language}`, async ({
+      page,
+      request,
+    }) => {
+      await emptyDatabase(request);
+      await open(page);
+      await page.locator('app-language-step label', { hasText: spoken.language }).click();
+      const next = page.getByRole('button', { name: spoken.next, exact: true });
+      await walkFrom(page, 1, 3, { next: spoken.next });
+      const field = page.locator('app-search-words-step .add .field');
+      for (const word of MANY_WORDS) {
+        await field.fill(word);
+        await field.press('Enter');
+      }
+      await walkFrom(page, 3, 7, { next: spoken.next });
+      await expect(page.locator('app-sites-step .src').first()).toBeVisible();
+      for (const site of await page.locator('app-sites-step .src .switch').all())
+        await site.click();
+      await page.locator('app-sites-step .sched .switch').click();
+      await next.click();
+      await page.locator('app-evaluate-step .mode label', { hasText: spoken.builtin }).click();
+      await next.click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      await walkFrom(page, 9, 10, { next: spoken.next });
+
+      const rows = page.locator('app-summary-step .sum li');
+      await expect(rows.filter({ hasText: MANY_WORDS[0] })).not.toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+      expect(await misplacedChange(page)).toEqual([]);
     });
   }
 });

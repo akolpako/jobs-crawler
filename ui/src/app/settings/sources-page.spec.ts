@@ -477,6 +477,97 @@ describe('SourcesPage', () => {
     expect(() => button('Save', card('jobs.ch'))).toThrow();
   });
 
+  describe('a source without keywords', () => {
+    const SENTENCE = 'Without keywords a collection finds nothing new on this site.';
+    const WORDLESS = { ...JOBSCH, keywords: [] };
+
+    const sentence = (name: string) => card(name).querySelector<HTMLElement>('.no-words');
+
+    const addButton = (name: string) =>
+      card(name).querySelector<HTMLButtonElement>('[data-add$=":keywords"]')!;
+
+    const switchOf = (name: string) =>
+      card(name).querySelector<HTMLInputElement>('input[role="switch"]')!;
+
+    it('warns at the keywords list while the source is on, with no second button', async () => {
+      await open([WORDLESS]);
+
+      const warning = list('jobs.ch', 'Keywords').querySelector<HTMLElement>('app-load-problem');
+      expect(warning?.textContent).toContain(SENTENCE);
+      expect(warning?.querySelector('app-status-icon')?.textContent).toContain('Needs attention');
+      expect(warning?.querySelector('button')).toBeNull();
+      expect(warning?.querySelector('[role="alert"]')).toBeNull();
+      expect(addButton('jobs.ch').getAttribute('aria-describedby')).toBe(warning?.id);
+    });
+
+    it('notes it quietly while the source is off, and warns once it is switched on', async () => {
+      await open([{ ...WORDLESS, enabled: false }]);
+
+      expect(sentence('jobs.ch')?.tagName).toBe('P');
+      expect(sentence('jobs.ch')?.textContent?.trim()).toBe(SENTENCE);
+
+      await click(switchOf('jobs.ch'));
+
+      expect(sentence('jobs.ch')?.tagName).toBe('APP-LOAD-PROBLEM');
+    });
+
+    it('keeps the sentence until the first keyword and brings it back without the last', async () => {
+      await open([WORDLESS]);
+
+      await click(addButton('jobs.ch'));
+      expect(sentence('jobs.ch')).not.toBeNull();
+
+      await type('kotlin');
+      expect(sentence('jobs.ch')).toBeNull();
+      expect(addButton('jobs.ch').hasAttribute('aria-describedby')).toBe(false);
+
+      await click(button('Done'));
+      await click(tool('Remove keyword kotlin'));
+      expect(sentence('jobs.ch')).not.toBeNull();
+    });
+
+    it('brings it back when the last keyword of a source is removed', async () => {
+      await open([{ ...JOBSCH, keywords: ['java'] }]);
+      expect(sentence('jobs.ch')).toBeNull();
+
+      await click(tool('Remove keyword java'));
+
+      expect(sentence('jobs.ch')?.textContent).toContain(SENTENCE);
+    });
+
+    it('says nothing on a source without an adapter or with keywords', async () => {
+      await open([JOBSCH, { ...SWISSDEVJOBS, keywords: [] }]);
+
+      expect(element.querySelector('.no-words')).toBeNull();
+      expect(element.querySelector('[aria-describedby$="-no-words"]')).toBeNull();
+    });
+
+    it('saves it switched on and says it has nothing to search for', async () => {
+      await open([{ ...WORDLESS, enabled: false }]);
+      await click(switchOf('jobs.ch'));
+
+      await click(button('Save', card('jobs.ch')));
+      http.expectOne('/api/sources/jobsch').flush({ ...WORDLESS, version: 5 });
+      await settle();
+
+      expect(card('jobs.ch').querySelector('.msg')?.textContent).toBe(
+        'Saved. jobs.ch is on, but has nothing to search for.',
+      );
+    });
+
+    it.each([
+      ['ru', 'Без ключевых слов сбор не найдёт на этом сайте ничего нового.'],
+      ['de', 'Ohne Stichwörter findet eine Sammlung auf dieser Seite nichts Neues.'],
+    ] as const)('says it in %s', async (language, words) => {
+      await open([WORDLESS]);
+
+      await TestBed.inject(I18n).use(language);
+      await fixture.whenStable();
+
+      expect(sentence('jobs.ch')?.textContent).toContain(words);
+    });
+  });
+
   describe('card check', () => {
     const check = (name: string) =>
       card(name).querySelector<HTMLInputElement>('.check input[role="switch"]')!;

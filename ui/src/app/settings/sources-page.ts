@@ -41,6 +41,7 @@ import {
   LimitKey,
   limitChanged,
   LIMITS,
+  liveWords,
   LocationItem,
   locationState,
   moveLocation,
@@ -178,6 +179,15 @@ export class SourcesPage implements HasUnsavedChanges {
   });
   protected readonly cards = computed(() =>
     this.drafts().filter((draft) => this.listed().has(draft.id)),
+  );
+  /** The cards of a source with an adapter whose draft has no keyword: a collection finds nothing new there. */
+  protected readonly wordless = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.cards()
+          .filter((draft) => this.stored(draft).adapter && liveWords(draft.keywords).length === 0)
+          .map((draft) => draft.id),
+      ),
   );
   protected readonly editing = signal<Editing | null>(null);
   /** The sources whose limits are open from their one line into the list. */
@@ -630,10 +640,7 @@ export class SourcesPage implements HasUnsavedChanges {
       this.put(source, saved);
       this.drafts.update((drafts) => drafts.map((it) => (it.id === source ? toDraft(saved) : it)));
       this.pipeline.reload();
-      this.say(source, {
-        kind: 'ok',
-        text: saved.enabled ? this.w().savedOn(name) : this.w().savedOff(name),
-      });
+      this.say(source, { kind: 'ok', text: this.savedWords(saved, name) });
       this.focusNote(source);
     } catch (error) {
       const text = problemMessage(error, this.t().problem);
@@ -643,6 +650,11 @@ export class SourcesPage implements HasUnsavedChanges {
         this.focusNote(source);
       }
     }
+  }
+
+  private savedWords(saved: SourceConfig, name: string): string {
+    if (!saved.enabled) return this.w().savedOff(name);
+    return saved.keywords.length === 0 ? this.w().savedOnNoWords(name) : this.w().savedOn(name);
   }
 
   /** Asks first. The source leaves the list once the server forgot it; a refusal is said in its card. */

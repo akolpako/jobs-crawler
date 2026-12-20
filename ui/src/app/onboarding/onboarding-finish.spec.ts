@@ -18,6 +18,8 @@ import { OnboardingGate } from './onboarding-gate';
 import { OnboardingNotice } from './onboarding-notice';
 import { PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
+import { ownRule } from './hard-rules';
+import { ownPoint } from './points';
 
 @Component({ template: '' })
 class Blank {}
@@ -189,8 +191,14 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
   async function onSummary(answers: Partial<AnswersSnapshot> = {}, key = NO_KEY): Promise<void> {
     await openOn(10, answers);
     if (answers.mode === 'builtin') http.expectOne('/api/model/key').flush(key);
+    if (answers.sites?.length) await flushSources();
     await turn();
   }
+
+  const summaryRows = () => [...element.querySelectorAll('.sum li > span')].map(text);
+  const summaryRow = (name: string) => summaryRows().find((row) => row.startsWith(`${name}: `));
+  const changeLink = (name: string) =>
+    element.querySelector<HTMLAnchorElement>(`a[aria-label="Change: ${name}"]`)!;
 
   describe('page 7', () => {
     it('lists the sites with an adapter, off, with their reach and limits', async () => {
@@ -474,7 +482,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
         'The API key did not load: the server did not answer. · Retry',
         'A collection will find nothing: no source is on. · Switch on sources',
       ]);
-      expect(text(element.querySelector('.sum li'))).toBe('Countries: SwitzerlandChange');
+      expect(summaryRow('Countries')).toBe('Countries: Switzerland');
 
       await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
       http.expectOne('/api/model/key').flush(ACCEPTED_KEY);
@@ -550,7 +558,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
     it('writes only Spain and the sites it shows, without a Languages rule that rejects nothing', async () => {
       await openOn(10, { sites: ['world', 'local'] }, 'en', ['ES']);
-      await turn();
+      await flushSources();
 
       const body: OnboardingRequest = (await openApp()).request.body;
 
@@ -577,11 +585,128 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(body.criteria!.minus![0].text).toMatch(/: 90000 EUR$/);
     });
 
+    it('names what was entered, in the order of the pages', async () => {
+      await onSummary({
+        passPicked: ['engineer'],
+        sites: ['world', 'local'],
+        schedule: true,
+        mode: 'agent',
+      });
+
+      expect(summaryRows()).toEqual([
+        'Language: English',
+        'Countries: Switzerland',
+        'Search words: developer · java',
+        'Pass words: developer · java · engineer',
+        'Fail words: junior',
+        'Rules: Level · Languages · Country · Employment · Agency',
+        'Pluses: Stack · Role scope · Product',
+        'Minuses: Consulting · Company red flag',
+        'Sources: Example Jobs · World Board',
+        'Collection: every day at 07:00',
+        'Evaluated by: agent',
+        'CV: none',
+      ]);
+    });
+
+    it('gives every Change link a name of its own', async () => {
+      await onSummary({ sites: ['world'], mode: 'agent' });
+
+      const names = [...element.querySelectorAll('.sum a')].map((a) =>
+        a.getAttribute('aria-label'),
+      );
+
+      expect(new Set(names).size).toBe(summaryRows().length);
+    });
+
+    it('says a collection starts at the button while the schedule is off', async () => {
+      await onSummary({ sites: ['world'] });
+
+      expect(summaryRow('Collection')).toBe('Collection: only at the button');
+    });
+
+    it('has no row of sources or of their collection while no site is chosen', async () => {
+      await onSummary({ schedule: true });
+
+      expect(summaryRow('Sources')).toBeUndefined();
+      expect(summaryRow('Collection')).toBeUndefined();
+      http.expectNone('/api/sources');
+    });
+
+    it('says when the sites could not be read and reads them again', async () => {
+      await openOn(10, { sites: ['world'] });
+      http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Unavailable' });
+      await turn();
+
+      expect(problems()).toEqual(['The sources did not load: the server did not answer. · Retry']);
+      expect(summaryRow('Collection')).toBeUndefined();
+
+      await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
+      await flushSources();
+
+      expect(summaryRow('Sources')).toBe('Sources: World Board');
+    });
+
+    it('names a list of five in full', async () => {
+      await onSummary({ keywords: ['one', 'two', 'three', 'four', 'five'] });
+
+      expect(summaryRow('Search words')).toBe('Search words: one · two · three · four · five');
+    });
+
+    it('counts what a list of more than five does not name', async () => {
+      await onSummary({ keywords: ['one', 'two', 'three', 'four', 'five', 'six'] });
+
+      expect(summaryRow('Search words')).toBe(
+        'Search words: one · two · three · four · five and 1 more',
+      );
+    });
+
+    it('says none for an empty list', async () => {
+      await onSummary({ fail: [], points: { plus: [], minus: [] }, rules: [] });
+
+      expect(summaryRow('Fail words')).toBe('Fail words: none');
+      expect(summaryRow('Rules')).toBe('Rules: none');
+      expect(summaryRow('Pluses')).toBe('Pluses: none');
+      expect(summaryRow('Minuses')).toBe('Minuses: none');
+    });
+
+    it('names an own rule by its name and an own point by its text, of those that are on', async () => {
+      await onSummary({
+        rules: [
+          { ...ownRule('Travel, weekly'), fail: 'travel every week' },
+          { ...ownRule('Shifts'), on: false },
+        ],
+        points: {
+          plus: [{ ...ownPoint(), text: 'Small teams, short releases' }],
+          minus: [{ ...ownPoint(), text: 'Shifts', on: false }],
+        },
+      });
+
+      expect(summaryRow('Rules')).toBe('Rules: Travel, weekly');
+      expect(summaryRow('Pluses')).toBe('Pluses: Small teams, short releases');
+      expect(summaryRow('Minuses')).toBe('Minuses: none');
+    });
+
+    it('shows a change made on an earlier page', async () => {
+      await onSummary();
+      await click(changeLink('Fail words'));
+      const intern = [...element.querySelectorAll<HTMLElement>('.stop app-chip-picker button')];
+
+      await click(intern.find((chip) => text(chip) === 'intern')!);
+      await click(
+        [...element.querySelectorAll<HTMLButtonElement>('.foot .link')].find(
+          (b) => text(b) === 'To the summary',
+        )!,
+      );
+
+      expect(summaryRow('Fail words')).toBe('Fail words: junior · intern');
+    });
+
     it('lists the chosen countries and leads to page 2', async () => {
       await openOn(10, {}, 'en', ['CH', 'ES']);
       await turn();
 
-      expect(text(element.querySelector('.sum li'))).toBe('Countries: Switzerland and SpainChange');
+      expect(summaryRow('Countries')).toBe('Countries: Switzerland and Spain');
       await click(element.querySelector<HTMLAnchorElement>('a[aria-label="Change: Countries"]')!);
 
       expect(text(element.querySelector('h1'))).toBe('Where are you looking for work?');

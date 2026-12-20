@@ -1,11 +1,15 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { ModelKey } from '../api/model';
+import { SourceConfig } from '../api/source';
 import { I18n } from '../i18n/i18n';
+import { OWN_NAMES } from '../i18n/language';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
-import { andList, countryName } from './country-presets';
+import { andList, countryName, covers } from './country-presets';
 import { keyWorks } from './evaluate-step';
+import { ruleName } from './hard-rules';
 import { OnboardingAnswers } from './onboarding-answers';
+import { Point, pointShort, pointText } from './points';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
 
@@ -15,6 +19,11 @@ export type WriteRefusal =
   | { readonly kind: 'conflict' };
 
 const STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review', 'prepare', 'applied'];
+
+/** How many items of a list a row names before it counts the rest. */
+const LISTED = 5;
+/** Between the items of a list, not a comma: a name may hold one. The dot never starts a line. */
+const SEPARATOR = '\u00a0· ';
 
 interface SummaryRow {
   readonly name: string;
@@ -36,7 +45,7 @@ interface SummaryRow {
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
-    @if (!key.isLoading()) {
+    @if (!key.isLoading() && !sources.isLoading()) {
       <div class="body split">
         @if (refusal(); as refused) {
           @if (refused.kind === 'conflict') {
@@ -57,6 +66,9 @@ interface SummaryRow {
         }
         @if (key.error()) {
           <app-load-problem [text]="w().keyFailed" (retried)="key.reload()" />
+        }
+        @if (sources.error()) {
+          <app-load-problem [text]="t().onboarding.sites.loadFailed" (retried)="sources.reload()" />
         }
         @if (lacks().length) {
           <div class="lacks">
@@ -149,16 +161,18 @@ interface SummaryRow {
       border-top: 1px solid var(--line);
     }
     .sum li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
       gap: 0 12px;
       padding: 8px 0;
       border-bottom: 1px solid var(--line);
       font-size: var(--t-body);
     }
+    /* The first line of a value stands level with "Change", however many lines follow. */
     .sum li > span {
-      flex: 1;
+      padding-block: calc((32px - 1lh) / 2);
+      overflow-wrap: anywhere;
     }
     .sum a {
       display: inline-flex;
@@ -173,6 +187,9 @@ interface SummaryRow {
       flex-direction: column;
     }
     @media (max-width: 899px) {
+      .sum li > span {
+        padding-block: calc((44px - 1lh) / 2);
+      }
       .sum a {
         min-height: 44px;
       }
@@ -198,6 +215,21 @@ export class SummaryStep {
     this.builtin() ? '/api/model/key' : undefined,
   );
   private readonly hasKey = computed(() => this.key.hasValue() && keyWorks(this.key.value()));
+  /** Read for the names of the chosen sites; none chosen, nothing to name. */
+  protected readonly sources = httpResource<SourceConfig[]>(
+    () => (this.answers.sites().length ? '/api/sources' : undefined),
+    { defaultValue: [] },
+  );
+  /** The chosen sites by name, in the order of page 7. */
+  private readonly siteNames = computed(() => {
+    if (!this.sources.hasValue()) return [];
+    const chosen = this.answers.sites();
+    const countries = this.answers.countries();
+    return this.sources
+      .value()
+      .filter((s) => s.adapter && covers(s, countries) && chosen.includes(s.id))
+      .map((s) => s.badge?.name ?? s.id);
+  });
 
   protected readonly stages = computed(() => {
     const p = this.w().phrases;
@@ -216,28 +248,85 @@ export class SummaryStep {
     return lacks;
   });
 
-  protected readonly rows = computed<readonly SummaryRow[]>(() => {
+  protected readonly rows = computed<readonly SummaryRow[]>(() => [
+    ...this.wordRows(),
+    ...this.criteriaRows(),
+    ...this.sourceRows(),
+    ...this.lastRows(),
+  ]);
+
+  /** Pages 1 to 4. */
+  private wordRows(): SummaryRow[] {
+    const pages = this.names();
+    const filter = this.t().onboarding.titleFilter;
+    const a = this.answers;
+    const language = this.i18n.language();
+    const countries = a.countries().map((code) => countryName(code, language));
+    return [
+      { name: pages[0], value: OWN_NAMES[language], page: 1 },
+      { name: this.w().rows.countries, value: andList(countries, language), page: 2 },
+      { name: pages[2], value: this.listed(a.keywords()), page: 3 },
+      { name: filter.need, value: this.listed(a.pass()), page: 4 },
+      { name: filter.stop, value: this.listed(a.fail()), page: 4 },
+    ];
+  }
+
+  /** Pages 5 and 6: what is on, by name. */
+  private criteriaRows(): SummaryRow[] {
+    const o = this.t().onboarding;
+    const rules = this.answers.rules().filter((r) => r.on);
+    const points = this.answers.points();
+    return [
+      {
+        name: this.w().rows.rules,
+        value: this.listed(rules.map((r) => ruleName(r, o.rules))),
+        page: 5,
+      },
+      { name: o.points.plus, value: this.listed(this.pointNames(points.plus)), page: 6 },
+      { name: o.points.minus, value: this.listed(this.pointNames(points.minus)), page: 6 },
+    ];
+  }
+
+  /** Page 7: nothing while no site is chosen. */
+  private sourceRows(): SummaryRow[] {
+    const sites = this.siteNames();
+    if (!sites.length) return [];
+    const schedule = this.answers.schedule()
+      ? this.t().collect.schedule.daily('07:00')
+      : this.w().manual;
+    return [
+      { name: this.names()[6], value: this.listed(sites), page: 7 },
+      { name: this.w().rows.collection, value: schedule, page: 7 },
+    ];
+  }
+
+  /** Pages 8 and 9. */
+  private lastRows(): SummaryRow[] {
     const w = this.w();
     const r = w.rows;
     const a = this.answers;
-    const points = a.points();
-    const sites = a.sites().length;
-    const language = this.i18n.language();
-    const countries = a.countries().map((code) => countryName(code, language));
-    const rows: SummaryRow[] = [
-      { name: r.countries, value: andList(countries, language), page: 2 },
-      { name: r.keywords, value: String(a.keywords().length), page: 3 },
-      { name: r.rules, value: String(a.rules().filter((x) => x.on).length), page: 5 },
-      { name: r.plus, value: String(points.plus.filter((p) => p.on).length), page: 6 },
-      { name: r.minus, value: String(points.minus.filter((p) => p.on).length), page: 6 },
-    ];
-    if (sites) rows.push({ name: r.sites, value: String(sites), page: 7 });
-    rows.push({ name: r.who, value: this.builtin() ? w.whoApp : w.whoAgent, page: 8 });
+    const rows = [{ name: r.who, value: this.builtin() ? w.whoApp : w.whoAgent, page: 8 }];
     if (this.builtin() && this.hasKey()) rows.push({ name: r.key, value: w.yes, page: 8 });
     const cv = a.cv() === 'file' && !!a.cvFile();
     rows.push({ name: r.cv, value: cv ? w.chosen : w.no, page: 9 });
     return rows;
-  });
+  }
+
+  /** An own point has no name of its own: it is named by its text. */
+  private pointNames(points: readonly Point[]): string[] {
+    const words = this.t().onboarding.points;
+    const tech = this.answers.tech();
+    return points
+      .filter((p) => p.on)
+      .map((p) => (p.key === null ? pointText(p, words, tech).trim() : pointShort(p, words)));
+  }
+
+  /** Up to {@link LISTED} items in full; of a longer list the first ones and the count of the rest. */
+  private listed(items: readonly string[]): string {
+    if (!items.length) return this.w().empty;
+    const shown = items.slice(0, LISTED).join(SEPARATOR);
+    return items.length > LISTED ? `${shown} ${this.w().andMore(items.length - LISTED)}` : shown;
+  }
 
   protected go(page: number, event: Event): void {
     event.preventDefault();

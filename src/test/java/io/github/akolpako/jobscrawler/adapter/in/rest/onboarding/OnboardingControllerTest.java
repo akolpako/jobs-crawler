@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.CriteriaDraft;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.HardRuleDraft;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.InvalidPartException;
@@ -64,6 +65,9 @@ class OnboardingControllerTest {
     @Autowired
     private OnboardUseCase onboard;
 
+    @Autowired
+    private ServerSchedule serverSchedule;
+
     @Test
     void get_returnsWhetherNeededAndTheVacancies() {
         given(onboard.status()).willReturn(new OnboardingStatus(true, 240));
@@ -117,6 +121,23 @@ class OnboardingControllerTest {
                 .bodyJson()
                 .isLenientlyEqualTo("""
                         {"criteriaVersion": 3, "settings": {"version": 0}}""");
+    }
+
+    @Test
+    void post_serverRunsTheSchedule_answersSoWithTheSettings() {
+        given(serverSchedule.runs()).willReturn(true);
+        given(onboard.onboard(COMMAND))
+                .willReturn(
+                        new Onboarded(SettingsFixture.create().withVersion(0L).build(), 3));
+
+        assertThat(mvc.post()
+                        .uri("/api/onboarding")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"settings": {"scheduleRuns": true}}""");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
@@ -114,7 +115,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             QueryCompaniesUseCase.class,
             ManageCompaniesUseCase.class,
             CompanyLogoUseCase.class,
-            PipelineCalendar.class
+            PipelineCalendar.class,
+            ServerSchedule.class
         })
 @MockitoSpyBean(types = MainLanguageQuery.class)
 public @interface RestSliceTest {

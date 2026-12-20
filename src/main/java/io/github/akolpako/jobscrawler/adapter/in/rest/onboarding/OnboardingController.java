@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.onboarding;
 
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 class OnboardingController {
 
     private final OnboardUseCase onboard;
+    private final ServerSchedule serverSchedule;
 
-    OnboardingController(OnboardUseCase onboard) {
+    OnboardingController(OnboardUseCase onboard, ServerSchedule serverSchedule) {
         this.onboard = onboard;
+        this.serverSchedule = serverSchedule;
     }
 
     @GetMapping
@@ -36,6 +39,6 @@ class OnboardingController {
      */
     @PostMapping
     OnboardedResponse onboard(@RequestBody OnboardingRequest body) {
-        return OnboardedResponse.from(onboard.onboard(body.toCommand()));
+        return OnboardedResponse.from(onboard.onboard(body.toCommand()), serverSchedule.runs());
     }
 }

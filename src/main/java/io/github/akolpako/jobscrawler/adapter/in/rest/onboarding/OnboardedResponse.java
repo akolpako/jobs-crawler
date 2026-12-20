@@ -9,7 +9,8 @@ import io.github.akolpako.jobscrawler.application.port.in.onboarding.Onboarded;
  */
 record OnboardedResponse(SettingsBody settings, int criteriaVersion) {
 
-    static OnboardedResponse from(Onboarded onboarded) {
-        return new OnboardedResponse(SettingsBody.from(onboarded.settings()), onboarded.criteriaVersion());
+    static OnboardedResponse from(Onboarded onboarded, boolean scheduleRuns) {
+        return new OnboardedResponse(
+                SettingsBody.from(onboarded.settings(), scheduleRuns), onboarded.criteriaVersion());
     }
 }

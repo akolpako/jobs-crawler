@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.startup;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.SourceRequestsAssert;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,11 @@ class ScheduleSwitchIntegrationTest {
     @Test
     void startup_scheduleNotSwitchedOn_sendsNoRequest() {
         SourceRequestsAssert.assertThat(jobsch).hasNoRequests();
+    }
+
+    @Test
+    void serverSchedule_scheduleNotSwitchedOn_doesNotRun() {
+        assertThat(context.getBean(ServerSchedule.class).runs()).isFalse();
     }
 
     @Test

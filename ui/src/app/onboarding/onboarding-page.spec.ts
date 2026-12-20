@@ -31,6 +31,7 @@ const SETTINGS: Settings = {
   dedupLevelWords: [],
   dedupReferenceLabels: [],
   schedule: { enabled: false, cron: '0 0 7 * * *', zone: 'Europe/Zurich' },
+  scheduleRuns: true,
   language: 'de',
   version: 0,
 };

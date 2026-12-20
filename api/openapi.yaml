@@ -7492,6 +7492,8 @@ components:
           format: int32
         schedule:
           $ref: "#/components/schemas/ScheduleBody"
+        scheduleRuns:
+          type: boolean
         titleRules:
           $ref: "#/components/schemas/TitleRulesBody"
         version:
@@ -7505,6 +7507,7 @@ components:
       - language
       - reevaluateDays
       - schedule
+      - scheduleRuns
       - titleRules
       - version
     SettingsRequest:

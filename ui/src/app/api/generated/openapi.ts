@@ -2762,6 +2762,7 @@ export interface components {
             /** Format: int32 */
             readonly reevaluateDays: number;
             readonly schedule: components["schemas"]["ScheduleBody"];
+            readonly scheduleRuns: boolean;
             readonly titleRules: components["schemas"]["TitleRulesBody"];
             /** Format: int64 */
             readonly version: number;

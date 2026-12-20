@@ -1,5 +1,6 @@
 import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
 import { attentionItems } from './attention-view';
+import { de } from '../i18n/de';
 import { en } from '../i18n/en';
 import { ru } from '../i18n/ru';
 import { Attention, Pipeline } from '../api/pipeline';
@@ -169,6 +170,31 @@ describe('attentionItems', () => {
       expect([item.fix, item.act, item.link]).toEqual(['Try again', 'evaluate', undefined]);
     },
   );
+
+  const fault = (error: string | null, t = en) =>
+    attentionItems(t, only(attention({ kind: 'evaluation_failed', reason: 'fault', error })))[0]
+      .text;
+
+  it.each([
+    [
+      'Fault of the server: java.lang.IllegalStateException: No rules',
+      'Evaluation stopped by a server error (java.lang.IllegalStateException: No rules).',
+    ],
+    [
+      'The executor did not take the run: java.util.concurrent.RejectedExecutionException',
+      'Evaluation stopped by a server error (The executor did not take the run: java.util.concurrent.RejectedExecutionException).',
+    ],
+    [null, 'Evaluation stopped by a server error.'],
+  ])('gives the cause of a built-in run that ended on a fault: %s', (error, text) => {
+    expect(fault(error)).toBe(text);
+  });
+
+  it.each([
+    [de, 'Bewertung durch einen Serverfehler angehalten (java.io.IOException).'],
+    [ru, 'Оценка остановлена ошибкой сервера (java.io.IOException).'],
+  ])('keeps the cause of a fault in the words of the server', (t, text) => {
+    expect(fault('Fault of the server: java.io.IOException', t)).toBe(text);
+  });
 
   it('says nothing before the pipeline is read', () => {
     expect(attentionItems(en, undefined)).toEqual([]);

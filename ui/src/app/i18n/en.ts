@@ -2291,6 +2291,7 @@ export const en = {
         cost: 'Cost',
       },
       notes: 'Notes',
+      faultLog: 'The server’s log has the full details; with Docker:',
       stop: 'Stop',
       stopNote: 'The call under way is finished and kept.',
       stopFailed: 'The run could not be stopped:',
@@ -2428,10 +2429,11 @@ export const en = {
         rate_limited: 'Evaluation stopped: Anthropic limited the requests.',
         unavailable: 'Evaluation stopped: Anthropic was not available.',
         interrupted: 'Evaluation stopped: the server stopped during the run.',
-        fault: 'Evaluation stopped by a server error.',
       } as Readonly<Record<string, string>>,
       builtInRejected: (error: string | null) =>
         `Evaluation stopped: Anthropic rejected the request${error ? ` (${error})` : ''}.`,
+      builtInFault: (error: string | null) =>
+        `Evaluation stopped by a server error${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Evaluation failed.',
       skipped: (n: number) =>
         `${num(n)} ${n === 1 ? 'vacancy was' : 'vacancies were'} skipped by the built-in evaluation.`,

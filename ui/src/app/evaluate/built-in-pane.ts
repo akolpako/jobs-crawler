@@ -78,6 +78,9 @@ interface UsageColumn {
     @if (problem(); as item) {
       <section>
         <app-attention [items]="[item]" [busy]="busy()" (acted)="acted.emit($event)" />
+        @if (builtIn().stopReason === 'fault') {
+          <p class="fault-log">{{ w().faultLog }} <code>{{ logCommand }}</code></p>
+        }
       </section>
     }
     <section>
@@ -188,6 +191,23 @@ interface UsageColumn {
     .screen-head + .actions,
     .screen-head + section {
       margin-top: 18px;
+    }
+    .fault-log {
+      margin: 4px 0 0;
+      padding: 0 4px 0 32px;
+      color: var(--muted);
+      font-size: var(--t-meta);
+    }
+    /* One click takes the whole command. */
+    .fault-log code {
+      white-space: nowrap;
+      user-select: all;
+    }
+    /* Under 900px the row above has no side padding: the line stays under its sentence. */
+    @media (max-width: 899px) {
+      .fault-log {
+        padding: 0 0 0 28px;
+      }
     }
     h4 app-status-icon {
       margin-left: 6px;
@@ -313,6 +333,7 @@ export class BuiltInPane {
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().evaluate.runs);
   protected readonly h = computed(() => this.w().history);
+  protected readonly logCommand = 'docker compose logs app';
   private readonly api = inject(JobsApi);
 
   readonly run = input.required<Run>();
@@ -369,11 +390,11 @@ export class BuiltInPane {
   protected readonly statusText = computed(() =>
     this.builtIn().stopRequested ? this.w().statusStopping : this.w().status.run,
   );
-  /** A run that failed says why in one sentence with the button of the fix. */
+  /** A run that failed says why in one sentence with the button of the fix; its last error is the one that ended it. */
   protected readonly problem = computed(() => {
     const run = this.run();
     if (run.status !== 'failed') return null;
-    return builtInFailed(this.t(), this.builtIn().stopReason ?? '', run.errors[0] ?? null);
+    return builtInFailed(this.t(), this.builtIn().stopReason ?? '', run.errors.at(-1) ?? null);
   });
   /** `total $0.37`, and the money limit while the run goes. */
   protected readonly total = computed(() => {

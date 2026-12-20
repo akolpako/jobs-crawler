@@ -2213,6 +2213,7 @@ export const ru: Catalog = {
         cost: 'Стоимость',
       },
       notes: 'Заметки',
+      faultLog: 'Подробности — в журнале сервера, с Docker:',
       stop: 'Остановить',
       stopNote: 'Идущий вызов доходит до конца, его результат сохраняется.',
       stopFailed: 'Запуск не удалось остановить:',
@@ -2340,10 +2341,11 @@ export const ru: Catalog = {
         rate_limited: 'Оценка остановлена: Anthropic ограничил запросы.',
         unavailable: 'Оценка остановлена: Anthropic был недоступен.',
         interrupted: 'Оценка остановлена: сервер остановился посреди запуска.',
-        fault: 'Оценка остановлена ошибкой сервера.',
       } as Readonly<Record<string, string>>,
       builtInRejected: (error: string | null) =>
         `Оценка остановлена: Anthropic отклонил запрос${error ? ` (${error})` : ''}.`,
+      builtInFault: (error: string | null) =>
+        `Оценка остановлена ошибкой сервера${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Оценка не удалась.',
       skipped: (count) =>
         `Встроенная оценка пропустила ${n(count, 'вакансию', 'вакансии', 'вакансий')}.`,

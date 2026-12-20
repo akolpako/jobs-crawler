@@ -71,6 +71,10 @@ export interface AttentionItem {
     li:first-child {
       border-top: 0;
     }
+    /* An error of the server may hold a word longer than the row, such as the name of a class. */
+    .text {
+      overflow-wrap: anywhere;
+    }
     .btn {
       justify-self: end;
       white-space: nowrap;

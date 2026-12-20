@@ -7,9 +7,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.MasterKeyFile;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretProperties;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -129,10 +126,6 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
         }
     }
 
-    private MongoModelKeyRepository serverWithMasterKey(Path file) {
-        return new MongoModelKeyRepository(mongo, new SecretCipher(new MasterKeyFile(new SecretProperties(file))));
-    }
-
     @Nested
     @ExtendWith(OutputCaptureExtension.class)
     class MasterKeyLost {
@@ -146,19 +139,27 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
         @BeforeEach
         void loseMasterKeyOfStoredKey() throws IOException {
             file = secrets.resolve("master.key");
-            server = serverWithMasterKey(file);
+            server = ModelKeyServers.withMasterKey(mongo, file);
             server.save(server.save(ModelKeyFixture.create().build()));
             Files.delete(file);
         }
 
         @Test
-        void find_storedKey_isEmptyAndWarnsWithoutTheKey(CapturedOutput output) {
+        void find_storedKey_isEmptyWithoutWarning(CapturedOutput output) {
             assertThat(server.find(ProviderKind.ANTHROPIC)).isEmpty();
 
-            assertThat(output.getAll())
-                    .contains("WARN", file.toString(), "is missing", "Enter the key again in Settings → AI")
-                    .doesNotContain(SECRET_PART);
+            assertThat(output.getAll()).doesNotContain("The stored key", SECRET_PART);
             assertThat(file).doesNotExist();
+        }
+
+        @Test
+        void save_newKeyAfterSeveralReads_writesNoWarning(CapturedOutput output) {
+            server.find(ProviderKind.ANTHROPIC);
+            server.find(ProviderKind.ANTHROPIC);
+
+            server.save(NEW_KEY);
+
+            assertThat(output.getAll()).doesNotContain(" WARN ", "The stored key");
         }
 
         @Test
@@ -171,7 +172,7 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
 
         @Test
         void save_newKeyWithAnotherMasterKey_takesThePlaceOfTheStoredOne() {
-            MongoModelKeyRepository other = serverWithMasterKey(secrets.resolve("other.key"));
+            MongoModelKeyRepository other = ModelKeyServers.withMasterKey(mongo, secrets.resolve("other.key"));
 
             ModelKey saved = other.save(NEW_KEY);
 

@@ -15,6 +15,7 @@ import org.bson.conversions.Bson;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -23,7 +24,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * A key is stored encrypted ({@link SecretCipher}). One that cannot be decrypted, because the master key was lost or
- * replaced, counts as not stored: it is not found, and a new key takes its place.
+ * replaced, counts as not stored: it is not found, and a new key takes its place. A read says so on DEBUG only; the
+ * warning is written once for a start ({@link #warnOfUnreadableKeys}).
  *
  * <p>A new key is inserted through the template, and a stored one is replaced in one step on the driver's collection,
  * guarded by its version. A reader on any instance finds either the old document or the new one, never none. On DEBUG
@@ -49,25 +51,35 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
         if (stored == null) {
             return Optional.empty();
         }
-        String key;
+        return decrypted(provider, stored, Level.DEBUG).map(stored::toDomain);
+    }
+
+    /** Writes a {@code WARN} for each stored key that cannot be read; changes nothing. */
+    public void warnOfUnreadableKeys() {
+        for (ProviderKind provider : ProviderKind.values()) {
+            ModelKeyDocument stored = stored(ModelKeyDocument.idOf(provider));
+            if (stored != null) {
+                decrypted(provider, stored, Level.WARN);
+            }
+        }
+    }
+
+    // Empty for a key that cannot be read; the line that says why is written at the level.
+    private Optional<String> decrypted(ProviderKind provider, ModelKeyDocument stored, Level level) {
         try {
-            key = open(stored);
+            return Optional.of(cipher.open(ModelKeyDocument.COLLECTION, stored.id(), stored.sealedKey()));
         } catch (UnreadableSecretException e) {
-            log.warn(
-                    "The stored key of {} is not read and counts as not entered: {}. Enter the key again in Settings → AI",
-                    provider.display(),
-                    e.getMessage());
+            log.atLevel(level)
+                    .log(
+                            "The stored key of {} is not read and counts as not entered: {}. Enter the key again in Settings → AI",
+                            provider.display(),
+                            e.getMessage());
             return Optional.empty();
         }
-        return Optional.of(stored.toDomain(key));
     }
 
     private @Nullable ModelKeyDocument stored(String id) {
         return mongo.findById(id, ModelKeyDocument.class);
-    }
-
-    private String open(ModelKeyDocument stored) {
-        return cipher.open(ModelKeyDocument.COLLECTION, stored.id(), stored.sealedKey());
     }
 
     private ModelKeyDocument sealed(ModelKey key, long version) {
@@ -92,19 +104,10 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
 
     private ModelKey replaceUnreadable(ModelKey key, DuplicateKeyException duplicate) {
         ModelKeyDocument stored = stored(ModelKeyDocument.idOf(key.provider()));
-        if (stored == null || readable(stored)) {
+        if (stored == null || decrypted(key.provider(), stored, Level.DEBUG).isPresent()) {
             throw new ConcurrentUpdateException(StoreRefusal.MODEL_KEY_STORED.with(), duplicate);
         }
         return replaceStored(key, stored.version());
-    }
-
-    private boolean readable(ModelKeyDocument stored) {
-        try {
-            open(stored);
-            return true;
-        } catch (UnreadableSecretException e) {
-            return false;
-        }
     }
 
     private ModelKey replaceStored(ModelKey key, long version) {

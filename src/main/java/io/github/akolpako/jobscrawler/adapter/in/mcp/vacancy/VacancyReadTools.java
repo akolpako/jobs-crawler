@@ -5,13 +5,10 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
-import io.github.akolpako.jobscrawler.application.port.in.place.CountSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
-import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
-import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -41,22 +38,22 @@ public class VacancyReadTools {
             .toList();
 
     private final QueryVacanciesUseCase query;
-    private final CountSpellingsUseCase spellings;
     private final QueryDuplicatesUseCase duplicates;
     private final ToolResults results;
     private final MainLanguageQuery language;
+    private final SearchAnswers answers;
 
     VacancyReadTools(
             QueryVacanciesUseCase query,
-            CountSpellingsUseCase spellings,
             QueryDuplicatesUseCase duplicates,
             ToolResults results,
-            MainLanguageQuery language) {
+            MainLanguageQuery language,
+            SearchAnswers answers) {
         this.query = query;
-        this.spellings = spellings;
         this.duplicates = duplicates;
         this.results = results;
         this.language = language;
+        this.answers = answers;
     }
 
     @McpTool(
@@ -72,7 +69,8 @@ public class VacancyReadTools {
                             + "red for a band, watch for the watch list; a band leaves out the watch list, so the bands "
                             + "and watch add up to rated; with a band or watch the best score comes first. placesWaiting counts the spellings of places "
                             + "waiting for the filter agent, which marks them in step 2a besides fetched vacancies; those a batch holds "
-                            + "now count too. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.",
+                            + "now count too. now: the server's time in UTC, taken before this search; pass the now of the "
+                            + "first search of an evaluation back as evaluatedSince to count what it evaluated. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = true,
@@ -96,14 +94,8 @@ public class VacancyReadTools {
                     null,
                     null,
                     Boolean.TRUE.equals(given.untranslated()));
-            ResultPage<VacancySummary> found = query.search(search, new Paging(page == null ? 0 : page, PAGE_SIZE));
-            return new SearchView(
-                    found.items().stream().map(SummaryView::from).toList(),
-                    found.paging().page(),
-                    found.paging().size(),
-                    found.total(),
-                    spellings.waitingForAgent(),
-                    language.mainLanguage().key());
+            Paging paging = new Paging(page == null ? 0 : page, PAGE_SIZE);
+            return answers.answer(() -> query.search(search, paging));
         });
     }
 

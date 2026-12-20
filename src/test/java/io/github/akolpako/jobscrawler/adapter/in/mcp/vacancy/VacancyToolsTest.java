@@ -157,7 +157,7 @@ class VacancyToolsTest {
                             "attrs": {"employmentType": "Full-time"},
                             "rules": ["language"], "marks": ["salary"], "flags": ["quote_not_found"]}],
                  "page": 1, "size": 50, "total": 51, "placesWaiting": 0,
-                 "language": "de"}""");
+                 "language": "de", "now": "2026-11-15T09:00:00Z"}""");
     }
 
     @Test
@@ -170,7 +170,21 @@ class VacancyToolsTest {
         ToolCallAssert.assertThat(mcp.call(
                         "vacancies_search", Map.of("filter", Map.of("status", List.of("new"), "untranslated", true))))
                 .isJson("""
-                        {"items": [], "page": 0, "size": 50, "total": 0, "placesWaiting": 0, "language": "de"}""");
+                        {"items": [], "page": 0, "size": 50, "total": 0, "placesWaiting": 0, "language": "de",
+                         "now": "2026-11-15T09:00:00Z"}""");
+    }
+
+    @Test
+    void search_nowPassedBackAsEvaluatedSince_asksForVacanciesEvaluatedFromThen() {
+        given(query.search(any(), any())).willReturn(new ResultPage<>(List.of(), new Paging(0, 50), 0));
+        String now = mcp.call("vacancies_search").json().get("now").asString();
+
+        mcp.call("vacancies_search", Map.of("filter", Map.of("evaluatedSince", now)));
+
+        verify(query)
+                .search(
+                        new VacancySearch(Set.of(), null, null, McpSliceTest.NOW),
+                        new Paging(0, VacancyReadTools.PAGE_SIZE));
     }
 
     @Test

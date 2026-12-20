@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Stores the default config, switched off, of every source adapter the database has no config for. Runs after the
- * preset, so a preset's own config of a source wins, and before the collection after downtime.
+ * preset, so a preset's own config of a source wins, and before the collection after downtime. A full import does the
+ * same for the database it brings.
  */
 @Component
 @Order(PresetLoader.ORDER + 1)

@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportPreview;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
@@ -68,6 +69,7 @@ class ArchiveImportServiceTest {
                     loader,
                     new FakeSchemaStore(8),
                     mock(MigrateSchemaUseCase.class),
+                    mock(ConfigureUseCase.class),
                     new ImportLocks(
                             new FakeCollectLock(),
                             new CollectJournal(

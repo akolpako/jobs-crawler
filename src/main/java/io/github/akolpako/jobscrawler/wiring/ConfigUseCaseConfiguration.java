@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.application.config.TitleAuditService;
 import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.port.in.company.LinkCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.RecordSpellingsUseCase;
@@ -78,8 +79,12 @@ class ConfigUseCaseConfiguration {
 
     @Bean
     FullImport fullImport(
-            DatabaseArchiveLoader loader, SchemaStore schema, MigrateSchemaUseCase migrate, ImportLocks locks) {
-        return new FullImport(loader, schema, migrate, locks);
+            DatabaseArchiveLoader loader,
+            SchemaStore schema,
+            MigrateSchemaUseCase migrate,
+            ConfigureUseCase configure,
+            ImportLocks locks) {
+        return new FullImport(loader, schema, migrate, configure, locks);
     }
 
     @Bean

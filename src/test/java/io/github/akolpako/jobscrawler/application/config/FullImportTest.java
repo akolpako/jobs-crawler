@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
@@ -36,7 +38,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
@@ -49,6 +53,7 @@ class FullImportTest {
 
     private final DatabaseArchiveLoader loader = mock(DatabaseArchiveLoader.class);
     private final MigrateSchemaUseCase migrate = mock(MigrateSchemaUseCase.class);
+    private final ConfigureUseCase configure = mock(ConfigureUseCase.class);
     private final FakeSchemaStore schema = new FakeSchemaStore(8);
     private final FakeCollectLock collectLock = new FakeCollectLock();
     private final FakeEvaluateLock evaluateLock = new FakeEvaluateLock();
@@ -57,6 +62,7 @@ class FullImportTest {
             loader,
             schema,
             migrate,
+            configure,
             new ImportLocks(
                     collectLock,
                     new CollectJournal(runs, new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
@@ -69,15 +75,29 @@ class FullImportTest {
                     new CvAdviceJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC))));
 
     @Test
-    void apply_archive_replacesThenMigratesThenIndexes() {
+    void apply_archive_replacesThenMigratesThenIndexesThenAddsMissingSources() {
         fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
 
-        InOrder order = inOrder(loader, migrate);
+        InOrder order = inOrder(loader, migrate, configure);
         order.verify(loader).stage(ARCHIVE, SCHEMA_4_ARCHIVE);
         order.verify(loader).replace();
         order.verify(migrate).migrate();
         order.verify(loader).createIndexes();
+        order.verify(configure).addMissingSources();
         order.verify(loader).discard();
+    }
+
+    @Test
+    void apply_archive_addsMissingSourcesWithBothLocksHeld() {
+        AtomicBoolean bothHeld = new AtomicBoolean();
+        given(configure.addMissingSources()).willAnswer(call -> {
+            bothHeld.set(collectLock.held() && evaluateLock.held());
+            return List.of("tecnoempleo");
+        });
+
+        fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
+
+        assertThat(bothHeld).isTrue();
     }
 
     @Test
@@ -170,6 +190,7 @@ class FullImportTest {
         assertThatThrownBy(() -> fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE))
                 .isInstanceOf(InvalidArchiveException.class);
         verify(loader, never()).replace();
+        verify(configure, never()).addMissingSources();
         verify(loader).discard();
         assertThat(schema.version()).isEqualTo(8);
         assertThat(collectLock.held()).isFalse();

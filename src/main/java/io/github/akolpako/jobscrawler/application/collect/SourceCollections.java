@@ -55,6 +55,7 @@ public final class SourceCollections {
         VacancyPages pages = new VacancyPages(sourceRun, vacancies);
         return new SourceCollection(
                 progress,
+                caller,
                 new CardIntake(sourceRun, settings, appliedLinks, vacancies, registries),
                 new SourceCollection.Steps(
                         new UnseenExpiry(sourceRun, vacancies, runs),

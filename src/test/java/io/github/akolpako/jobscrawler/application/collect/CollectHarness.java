@@ -33,6 +33,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
+import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
@@ -97,6 +98,7 @@ abstract class CollectHarness {
     PlaceRepository placesInUse = places;
     DuplicateDecisionRepository decisionsInUse = decisions;
     RunRepository journal = runs;
+    RequestBudget budgetInUse = budget;
     Executor executor = DIRECT;
     Sleeper sleeper = sleeps::add;
     RandomGenerator random = NO_JITTER;
@@ -115,7 +117,7 @@ abstract class CollectHarness {
                         registry,
                         new PlaceLocator(placesInUse, vacancies, clock),
                         new DuplicateChecks(vacancies, placesInUse, decisionsInUse)),
-                new SourcePacing(budget, sleeper, random, new PipelineClock(settingsInUse, clock)),
+                new SourcePacing(budgetInUse, sleeper, random, new PipelineClock(settingsInUse, clock)),
                 cardParts(),
                 clock);
         CollectPreparation preparation = new CollectPreparation(

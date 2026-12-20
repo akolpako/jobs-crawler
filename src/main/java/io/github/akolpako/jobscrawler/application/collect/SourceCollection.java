@@ -11,18 +11,23 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
  * check on every attempt of one request stops the run without a cooldown, with the mark {@code throttled}. When the daily request
  * budget runs out, the run ends {@code ok} with the mark {@code budget}; what it stored stays. A search that fails
  * after the retries fails the run. A dry run only searches.
+ *
+ * <p>However the run ends, the requests it reserved and did not send go back to the daily budget before the last write
+ * of its record, so whoever sees the run finished reads the budget without them. A lost run gives nothing back.
  */
 final class SourceCollection {
 
     private final CollectProgress progress;
+    private final PoliteCaller caller;
     private final CardIntake cards;
     private final UnseenExpiry expiry;
     private final CardScreening cardCheck;
     private final TextFetch texts;
     private final OpenCheck openCheck;
 
-    SourceCollection(CollectProgress progress, CardIntake cards, Steps steps) {
+    SourceCollection(CollectProgress progress, PoliteCaller caller, CardIntake cards, Steps steps) {
         this.progress = progress;
+        this.caller = caller;
         this.cards = cards;
         this.expiry = steps.expiry();
         this.cardCheck = steps.cardCheck();
@@ -60,21 +65,31 @@ final class SourceCollection {
                 texts.run();
                 openCheck.run();
             }
-            progress.succeed();
+            succeed();
         } catch (SourceBlockedException e) {
             progress.blocked(e);
-            progress.succeed();
+            succeed();
         } catch (SourceThrottledException e) {
             progress.throttled(e);
-            progress.succeed();
+            succeed();
         } catch (RequestBudgetExhaustedException e) {
             progress.mark(RunMark.BUDGET);
-            progress.succeed();
+            succeed();
         } catch (LostCollectRun e) {
             throw e;
         } catch (RuntimeException e) {
-            progress.fail(e);
+            fail(e);
         }
+    }
+
+    private void succeed() {
+        caller.giveBackUnsent();
+        progress.succeed();
+    }
+
+    private void fail(RuntimeException e) {
+        caller.giveBackUnsent();
+        progress.fail(e);
     }
 
     /** The steps that follow the cards; a dry run takes none of them. */

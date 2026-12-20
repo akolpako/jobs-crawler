@@ -18,7 +18,9 @@ import org.jspecify.annotations.Nullable;
  *                      world or without an adapter
  * @param termsUrl      the page of the site's terms of use; {@code null} when the source has no adapter or its adapter
  *                      declares none
- * @param requestsToday requests reserved on the day of the pipeline ({@link PipelineCalendar}), which count as spent
+ * @param requestsToday requests sent on the day of the pipeline ({@link PipelineCalendar}). While a run is going it
+ *                      also counts what the run has reserved and not sent yet; a run that never ends, or cannot give
+ *                      it back, leaves that counted
  * @param nextRun       when the next run may send requests and what holds it until then; {@code null} when it may
  *                      run now
  * @param limitsResetAt when the source's limits were last reset by hand; {@code null} when they never were

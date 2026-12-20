@@ -1820,7 +1820,7 @@ export const de: Catalog = {
     blocked: (n) => `${num(n)}× in Folge blockiert`,
     pause: {
       interval: (name, ago, from) =>
-        `Aus ${name} wurde vor weniger als ${ago} gesammelt. Ein neuer Start ist ab ${from} möglich.`,
+        `Der letzte Lauf von ${name} ist weniger als ${ago} her. Ein neuer Start ist ab ${from} möglich.`,
       blocked: (name, until) => `${name} pausiert bis ${until}: Die Seite hat Anfragen blockiert.`,
       hours: (n) => `${num(n)} ${n === 1 ? 'Stunde' : 'Stunden'}`,
       minutes: (n) => `${num(n)} ${n === 1 ? 'Minute' : 'Minuten'}`,
@@ -1841,6 +1841,8 @@ export const de: Catalog = {
       collectTitle: (who, most) => `Aus ${who} sammeln, ${most}?`,
       close: 'Schließen',
       paused: (name, until) => `${name} pausiert bis ${until}.`,
+      pausedByInterval: (name, until, length) =>
+        `${name} pausiert bis ${until}: Der Mindestabstand zwischen zwei Läufen ist ${length}.`,
       pausedByBlocks: (name, until, n) =>
         `${name} pausiert bis ${until}: Die Seite hat ${n === 1 ? 'den letzten Versuch' : `die letzten ${num(n)} Versuche`} blockiert.`,
       noBudget: (name) => `${name} hat heute keine Anfragen mehr.`,

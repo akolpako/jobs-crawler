@@ -24,7 +24,7 @@ describe('collectMessage', () => {
       skipped: [
         {
           runId: 'r1',
-          text: 'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.',
+          text: 'The last run of LinkedIn was less than 6 hours ago. It can start again from 18:00.',
           again: { source: 'linkedin', name: 'LinkedIn', dryRun: true },
         },
       ],

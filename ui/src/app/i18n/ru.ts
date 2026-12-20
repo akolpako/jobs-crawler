@@ -1805,7 +1805,7 @@ export const ru: Catalog = {
     blocked: (count) => `заблокирован ${num(count)}× подряд`,
     pause: {
       interval: (name, ago, from) =>
-        `${name}: последний сбор был меньше ${ago} назад. Снова запустить можно с ${from}.`,
+        `${name}: последний запуск был меньше ${ago} назад. Снова запустить можно с ${from}.`,
       blocked: (name, until) => `${name} на паузе до ${until}: сайт блокировал запросы.`,
       hours: (count) => n(count, 'часа', 'часов', 'часов'),
       minutes: (count) => n(count, 'минуты', 'минут', 'минут'),
@@ -1825,6 +1825,8 @@ export const ru: Catalog = {
       collectTitle: (who, most) => `Собрать: ${who}, ${most}?`,
       close: 'Закрыть',
       paused: (name, until) => `${name} на паузе до ${until}.`,
+      pausedByInterval: (name, until, length) =>
+        `${name} на паузе до ${until}: между запусками должно пройти не меньше ${length}.`,
       pausedByBlocks: (name, until, count) =>
         `${name} на паузе до ${until}: сайт заблокировал ${count === 1 ? 'последнюю попытку' : `последние ${n(count, 'попытку', 'попытки', 'попыток')}`}.`,
       noBudget: (name) => `У ${name} на сегодня не осталось запросов.`,

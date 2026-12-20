@@ -33,6 +33,13 @@ const BLOCKED = {
 
 const SERVER_WORDS = 'The previous run started less than 6 hours ago';
 
+/** The question before a start anyway of LinkedIn, held by an interval of six hours. */
+const HELD_BY_INTERVAL = {
+  en: /LinkedIn is paused until 21:16: at least 6 hours must pass between two runs\./,
+  ru: /LinkedIn на паузе до 21:16: между запусками должно пройти не меньше 6 часов\./,
+  de: /LinkedIn pausiert bis 21:16: Der Mindestabstand zwischen zwei Läufen ist 6 Stunden\./,
+} as const;
+
 const NOTHING_STARTED = {
   en: 'Nothing was started.',
   ru: 'Ничего не запущено.',
@@ -97,11 +104,18 @@ async function pausedSources(page: Page, runs: readonly Run[]): Promise<unknown[
   await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
   await page.route('**/api/sources', async (route) => {
     const response = await route.fetch();
-    const sources = (await response.json()) as { id: string }[];
+    const sources = (await response.json()) as { id: string; limits: object }[];
     const json = sources.map((source) => {
       const pause = pauses[source.id];
       if (!pause) return { ...source, enabled: false };
-      const ready = { ...source, enabled: true, adapter: true, requestsToday: 0, nextRunAt: null };
+      const ready = {
+        ...source,
+        enabled: true,
+        adapter: true,
+        requestsToday: 0,
+        nextRunAt: null,
+        limits: { ...source.limits, minIntervalMinutes: pause.minIntervalMinutes },
+      };
       if (asked.length === 0) return ready;
       return {
         ...ready,
@@ -192,6 +206,12 @@ for (const { width, theme } of LOOKS) {
         if (width === 390) {
           await expect(message(page)).toHaveScreenshot(`skipped-source-${language}-${theme}.png`);
         }
+
+        await message(page).getByRole('button').first().click();
+        const question = page.getByRole('alertdialog');
+        await expect(question).toContainText(HELD_BY_INTERVAL[language]);
+        await expectReadsInFull(question);
+        expect(await scrollsSideways(question)).toBe(false);
       });
     }
   });

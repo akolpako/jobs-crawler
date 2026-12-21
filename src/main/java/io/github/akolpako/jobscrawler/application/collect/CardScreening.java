@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -189,11 +190,14 @@ final class CardScreening {
 
     /** Sends one batch and stores its verdicts; the outcome that ends the step, or {@code null} to go on. */
     private @Nullable CardCheckOutcome batch(List<Vacancy> batch, Batches batches) {
+        Map<String, CityPlaces> places =
+                parts.places().placesOf(batch.stream().map(VacancyCity::of).toList());
         CardReply reply;
         try {
-            reply = ask(batch, batches, List.of());
+            reply = ask(batch, batches, places, List.of());
             if (reply instanceof CardReply.Malformed malformed) {
-                reply = ask(batch, batches, List.of(new ModelCorrection(malformed.answer(), malformed.problem())));
+                reply = ask(
+                        batch, batches, places, List.of(new ModelCorrection(malformed.answer(), malformed.problem())));
             }
         } catch (ProviderException e) {
             run.progress().cardCounts(unanswered(batch));
@@ -208,13 +212,14 @@ final class CardScreening {
             }
             case CardReply.Answered answered -> {
                 run.progress()
-                        .cardCounts(store(batch, answered, batches.filter().active()));
+                        .cardCounts(store(batch, answered, batches.filter().active(), places));
                 yield null;
             }
         };
     }
 
-    private CardReply ask(List<Vacancy> batch, Batches batches, List<ModelCorrection> corrections) {
+    private CardReply ask(
+            List<Vacancy> batch, Batches batches, Map<String, CityPlaces> places, List<ModelCorrection> corrections) {
         CardReply reply = parts.model()
                 .screenCards(new CardCall(
                         batches.target(),
@@ -222,8 +227,7 @@ final class CardScreening {
                         language,
                         batches.filter().active(),
                         batch,
-                        parts.places()
-                                .placesOf(batch.stream().map(VacancyCity::of).toList()),
+                        places,
                         corrections));
         String model = batches.target().model();
         BigDecimal cost = batches.table().costOfCall(model, reply.usage()).orElse(BigDecimal.ZERO);
@@ -236,17 +240,23 @@ final class CardScreening {
         return new CardCheckCounters(0, 0, 0, batch.size());
     }
 
-    private CardCheckCounters store(List<Vacancy> batch, CardReply.Answered answered, CriteriaVersion active) {
+    private CardCheckCounters store(
+            List<Vacancy> batch, CardReply.Answered answered, CriteriaVersion active, Map<String, CityPlaces> places) {
         Map<String, CardSubmission> byCard = answered.verdicts().stream()
                 .collect(Collectors.toMap(CardSubmission::vacancyId, Function.identity(), (first, more) -> first));
         Instant now = now();
         return batch.stream()
-                .map(card -> store(card, byCard.get(card.id()), active, now))
+                .map(card -> store(
+                        card,
+                        byCard.get(card.id()),
+                        active,
+                        places.getOrDefault(card.id(), CityPlaces.UNRECOGNISED),
+                        now))
                 .reduce(CardCheckCounters.ZERO, CardCheckCounters::plus);
     }
 
     private CardCheckCounters store(
-            Vacancy card, @Nullable CardSubmission submission, CriteriaVersion active, Instant now) {
+            Vacancy card, @Nullable CardSubmission submission, CriteriaVersion active, CityPlaces city, Instant now) {
         if (submission == null) {
             return UNANSWERED;
         }
@@ -256,11 +266,12 @@ final class CardScreening {
         } catch (InvalidValueException e) {
             return UNANSWERED;
         }
-        return save(card, verdict, active, now);
+        return save(card, verdict, active, city, now);
     }
 
     /** Stores the verdict unless the vacancy left the queue meanwhile; such a card is not counted. */
-    private CardCheckCounters save(Vacancy card, CardVerdict verdict, CriteriaVersion active, Instant now) {
+    private CardCheckCounters save(
+            Vacancy card, CardVerdict verdict, CriteriaVersion active, CityPlaces city, Instant now) {
         String id = Objects.requireNonNull(card.id(), "stored vacancy has no id");
         VacancyRepository vacancies = stores.vacancies();
         try {
@@ -273,7 +284,7 @@ final class CardScreening {
                                 .isPresent()) {
                     return CardCheckCounters.ZERO;
                 }
-                CardCheckCounters counted = apply(current, verdict, active, now);
+                CardCheckCounters counted = apply(current, verdict, active, city, now);
                 vacancies.update(current);
                 return counted;
             });
@@ -283,9 +294,10 @@ final class CardScreening {
         }
     }
 
-    private static CardCheckCounters apply(Vacancy vacancy, CardVerdict verdict, CriteriaVersion active, Instant now) {
+    private static CardCheckCounters apply(
+            Vacancy vacancy, CardVerdict verdict, CriteriaVersion active, CityPlaces city, Instant now) {
         return switch (verdict.answer()) {
-            case REJECT -> vacancy.rejectByCard(verdict.rules(), active, now) ? REJECTED : DEFERRED;
+            case REJECT -> vacancy.rejectByCard(verdict.rules(), active, city, now) ? REJECTED : DEFERRED;
             case LATER -> {
                 vacancy.judgeCard(CardAdvice.LATER, active.version(), now);
                 yield DEFERRED;

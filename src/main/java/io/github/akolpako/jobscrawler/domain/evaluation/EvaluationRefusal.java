@@ -27,6 +27,8 @@ public enum EvaluationRefusal implements MessageKey {
     KEY_FORMAT,
     KEY_RESERVED,
     RULE_WITHOUT_OUTCOME,
+    COUNTRY_NOT_ISO,
+    COUNTRIES_WITHOUT_FAIL,
     OTHER_WITHOUT_TEXT,
     TEXT_NOT_OTHER,
     OTHER_TEXT_TOO_LONG,

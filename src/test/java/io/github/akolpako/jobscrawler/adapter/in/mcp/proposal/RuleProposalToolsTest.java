@@ -176,7 +176,7 @@ class RuleProposalToolsTest {
                          "evidence": "%s", "evidenceCount": 3,
                          "change": {"target": "hard_rule", "op": "add",
                                     "after": {"label": "Security clearance",
-                                              "fail": "Swiss security clearance required"}},
+                                              "fail": "Swiss security clearance required", "countries": []}},
                          "status": "accepted", "decidedAt": "2026-11-21T08:00:00Z", "decidedVia": "chat",
                          "reason": "yes", "alreadyInPlace": true}""".formatted(EVIDENCE));
     }

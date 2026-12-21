@@ -14,6 +14,11 @@ public enum SystemFlag {
     ALREADY_APPLIED("Already applied to this company"),
     /** The filter rejected the vacancy with a quote that is not in the text, so the rejection did not count. */
     QUOTE_NOT_FOUND("Rejection quote not found in the text"),
+    /**
+     * The filter rejected the vacancy by a rule with countries on a quote of its city, but every place of the vacancy
+     * lies in those countries, so the rejection did not count.
+     */
+    PLACE_IN_ALLOWED_COUNTRY("Rejection by a place in an allowed country"),
     /** The company asked to wait before applying again ({@link Company#reapplyAfter()}). */
     REAPPLY_WAIT("Too early to apply to this company again");
 

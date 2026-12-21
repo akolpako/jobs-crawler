@@ -1506,6 +1506,35 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void submitFilter_placeAnswerAndRejectByCityInAllowedCountry_passesFlagged() {
+            criteria.insert(criteria.findActive()
+                    .orElseThrow()
+                    .next(CriteriaFixture.create().withCountryRule("CH").build(), NOW));
+            waiting("Köniz");
+            String id = store(
+                            vacancies, VacancyFixture.create().withCity("Köniz").fetched())
+                    .id();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            FilterVerdict rejectByCity =
+                    new FilterVerdict(Verdict.REJECT, List.of(FilterResultFixture.rule("country", "Köniz")), List.of());
+
+            service.submitFilter(
+                    batch.id(),
+                    List.of(new FilterSubmission(id, VacancyFixture.ROLE, rejectByCity)),
+                    List.of(new SpellingAnswer(
+                            "koniz",
+                            new PlaceAnswer.Located(List.of(List.of(
+                                    PlaceStep.country("CH"),
+                                    PlaceStep.region("CH-BE", "Bern"),
+                                    PlaceStep.city("Köniz")))))));
+
+            VacancyAssert.assertThat(vacancies.get(id))
+                    .hasStatus(VacancyStatus.PASSED)
+                    .evaluation()
+                    .hasFlags("place_in_allowed_country");
+        }
+
+        @Test
         void submitFilter_verdictsAndWrongPlace_storesTheVerdicts() {
             waiting("Bern");
             String id = fetched();

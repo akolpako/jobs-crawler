@@ -37,6 +37,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
@@ -174,6 +175,35 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
             RunAssert.assertThat(step(RunStage.FILTER, run.id())).hasCounters(RunCounters.evaluation(2, 2, 1));
+        }
+
+        @Test
+        void run_placeAnswerAndRejectByCityInAllowedCountry_passesFlagged() {
+            criteria.insert(Journey.CRITERIA.next(
+                    CriteriaFixture.create().withCountryRule("CH").build(), NOW));
+            places.insertAlias(
+                    PlaceAliasFixture.create().unsaved().withRaw("Köniz").build());
+            Vacancy inKoniz = store(
+                    vacancies,
+                    VacancyFixture.create()
+                            .withId("vacancy-koniz")
+                            .withCity("Köniz")
+                            .fetched());
+            model.then(call -> answered(
+                    List.of(pass(first), reject(inKoniz, "country", "Köniz")),
+                    List.of(new SpellingAnswer(
+                            "koniz",
+                            new PlaceAnswer.Located(List.of(List.of(
+                                    PlaceStep.country("CH"),
+                                    PlaceStep.region("CH-BE", "Bern"),
+                                    PlaceStep.city("Köniz"))))))));
+
+            startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(inKoniz))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasFlags("place_in_allowed_country");
         }
 
         @Test

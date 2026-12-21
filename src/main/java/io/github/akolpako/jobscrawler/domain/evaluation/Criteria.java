@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -262,7 +263,8 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
     /** Labels name rules for people; the agent judges by the rest. */
     private static List<HardRule> unlabelled(List<HardRule> rules) {
         return rules.stream()
-                .map(rule -> new HardRule(rule.key(), rule.key(), rule.fail(), rule.unclear(), rule.pass()))
+                .map(rule -> new HardRule(
+                        rule.key(), rule.key(), rule.fail(), rule.unclear(), rule.pass(), rule.countries()))
                 .toList();
     }
 
@@ -310,14 +312,19 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      * @param fail    when the vacancy is filtered out; the agent rejects only on an explicit phrase in the text;
      *                {@code null} when the rule only marks
      * @param unclear when the vacancy passes with this rule's mark; {@code null} when the rule never marks
-     * @param pass    what passes, a hint for the agent; {@code null} when the rule gives none
+     * @param pass      what passes, a hint for the agent; {@code null} when the rule gives none
+     * @param countries the ISO 3166 codes of the countries the rule allows places in, only on a rule that rejects: a
+     *                  rejection by it that rests on the city of a vacancy all of whose places lie in them is not
+     *                  taken ({@link SystemFlag#PLACE_IN_ALLOWED_COUNTRY}); empty when the rule names none, and then
+     *                  no such check applies
      */
     public record HardRule(
             String key,
             String label,
             @Nullable String fail,
             @Nullable String unclear,
-            @Nullable String pass) {
+            @Nullable String pass,
+            List<String> countries) {
 
         /** The criterion of a vacancy filtered out because its company is blocked. */
         public static final String COMPANY_BLOCKED = "company_blocked";
@@ -325,6 +332,7 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
         private static final Pattern KEY = Pattern.compile("[a-z0-9]+(_[a-z0-9]+)*");
         private static final Pattern NOT_KEY = Pattern.compile("[^a-z0-9]+");
         private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+        private static final Set<String> ISO_COUNTRIES = Set.of(Locale.getISOCountries());
 
         public HardRule {
             Texts.requireNonBlank(key, "key");
@@ -341,6 +349,26 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
             if (fail == null && unclear == null) {
                 throw new InvalidValueException(EvaluationRefusal.RULE_WITHOUT_OUTCOME.with(label));
             }
+            countries = countryCodes(label, countries);
+            if (fail == null && !countries.isEmpty()) {
+                throw new InvalidValueException(EvaluationRefusal.COUNTRIES_WITHOUT_FAIL.with(label));
+            }
+        }
+
+        /** A rule that names no countries. */
+        public HardRule(
+                String key, String label, @Nullable String fail, @Nullable String unclear, @Nullable String pass) {
+            this(key, label, fail, unclear, pass, List.of());
+        }
+
+        /**
+         * Whether the rule allows places in every one of {@code placeCountries}: it names countries, and each of them
+         * is among those. A vacancy whose places are unknown, or that is remote, gives none and is not allowed.
+         *
+         * @param placeCountries the countries of the places of a vacancy
+         */
+        public boolean allowsAll(Set<String> placeCountries) {
+            return !countries.isEmpty() && !placeCountries.isEmpty() && countries.containsAll(placeCountries);
         }
 
         /** Whether a vacancy can be filtered out by this rule. */
@@ -374,6 +402,19 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
                 key = base + "_" + n;
             }
             return key;
+        }
+
+        /** The codes upper case, each once, in their order. */
+        private static List<String> countryCodes(String label, List<String> given) {
+            Set<String> codes = new LinkedHashSet<>();
+            for (String code : given) {
+                String upper = Objects.requireNonNull(code, "country").strip().toUpperCase(Locale.ROOT);
+                if (!ISO_COUNTRIES.contains(upper)) {
+                    throw new InvalidValueException(EvaluationRefusal.COUNTRY_NOT_ISO.with(label, code));
+                }
+                codes.add(upper);
+            }
+            return List.copyOf(codes);
         }
 
         private static boolean reserved(String key) {

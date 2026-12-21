@@ -6,6 +6,7 @@ const LANGUAGE = {
   fail: 'German or French at B2 or above explicitly required',
   unclear: 'The text is in German or French and states no language requirement',
   pass: null,
+  countries: [],
 };
 
 /** Removes the pass word `fullstack`. */
@@ -50,6 +51,7 @@ export const ADD_WORK_PERMIT: RuleChange = {
     fail: null,
     unclear: 'A Swiss work permit is asked for',
     pass: null,
+    countries: [],
   },
 };
 

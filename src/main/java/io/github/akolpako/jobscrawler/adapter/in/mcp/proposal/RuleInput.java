@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleTarget;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleValue;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A rule in the format of its list: the fields of a hard rule, of a plus or minus, or one title word. */
@@ -25,6 +26,11 @@ record RuleInput(
         @JsonPropertyDescription("hard_rule: what passes, a hint for the agent") @Nullable
         String pass,
 
+        @JsonPropertyDescription("hard_rule with fail: ISO codes of the countries it allows places in, like [\"CH\"]; "
+                + "a rejection resting only on a city there is not taken")
+        @Nullable
+        List<String> countries,
+
         @JsonPropertyDescription("plus, minus: its number; leave out in after of an add, the server takes the next")
         @Nullable
         Integer n,
@@ -40,7 +46,9 @@ record RuleInput(
 
     RuleValue toDomain(RuleTarget target) {
         return switch (target) {
-            case HARD_RULE -> new RuleValue.HardRuleValue(key, required(label, "label"), fail, unclear, pass);
+            case HARD_RULE ->
+                new RuleValue.HardRuleValue(
+                        key, required(label, "label"), fail, unclear, pass, countries == null ? List.of() : countries);
             case PLUS, MINUS ->
                 new RuleValue.ScoredRuleValue(n, required(text, "text"), required(weight, "weight"), label);
             case TITLE_PASS, TITLE_FAIL, TITLE_OVERRIDE -> new RuleValue.TitleWord(required(word, "word"));

@@ -78,20 +78,31 @@ public record CriteriaDocument(
                 text == null ? "" : text);
     }
 
-    /** @param fail, unclear, pass absent when the rule has none */
+    /**
+     * @param fail, unclear, pass absent when the rule has none
+     * @param countries absent when the rule names none, as in every document written before the field
+     */
     record HardRuleDocument(
             String key,
             String label,
             @Nullable String fail,
             @Nullable String unclear,
-            @Nullable String pass) {
+            @Nullable String pass,
+            @Nullable List<String> countries) {
 
         static HardRuleDocument from(HardRule rule) {
-            return new HardRuleDocument(rule.key(), rule.label(), rule.fail(), rule.unclear(), rule.pass());
+            return new HardRuleDocument(
+                    rule.key(),
+                    rule.label(),
+                    rule.fail(),
+                    rule.unclear(),
+                    rule.pass(),
+                    rule.countries().isEmpty() ? null : rule.countries());
         }
 
         HardRule toDomain() {
-            return new HardRule(key, label, fail, unclear, pass);
+            List<String> codes = countries;
+            return new HardRule(key, label, fail, unclear, pass, codes == null ? List.of() : codes);
         }
     }
 

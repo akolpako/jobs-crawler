@@ -369,6 +369,14 @@ public final class FakeEvaluationModel implements EvaluationModel {
                 idOf(vacancy), vacancy.role(), new FilterVerdict(Verdict.PASS, List.of(), List.of()));
     }
 
+    /** A rejection on the hard rule {@code rule} quoting {@code quote}. */
+    public static FilterSubmission reject(Vacancy vacancy, String rule, String quote) {
+        return new FilterSubmission(
+                idOf(vacancy),
+                vacancy.role(),
+                new FilterVerdict(Verdict.REJECT, List.of(new RuleBreach(rule, quote)), List.of()));
+    }
+
     /** A rejection on the hard rule {@code rule} quoting the whole text of the vacancy. */
     public static FilterSubmission reject(Vacancy vacancy, String rule) {
         return new FilterSubmission(

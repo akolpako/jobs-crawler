@@ -11,6 +11,8 @@ export interface HardRuleFields {
   unclear: string;
   /** Empty when the rule does not say what passes. */
   pass: string;
+  /** ISO codes of the countries the rule allows, kept as saved: the page does not edit them yet. */
+  countries?: readonly string[];
 }
 
 /** A plus or a minus as its fields edit it. `label` is empty when the rule has none. */
@@ -71,6 +73,7 @@ function hardRuleFields(rule: CriteriaVersion['hardRules'][number]): HardRuleFie
     fail: rule.fail ?? '',
     unclear: rule.unclear ?? '',
     pass: rule.pass ?? '',
+    countries: rule.countries,
   };
 }
 
@@ -132,6 +135,7 @@ function hardRuleBody(rule: HardRuleFields): CriteriaBody['hardRules'][number] {
     fail: orNull(rule.fail),
     unclear: orNull(rule.unclear),
     pass: orNull(rule.pass),
+    countries: orNull(rule.fail) === null ? [] : (rule.countries ?? []),
   };
 }
 

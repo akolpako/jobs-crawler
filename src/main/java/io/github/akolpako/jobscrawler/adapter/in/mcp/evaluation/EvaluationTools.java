@@ -118,7 +118,9 @@ public class EvaluationTools {
             city or the company (the country or a fixed term is sometimes only in the role or the city); two rules \
             may quote the same sentence. A pass names no rule. The server checks each quote: a rule whose quote is \
             not in the vacancy is kept as unconfirmed and does not count, and a rejection none of whose quotes is \
-            found counts as a pass with the flag quote_not_found. A rule without a quote, a rule named twice or a \
+            found counts as a pass with the flag quote_not_found. A rule with countries whose quote is in the city, \
+            when every place of the vacancy lies in those countries, is kept as unconfirmed too, with the flag \
+            place_in_allowed_country. A rule without a quote, a rule named twice or a \
             rule without fail refuses the call. When in doubt, pass with a mark: the key of the hard rule whose \
             unclear fits in marks, or, when no rule fits, your own words of at most 30 characters in other. Marks \
             are for the user and do not change the score. Verdicts may come in \
@@ -222,7 +224,8 @@ public class EvaluationTools {
             country, a required language) is rejected instead of rated: give reject with the \
             hard rule key and a word-for-word quote from the text, role, city or company, plus and minus empty \
             and no summary; it is filtered out. A rejection whose quote is not in the vacancy stores nothing of the \
-            call. Save a needed company brief with company_save_brief before submitting. Returns the stored \
+            call, and so does one by a rule with countries whose quote is in the city when every place of the \
+            vacancy lies in those countries. Save a needed company brief with company_save_brief before submitting. Returns the stored \
             vacancies with their scores and bands or status filtered, the minuses whose quotes were not found, \
             the skipped ids and the pending count.""",
             annotations =

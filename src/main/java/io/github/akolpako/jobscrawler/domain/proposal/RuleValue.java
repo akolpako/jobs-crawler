@@ -26,31 +26,46 @@ public sealed interface RuleValue permits RuleValue.HardRuleValue, RuleValue.Sco
      * A hard rule of the criteria.
      *
      * @param key {@code null} for a rule to add: it is made of the label when the change is applied
+     * @param countries ISO codes of the countries the rule allows places in; empty when it names none
      */
     record HardRuleValue(
             @Nullable String key,
             String label,
             @Nullable String fail,
             @Nullable String unclear,
-            @Nullable String pass) implements RuleValue {
+            @Nullable String pass,
+            List<String> countries)
+            implements RuleValue {
 
         private static final String PLACEHOLDER_KEY = "rule";
 
         public HardRuleValue {
             Criteria.HardRule checked =
-                    new Criteria.HardRule(key == null ? PLACEHOLDER_KEY : key, label, fail, unclear, pass);
+                    new Criteria.HardRule(key == null ? PLACEHOLDER_KEY : key, label, fail, unclear, pass, countries);
             label = checked.label();
             fail = checked.fail();
             unclear = checked.unclear();
             pass = checked.pass();
+            countries = checked.countries();
+        }
+
+        /** A value that names no countries. */
+        public HardRuleValue(
+                @Nullable String key,
+                String label,
+                @Nullable String fail,
+                @Nullable String unclear,
+                @Nullable String pass) {
+            this(key, label, fail, unclear, pass, List.of());
         }
 
         public static HardRuleValue of(Criteria.HardRule rule) {
-            return new HardRuleValue(rule.key(), rule.label(), rule.fail(), rule.unclear(), rule.pass());
+            return new HardRuleValue(
+                    rule.key(), rule.label(), rule.fail(), rule.unclear(), rule.pass(), rule.countries());
         }
 
         Criteria.HardRule toRule(String key) {
-            return new Criteria.HardRule(key, label, fail, unclear, pass);
+            return new Criteria.HardRule(key, label, fail, unclear, pass, countries);
         }
 
         @Override
@@ -61,7 +76,12 @@ public sealed interface RuleValue permits RuleValue.HardRuleValue, RuleValue.Sco
         @Override
         public String content() {
             return String.join(
-                    FIELD_SEPARATOR, label, String.valueOf(fail), String.valueOf(unclear), String.valueOf(pass));
+                    FIELD_SEPARATOR,
+                    label,
+                    String.valueOf(fail),
+                    String.valueOf(unclear),
+                    String.valueOf(pass),
+                    String.join(",", countries));
         }
 
         @Override
@@ -71,7 +91,7 @@ public sealed interface RuleValue permits RuleValue.HardRuleValue, RuleValue.Sco
 
         @Override
         public RuleValue withKey(String key) {
-            return new HardRuleValue(key, label, fail, unclear, pass);
+            return new HardRuleValue(key, label, fail, unclear, pass, countries);
         }
     }
 

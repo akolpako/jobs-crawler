@@ -1339,7 +1339,8 @@ class EvaluationToolsTest {
         JsonNode json = call.json();
         assertThat(json.get("hardRules")).hasSize(5);
         assertThat(json.get("hardRules").get(3).toString())
-                .isEqualTo("{\"key\":\"office\",\"label\":\"Office\",\"unclear\":\"Office days not stated\"}");
+                .isEqualTo(
+                        "{\"key\":\"office\",\"label\":\"Office\",\"unclear\":\"Office days not stated\",\"countries\":[]}");
         assertThat(json.get("plus")).hasSize(5);
         assertThat(json.get("minus")).hasSize(5);
     }

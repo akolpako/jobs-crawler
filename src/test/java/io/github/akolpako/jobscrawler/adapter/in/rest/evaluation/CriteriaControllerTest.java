@@ -46,9 +46,10 @@ class CriteriaControllerTest {
             .build();
     private static final String CRITERIA_JSON = """
             {"hardRules": [{"key": "language", "label": "Language B2+", "fail": "German B2+",
-                            "unclear": "German text, no language stated", "pass": "English"},
+                            "unclear": "German text, no language stated", "pass": "English",
+                            "countries": []},
                            {"key": "office", "label": "Office", "fail": null, "unclear": "Office days not stated",
-                            "pass": null}],
+                            "pass": null, "countries": []}],
              "plus": [{"n": 1, "text": "Lead scope", "weight": 2, "label": null}],
              "minus": [{"n": 1, "text": "Consulting or body leasing", "weight": -1, "label": "Consulting"}],
              "notes": "Be strict.", "version": 3}""";

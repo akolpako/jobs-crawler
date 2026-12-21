@@ -1,4 +1,6 @@
+import { de } from '../i18n/de';
 import { en } from '../i18n/en';
+import { ru } from '../i18n/ru';
 import { markHint, reasonLabel, systemFlagLabel } from './mark-words';
 
 const MARKS = en.shared.marks;
@@ -12,6 +14,16 @@ describe('systemFlagLabel', () => {
         'Server words',
       ),
     ).toBe('Cite missing');
+  });
+
+  it.each([
+    [en, 'Place is in an allowed country'],
+    [de, 'Ort liegt in einem erlaubten Land'],
+    [ru, 'Место в разрешённой стране'],
+  ])('labels a reject refused for a place in an allowed country', (catalog, label) => {
+    expect(systemFlagLabel(catalog.shared.marks, 'place_in_allowed_country', 'Server words')).toBe(
+      label,
+    );
   });
 
   it("keeps the server's label of a flag the catalog does not know", () => {

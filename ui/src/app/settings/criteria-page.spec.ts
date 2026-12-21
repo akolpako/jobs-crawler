@@ -74,7 +74,13 @@ describe('CriteriaPage', () => {
     if (active) get.flush(active);
     else flushProblem(get, 404, 'Criteria are not configured yet');
     http.expectOne('/api/criteria/versions').flush(active ? [ACTIVE, OLDER] : []);
+    flushCountries();
     await settle();
+  }
+
+  function flushCountries(): void {
+    http.expectOne('/api/places').flush({ places: [], spellings: [] });
+    http.expectOne('/api/onboarding/countries').flush([{ code: 'CH' }, { code: 'ES' }]);
   }
 
   async function settle(): Promise<void> {
@@ -417,6 +423,113 @@ describe('CriteriaPage', () => {
     );
   });
 
+  describe('the allowed countries of a hard rule', () => {
+    const ALLOWING: CriteriaVersion = {
+      ...ACTIVE,
+      hardRules: [{ ...ACTIVE.hardRules[0], countries: ['CH'] }, ACTIVE.hardRules[1]],
+    };
+    const chips = (line: HTMLElement) =>
+      [...line.querySelectorAll('app-chip-picker button')].map(
+        (chip) => `${chip.textContent?.trim()} ${chip.getAttribute('aria-pressed')}`,
+      );
+
+    async function savedRule(): Promise<{ countries: string[] }> {
+      await click('Save as version 4');
+      (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 3 });
+      await settle();
+      await click('Save and evaluate again');
+      const put = await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT'));
+      put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 3, rescored: 0 });
+      await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+      await settle();
+      return put.request.body.hardRules[0];
+    }
+
+    it('saves a country picked on a rule that rejects', async () => {
+      await open();
+      const line = await openItem('Hard rules', 'Language');
+      expect(chips(line)).toEqual(['Spain false', 'Switzerland false']);
+
+      await click('Switzerland', line);
+      expect(chips(line)).toEqual(['Spain false', 'Switzerland true']);
+      await click('Done');
+
+      expect(lines('Hard rules')[0]).toBe(
+        'Language Rejects when German C1 Allowed countries: Switzerland',
+      );
+      expect((await savedRule()).countries).toEqual(['CH']);
+    });
+
+    it('reads the saved countries and saves them cleared', async () => {
+      await open(ALLOWING);
+      expect(lines('Hard rules')[0]).toContain('Allowed countries: Switzerland');
+      const line = await openItem('Hard rules', 'Language');
+
+      await click('Switzerland', line);
+      await click('Done');
+
+      expect(lines('Hard rules')[0]).toBe('Language Rejects when German C1');
+      expect((await savedRule()).countries).toEqual([]);
+    });
+
+    it('offers no countries on a rule that never rejects', async () => {
+      await open();
+      const line = await openItem('Hard rules', 'Client');
+      expect(line.querySelector('app-chip-picker')).toBeNull();
+
+      await type('Rejects when', 'Agency');
+
+      expect(line.querySelector('app-chip-picker')).not.toBeNull();
+    });
+
+    it('shows a refusal of the countries as any error of a save', async () => {
+      await open();
+      const line = await openItem('Hard rules', 'Language');
+      await click('Spain', line);
+      await click('Done');
+
+      await click('Save as version 4');
+      (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 0 });
+      await settle();
+      await click('Save', element.querySelector('.confirm')!);
+      flushProblem(
+        await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT')),
+        400,
+        'Countries need a rejecting condition',
+      );
+      await settle();
+
+      expect(element.querySelector('.notice-error')?.textContent).toBe(
+        'Countries need a rejecting condition',
+      );
+    });
+
+    it('leaves the picker out while the places are not read, and Retry reads them', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(CriteriaPage);
+      element = fixture.nativeElement;
+      document.body.appendChild(element);
+      TestBed.tick();
+      http.expectOne('/api/criteria').flush(ALLOWING);
+      http.expectOne('/api/criteria/versions').flush([ALLOWING]);
+      http.expectOne('/api/places').flush(null, { status: 503, statusText: 'Down' });
+      http.expectOne('/api/onboarding/countries').flush([{ code: 'CH' }]);
+      await settle();
+
+      expect(lines('Hard rules')[0]).toContain('Allowed countries: Switzerland');
+      const line = await openItem('Hard rules', 'Language');
+      expect(line.querySelector('app-chip-picker')).toBeNull();
+
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      TestBed.tick();
+      http.expectOne('/api/places').flush({ places: [], spellings: [] });
+      await settle();
+
+      expect(element.querySelector('app-load-problem')).toBeNull();
+    });
+  });
+
   describe('a save that runs', () => {
     const PUT = (r: { method: string; url: string }) =>
       r.method === 'PUT' && r.url === '/api/criteria';
@@ -673,6 +786,7 @@ describe('CriteriaPage', () => {
     TestBed.tick();
     http.expectOne('/api/criteria').flush(ACTIVE);
     http.expectOne('/api/criteria/versions').flush(null, { status: 503, statusText: 'Down' });
+    flushCountries();
     await settle();
     expect(element.querySelector('h2')?.textContent).toBe('Criteria');
     expect(element.querySelector('app-load-problem .text')).not.toBeNull();

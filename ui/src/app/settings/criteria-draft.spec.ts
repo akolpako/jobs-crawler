@@ -15,6 +15,7 @@ import {
   toBody,
   toDraft,
   WeightedFields,
+  withCountryToggled,
 } from './criteria-draft';
 
 const VERSION: CriteriaVersion = {
@@ -96,6 +97,31 @@ describe('criteria draft', () => {
 
     expect(toBody(draft).hardRules[0].countries).toEqual(['CH']);
     expect(toBody(changed(draft, 'hardRules', { fail: ' ' })).hardRules[0].countries).toEqual([]);
+  });
+
+  it('allows a country and releases it, in the saved order when the countries are as saved', () => {
+    const [rule] = toDraft({
+      ...VERSION,
+      hardRules: [{ ...VERSION.hardRules[0], countries: ['ES', 'CH'] }],
+    }).hardRules;
+
+    const released = withCountryToggled(rule, 'ES');
+    expect(released.value.countries).toEqual(['CH']);
+    expect(stateOf('hardRules', released)).toBe('changed');
+    const again = withCountryToggled(released, 'ES');
+    expect(again.value.countries).toEqual(['ES', 'CH']);
+    expect(stateOf('hardRules', again)).toBe('');
+  });
+
+  it('does not tell a change of countries from a change of weights only', () => {
+    const [rule, ...rest] = toDraft(VERSION).hardRules;
+    const draft = changed(
+      { ...toDraft(VERSION), hardRules: [withCountryToggled(rule, 'CH'), ...rest] },
+      'plus',
+      { weight: 5 },
+    );
+
+    expect(onlyWeightsChanged(draft, VERSION)).toBe(false);
   });
 
   it('edits the weights as numbers and trims the texts', () => {
@@ -182,7 +208,14 @@ describe('criteria draft', () => {
 
   it('sends a new hard rule without a key, for the server to make one of the label', () => {
     const draft = toDraft(VERSION);
-    const rule = { key: '', label: 'Contract', fail: 'Fixed term', unclear: '', pass: '' };
+    const rule = {
+      key: '',
+      label: 'Contract',
+      fail: 'Fixed term',
+      unclear: '',
+      pass: '',
+      countries: [],
+    };
     const body = toBody({
       ...draft,
       hardRules: [...draft.hardRules, { id: newId(), value: rule, orig: null, removed: false }],
@@ -230,12 +263,12 @@ describe('criteria draft', () => {
   });
 
   it('tells a blank item', () => {
-    expect(isBlank('hardRules', { key: '', label: ' ', fail: '', unclear: '', pass: '' })).toBe(
-      true,
-    );
-    expect(isBlank('hardRules', { key: '', label: '', fail: 'x', unclear: '', pass: '' })).toBe(
-      false,
-    );
+    expect(
+      isBlank('hardRules', { key: '', label: ' ', fail: '', unclear: '', pass: '', countries: [] }),
+    ).toBe(true);
+    expect(
+      isBlank('hardRules', { key: '', label: '', fail: 'x', unclear: '', pass: '', countries: [] }),
+    ).toBe(false);
     expect(isBlank('plus', { n: 3, text: '', weight: 1, label: '' })).toBe(true);
     expect(isBlank('plus', { n: 3, text: 'Kafka', weight: 1, label: '' })).toBe(false);
   });
@@ -274,6 +307,20 @@ describe('rebaseCriteria', () => {
     expect(rebased(draft).hardRules[0]).toEqual(
       expect.objectContaining({ fail: 'German C2', pass: 'B2' }),
     );
+  });
+
+  it('takes the stored countries of a rule whose countries the user left alone', () => {
+    const older = {
+      ...VERSION,
+      hardRules: [{ ...VERSION.hardRules[0], countries: ['CH'] }],
+    };
+    const draft = toDraft(older, structuredClone(older));
+    const now = { ...older, hardRules: [{ ...older.hardRules[0], countries: ['CH', 'ES'] }] };
+
+    expect(rebaseCriteria(draft, now, USED, USED).hardRules[0].value.countries).toEqual([
+      'CH',
+      'ES',
+    ]);
   });
 
   it('keeps the changed notes and a removal', () => {

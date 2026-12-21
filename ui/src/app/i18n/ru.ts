@@ -408,6 +408,8 @@ export const ru: Catalog = {
       neverMarks: 'Пусто: правило никогда не помечает',
       passesOptional: 'Проходит, необязательно',
       passesPlaceholder: 'Что проходит, в помощь агенту',
+      allowedCountries: 'Разрешённые страны, необязательно',
+      allowedIn: (countries: string) => `Разрешённые страны: ${countries}`,
       otherName: 'Другое, базовое',
       builtInTip: 'Базовое: его нельзя изменить или удалить.',
       noRuleFits: 'Ни одно правило не подходит',
@@ -971,6 +973,7 @@ export const ru: Catalog = {
       system: {
         already_applied: 'В эту компанию уже был отклик',
         quote_not_found: 'Цитата отказа не найдена в тексте',
+        place_in_allowed_country: 'Место в разрешённой стране',
         reapply_wait: 'Откликаться в эту компанию снова пока рано',
       },
     },

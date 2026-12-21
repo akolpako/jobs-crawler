@@ -15,9 +15,10 @@ import { I18n } from '../i18n/i18n';
 import { JobsApi } from '../api/jobs-api';
 import { CriteriaVersion } from '../api/criteria';
 import { problemMessage } from '../api/problem';
-import { failedReads } from '../api/failed-reads';
+import { failedReads, readList } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
+import { ChipPicker } from '../shared/chip-picker/chip-picker';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EditLine } from '../shared/edit-line/edit-line';
 import { LoadProblem } from '../shared/load-problem/load-problem';
@@ -47,13 +48,24 @@ import {
   totalOf,
   WeightedFields,
   weightedName,
+  withCountryToggled,
 } from './criteria-draft';
+import { offeredCountries } from './allowed-countries';
 import { CriteriaPart } from './criteria-part/criteria-part';
 
 /** The built-in mark: the agent's own words when no hard rule fits, up to this many characters. */
 const OTHER_MAX = 30;
 
 type Fields = HardRuleFields | WeightedFields;
+
+/** The countries of a hard rule as the page shows them. */
+interface AllowedCountries {
+  /** Whether the rule rejects: only then does it check countries. */
+  readonly checks: boolean;
+  readonly names: readonly string[];
+  /** The countries of the rule read as text; empty when there are none to say. */
+  readonly line: string;
+}
 
 /** The item open in its fields and its fields when it opened, for `Esc`; `notes` for the notes. */
 type Editing =
@@ -87,6 +99,7 @@ interface VersionRow {
     CriteriaPart,
     LoadProblem,
     WriteControl,
+    ChipPicker,
   ],
   templateUrl: './criteria-page.html',
   styleUrl: './criteria-page.css',
@@ -101,6 +114,8 @@ export class CriteriaPage implements HasUnsavedChanges {
 
   protected readonly criteria = this.api.criteria();
   protected readonly versions = this.api.criteriaVersions();
+  private readonly places = this.api.places();
+  private readonly presets = this.api.onboardingCountries();
   protected readonly otherMax = OTHER_MAX;
   protected readonly signed = signed;
   protected readonly keyPreview = keyPreview;
@@ -130,7 +145,7 @@ export class CriteriaPage implements HasUnsavedChanges {
   };
   protected readonly failed = failedReads(
     () => this.t().problem,
-    () => [this.activeRead, this.versions],
+    () => [this.activeRead, this.versions, this.places, this.presets],
   );
   /**
    * The versions as last read, kept when a later read fails; `null` until the first answer. The page needs them
@@ -146,7 +161,11 @@ export class CriteriaPage implements HasUnsavedChanges {
   });
   private readonly history = computed(() => this.knownVersions() ?? []);
   protected readonly ready = computed(
-    () => (this.criteria.hasValue() || this.notConfigured()) && this.knownVersions() !== null,
+    () =>
+      (this.criteria.hasValue() || this.notConfigured()) &&
+      this.knownVersions() !== null &&
+      this.places.status() !== 'loading' &&
+      this.presets.status() !== 'loading',
   );
   protected readonly active = computed(() =>
     this.criteria.hasValue() ? this.criteria.value() : null,
@@ -199,6 +218,45 @@ export class CriteriaPage implements HasUnsavedChanges {
       plus: strongestFirst(this.draft().plus, weightOf),
       minus: strongestFirst(this.draft().minus, weightOf),
     };
+  });
+
+  /** Whether the countries to choose from are read; without them the picker is left out. */
+  protected readonly countriesRead = computed(
+    () => this.places.hasValue() && this.presets.hasValue(),
+  );
+  /**
+   * The countries offered to a rule: those with a preset, those of the stored places and every one a rule of the
+   * draft allows or allowed when saved, so that a chip stays when it is released.
+   */
+  private readonly countries = computed(() =>
+    offeredCountries(
+      this.places.hasValue() ? this.places.value().places : [],
+      [
+        ...readList(this.presets).map((preset) => preset.code),
+        ...this.draft().hardRules.flatMap((item) => [
+          ...item.value.countries,
+          ...(item.orig?.countries ?? []),
+        ]),
+      ],
+      this.i18n.formats(),
+    ),
+  );
+  protected readonly countryNames = computed(() => this.countries().map((country) => country.name));
+  /** By the id of the item of each hard rule of the draft. */
+  protected readonly allowed = computed<Record<number, AllowedCountries>>(() => {
+    const countries = this.countries();
+    const formats = this.i18n.formats();
+    const w = this.w();
+    return Object.fromEntries(
+      this.draft().hardRules.map(({ id, value }) => {
+        const checks = value.fail.trim() !== '';
+        const names = countries
+          .filter((country) => value.countries.includes(country.code))
+          .map((country) => country.name);
+        const line = checks && names.length > 0 ? w.allowedIn(formats.list(names)) : '';
+        return [id, { checks, names, line }];
+      }),
+    );
   });
 
   /** The scale of the score by the draft: the raw sums that score 0 and 100, and the bands. */
@@ -386,12 +444,24 @@ export class CriteriaPage implements HasUnsavedChanges {
     );
   }
 
+  /** A press on the chip of a country in the open hard rule. */
+  protected toggleCountry(name: string): void {
+    const editing = this.editing();
+    const code = this.countries().find((country) => country.name === name)?.code;
+    if (!editing || editing.list !== 'hardRules' || !code) return;
+    this.setItems('hardRules', (items) =>
+      items.map((item) =>
+        item.id === editing.id ? withCountryToggled(item as DraftItem<HardRuleFields>, code) : item,
+      ),
+    );
+  }
+
   protected add(list: ListKey): void {
     this.closeCurrent(false);
     const draft = this.draft();
     const value: Fields =
       list === 'hardRules'
-        ? { key: '', label: '', fail: '', unclear: '', pass: '' }
+        ? { key: '', label: '', fail: '', unclear: '', pass: '', countries: [] }
         : {
             n: nextNumber(draft[list], this.usedNumbers()[list]),
             text: '',

@@ -20,6 +20,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - Each site has its own search words, locations and limits: pages per search, texts per run, the pause between requests, the time between runs and requests a day.
 - Today's requests of a site are those sent: what a run reserved and did not send goes back to the day's budget when it ends.
 - A site without search words finds nothing new: Settings → Sources says so at its keywords list, and so does the question before a collection.
+- A site that writes the word "null" or "undefined" where a vacancy has no city is read as giving no city, and no place is named after that word.
 - LinkedIn is asked with the TLS and HTTP/2 fingerprint of Chrome 154, and the headers name the same Chrome on macOS. The requests for employers' pages and logos name it too.
 - A collection starts at the button or on a schedule. A site that blocks a request is left alone for 6 hours, and for up to 48 when it happens again and again. If the site itself asks for a longer wait, it gets up to 7 days.
 - A server started without the schedule (`JOBS_SCHEDULE_ENABLED=false`) says so on Collect and in Settings → Schedule and promises no next run; the settings of the REST API say it as `scheduleRuns`.
@@ -72,6 +73,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 ### Updating
 
 - A new installation has nothing to do. For every later version, take a backup first and then move to the newest tag: [Update](README.md#update) in the README.
+- A city stored earlier as the word "null" or "undefined" is removed on the first start after the update, together with the places it gave the vacancy, that spelling, and a place of that name that nothing else uses. A place of that name still in use stays and is named in the server's log: rename or merge it in Settings → Places. Take a backup before updating (`scripts/backup.sh`).
 - If you set `jobs.linkedin.curl.target` (`JOBS_LINKEDIN_CURL_TARGET`) by hand, set it to `chrome154` or remove it, so that the profile and the headers name the same Chrome.
 - A company renamed before this version does not know its old name: add it as an alias, or merge the second record.
 - Criteria written before this version get the country check only once the countries are picked on the Country rule, in Settings → Criteria (over MCP or REST: `countries` of the hard rule).

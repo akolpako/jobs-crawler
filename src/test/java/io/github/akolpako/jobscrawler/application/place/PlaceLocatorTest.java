@@ -19,6 +19,8 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlaceLocatorTest {
 
@@ -62,6 +64,14 @@ class PlaceLocatorTest {
         locator.locate(List.of("8000"));
 
         assertThat(places.findAliasesByKeys(List.of(""))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "Undefined", "8000 NULL"})
+    void locate_wordForNoValue_storesNoSpelling(String city) {
+        locator.locate(List.of(city));
+
+        assertThat(places.findAliasesByKeys(List.of("null", "undefined"))).isEmpty();
     }
 
     @Test

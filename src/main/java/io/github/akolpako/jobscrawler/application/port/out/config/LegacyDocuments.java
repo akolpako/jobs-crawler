@@ -59,4 +59,13 @@ public interface LegacyDocuments {
      * @throws IllegalStateException when the master key can be neither read nor created; the keys stay as they were
      */
     int encryptModelKeys();
+
+    /**
+     * Takes away the cities stored as the word {@code null} or {@code undefined}: from vacancies the city with its
+     * key and places, the spelling of the word, and a place named so that nothing holds. A place that vacancies,
+     * spellings, places or sources still use stays and is logged, for the user to rename or merge.
+     *
+     * @return how many documents were changed or removed
+     */
+    int dropCitiesWithoutValue();
 }

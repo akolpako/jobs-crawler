@@ -10,6 +10,8 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.Keys;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SealedKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
@@ -29,11 +31,15 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.bson.BsonType;
 import org.bson.Document;
 import org.bson.conversions.Bson;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -52,8 +58,14 @@ public class MongoLegacyDocuments implements LegacyDocuments {
             SettingsDocument.COLLECTION,
             SourceConfigDocument.COLLECTION);
 
+    private static final Logger log = LoggerFactory.getLogger(MongoLegacyDocuments.class);
+
     private static final String NAME_KEY = "nameKey";
     private static final String PLAIN_KEY = "key";
+    private static final String CITY = "city";
+    private static final String POSSIBLE_DUPLICATE_OF = "possibleDuplicateOf";
+    private static final Pattern CITY_WITHOUT_VALUE = Pattern.compile("^(null|undefined)$", Pattern.CASE_INSENSITIVE);
+    private static final List<String> KEYS_WITHOUT_VALUE = List.of("null", "undefined");
 
     private final MongoOperations mongo;
     private final Clock clock;
@@ -203,6 +215,62 @@ public class MongoLegacyDocuments implements LegacyDocuments {
             encrypted += encrypt(keys, stored);
         }
         return encrypted;
+    }
+
+    @Override
+    public int dropCitiesWithoutValue() {
+        Update noCity = new Update()
+                .unset(CITY)
+                .unset(VacancyDocument.PLACE_KEY)
+                .unset(VacancyDocument.PLACE_IDS)
+                .inc(Versioned.FIELD, 1);
+        long vacancies = mongo.updateMulti(
+                        query(where(CITY).regex(CITY_WITHOUT_VALUE)), noCity, VacancyDocument.COLLECTION)
+                .getModifiedCount();
+        long spellings = mongo.remove(query(where("_id").in(KEYS_WITHOUT_VALUE)), PlaceAliasDocument.COLLECTION)
+                .getDeletedCount();
+        return Math.toIntExact(vacancies + spellings) + dropUnheldPlacesWithoutValue();
+    }
+
+    /** A place that goes may be all that held the one above it, so they are looked at again until none goes. */
+    private int dropUnheldPlacesWithoutValue() {
+        int dropped = 0;
+        for (Optional<Document> free = unheldPlaceWithoutValue(); free.isPresent(); free = unheldPlaceWithoutValue()) {
+            drop(Objects.requireNonNull(free.get().get("_id"), "a stored place has an id"));
+            dropped++;
+        }
+        placesWithoutValue()
+                .forEach(place -> log.warn(
+                        "Place {} named \"{}\" is kept: vacancies, spellings, places or sources still use it."
+                                + " Rename or merge it",
+                        place.get("_id"),
+                        place.getString("name")));
+        return dropped;
+    }
+
+    private List<Document> placesWithoutValue() {
+        return mongo.find(query(where(NAME_KEY).in(KEYS_WITHOUT_VALUE)), Document.class, PlaceDocument.COLLECTION);
+    }
+
+    private Optional<Document> unheldPlaceWithoutValue() {
+        return placesWithoutValue().stream()
+                .filter(place -> !held(String.valueOf(place.get("_id"))))
+                .findFirst();
+    }
+
+    private boolean held(String placeId) {
+        return mongo.exists(query(where("parentId").is(placeId)), PlaceDocument.COLLECTION)
+                || mongo.exists(query(where(VacancyDocument.PLACE_IDS).is(placeId)), VacancyDocument.COLLECTION)
+                || mongo.exists(query(where("placeIds").is(placeId)), PlaceAliasDocument.COLLECTION)
+                || mongo.exists(query(where("locations.placeId").is(placeId)), SourceConfigDocument.COLLECTION);
+    }
+
+    private void drop(Object placeId) {
+        mongo.updateMulti(
+                query(where(POSSIBLE_DUPLICATE_OF).is(String.valueOf(placeId))),
+                new Update().unset(POSSIBLE_DUPLICATE_OF).inc(Versioned.FIELD, 1),
+                PlaceDocument.COLLECTION);
+        mongo.remove(query(where("_id").is(placeId)), PlaceDocument.COLLECTION);
     }
 
     private int encrypt(MongoCollection<Document> keys, Document stored) {

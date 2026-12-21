@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.source.tecnoempleo;
 
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.domain.shared.InvisibleChars;
+import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.time.DateTimeException;
@@ -95,7 +96,7 @@ final class SearchResults {
     private static @Nullable String place(Element column) {
         Element place = column.selectFirst("b");
         String name = place == null ? "" : InvisibleChars.remove(place.text()).strip();
-        if (name.isEmpty()) {
+        if (Texts.factOrNull(name) == null) {
             return null;
         }
         return REMOTE.equalsIgnoreCase(name) ? SPAIN : name + ", " + SPAIN;

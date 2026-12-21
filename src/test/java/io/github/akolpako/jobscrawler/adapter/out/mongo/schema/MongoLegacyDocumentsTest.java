@@ -12,11 +12,13 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SliceClock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoPlaceRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.MasterKeyFile;
@@ -31,10 +33,13 @@ import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -60,6 +65,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -503,6 +509,133 @@ class MongoLegacyDocumentsTest {
                 .hasMessageContaining(folder.resolve("master.key").toString())
                 .hasMessageNotContaining(ModelKeyFixture.KEY);
         assertThat(storedKey()).isEqualTo(before);
+    }
+
+    @Nested
+    class CitiesWithoutValue {
+
+        @Autowired
+        private MongoPlaceRepository places;
+
+        private String storedWithCity(String externalId, String city, String... placeIds) {
+            Vacancy stored = vacancies.insert(Vacancy.discover(
+                    VacancyCardFixture.create().withExternalId(externalId).build(), RULES, null, NOW));
+            mongo.updateFirst(
+                    query(where("_id").is(stored.id())),
+                    new Update().set("city", city).set("placeKey", "null").set("placeIds", List.of(placeIds)),
+                    VacancyDocument.COLLECTION);
+            return stored.id();
+        }
+
+        private Place storedRegionNamedNull() {
+            Place country = places.insert(PlaceFixture.country().unsaved().build());
+            return places.insert(PlaceFixture.region()
+                    .unsaved()
+                    .withName("null")
+                    .withParentId(country.id())
+                    .build());
+        }
+
+        private Place storedCityNamedNull() {
+            return places.insert(PlaceFixture.city()
+                    .unsaved()
+                    .withName("null")
+                    .withParentId(storedRegionNamedNull().id())
+                    .build());
+        }
+
+        private String idOf(Place place) {
+            return Objects.requireNonNull(place.id());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"null", "NULL", "undefined"})
+        void dropCitiesWithoutValue_cityStoredAsWord_losesCityKeyAndPlaces(String word) {
+            String id = storedWithCity("1", word, "place-1");
+
+            legacy.dropCitiesWithoutValue();
+
+            documents.assertThat(VacancyDocument.COLLECTION, id).hasNoFields("city", "placeKey", "placeIds");
+            assertThat(vacancies.findById(id)).get(VacancyAssert.VACANCY).hasVersion(1L);
+        }
+
+        @Test
+        void dropCitiesWithoutValue_realCity_isKept() {
+            Vacancy vacancy = vacancies.insert(Vacancy.discover(
+                    VacancyCardFixture.create().withCity("Nullford").build(), RULES, null, NOW));
+
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(vacancies.findById(vacancy.id()))
+                    .get(VacancyAssert.VACANCY)
+                    .hasSameStateAs(vacancy);
+        }
+
+        @Test
+        void dropCitiesWithoutValue_spellingAndPlacesNothingHolds_areRemoved() {
+            Place city = storedCityNamedNull();
+            places.insertAlias(PlaceAliasFixture.create()
+                    .unsaved()
+                    .withRaw("null")
+                    .resolved(idOf(city))
+                    .build());
+            storedWithCity("1", "null", idOf(city));
+
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(places.findAliasesByKeys(List.of("null"))).isEmpty();
+            assertThat(places.findAll()).extracting(Place::name).containsExactly("Switzerland");
+        }
+
+        @Test
+        void dropCitiesWithoutValue_placePointingToARemovedOne_losesThePointer() {
+            Place city = storedCityNamedNull();
+            Place other = places.insert(PlaceFixture.city()
+                    .unsaved()
+                    .withParentId(city.parentId())
+                    .withPossibleDuplicateOf(city.id())
+                    .build());
+
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(places.findById(idOf(other)))
+                    .get()
+                    .extracting(Place::possibleDuplicateOf)
+                    .isNull();
+        }
+
+        @Test
+        void dropCitiesWithoutValue_placeWithAVacancyOfAnotherCity_isKeptWithThePlaceAboveIt() {
+            Place city = storedCityNamedNull();
+            String id = storedWithCity("1", "Zug", idOf(city));
+
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(places.findAll()).hasSize(3);
+            documents.assertThat(VacancyDocument.COLLECTION, id).hasField("city", "Zug");
+        }
+
+        @Test
+        void dropCitiesWithoutValue_placeLinkedToASourceLocation_isKept() {
+            Place region = storedRegionNamedNull();
+            mongo.insert(
+                    new Document("_id", "jobsch")
+                            .append("locations", List.of(new Document("query", "x").append("placeId", region.id()))),
+                    SourceConfigDocument.COLLECTION);
+
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(places.findById(idOf(region))).isPresent();
+        }
+
+        @Test
+        void dropCitiesWithoutValue_secondTime_changesNothing() {
+            storedCityNamedNull();
+            storedWithCity("1", "null");
+            legacy.dropCitiesWithoutValue();
+
+            assertThat(legacy.dropCitiesWithoutValue()).isZero();
+        }
     }
 
     @Nested

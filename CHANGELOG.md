@@ -37,7 +37,8 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - A rating that is sent back names every reason at once, an empty summary first, in the built-in evaluation and over MCP, so that one correction mends it.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.
-- With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and how many dollars a run may spend. A built-in run no longer starts a batch, brief or translation whose estimated price would take it past its money limit: a batch shrinks to what is left, and the run ends at the limit when not one vacancy, or not the whole company that comes next, fits, or when it left a brief or translation unwritten for want of money. Only the corrections of a batch already started can take the cost a little over it.
+- With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and, if you want a limit, how many dollars a run may spend. A built-in run no longer starts a batch, brief or translation whose estimated price would take it past its money limit: a batch shrinks to what is left, and the run ends at the limit when not one vacancy, or not the whole company that comes next, fits, or when it left a brief or translation unwritten for want of money. Only the corrections of a batch already started can take the cost a little over it.
+- No money limit by default; set one in Settings → AI. The estimate shows the first run, briefs of every company included.
 - The pane of a built-in run shows its money limit and how far the run went over it.
 - The pane of a built-in run names a place whose answer was not taken, and why.
 - A run that stops on a fault of the server gives its cause and says where the server's log is, so you have something to put into an issue.
@@ -74,6 +75,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 
 - A new installation has nothing to do. For every later version, take a backup first and then move to the newest tag: [Update](README.md#update) in the README.
 - A city stored earlier as the word "null" or "undefined" is removed on the first start after the update, together with the places it gave the vacancy, that spelling, and a place of that name that nothing else uses. A place of that name still in use stays and is named in the server's log: rename or merge it in Settings → Places. Take a backup before updating (`scripts/backup.sh`).
+- A stored money limit of exactly $2.00, the old default, is cleared on the first start after the update: a run then has no money limit. Take a backup before updating (`scripts/backup.sh`), and set the limit again in Settings → AI if you meant it.
 - If you set `jobs.linkedin.curl.target` (`JOBS_LINKEDIN_CURL_TARGET`) by hand, set it to `chrome154` or remove it, so that the profile and the headers name the same Chrome.
 - A company renamed before this version does not know its old name: add it as an alias, or merge the second record.
 - Criteria written before this version get the country check only once the countries are picked on the Country rule, in Settings → Criteria (over MCP or REST: `countries` of the hard rule).

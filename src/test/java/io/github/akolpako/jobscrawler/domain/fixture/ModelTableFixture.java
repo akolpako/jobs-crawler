@@ -68,7 +68,8 @@ public final class ModelTableFixture {
                 new CostProfile(
                         100,
                         40,
-                        20,
+                        24,
+                        10,
                         40,
                         new StepTokens(1000, 200, 0),
                         new StepTokens(2000, 200, 0),

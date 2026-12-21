@@ -91,7 +91,7 @@ class BuiltInRunControllerTest {
                 .isLenientlyEqualTo("""
                         {"id": "r1", "stage": "evaluate", "status": "running", "trigger": "manual",
                          "builtIn": {"provider": "anthropic", "mode": "auto", "tier": "balanced", "small": null,
-                                     "large": null, "limits": {"vacanciesPerStage": 100, "costUsd": 2.00},
+                                     "large": null, "limits": {"vacanciesPerStage": 100, "costUsd": 0.00},
                                      "usage": [], "costUsd": 0.00, "stopRequested": true, "stopReason": null}}""");
     }
 

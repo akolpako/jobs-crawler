@@ -1242,6 +1242,39 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     }
 
     @Nested
+    class NothingSaved {
+
+        private static final TokenUsage THREE_DOLLARS_ON_SONNET = new TokenUsage(1_500_000, 0, 0, 0, 0);
+
+        private void fetchedOfPostingsCompany(int count) {
+            IntStream.range(0, count)
+                    .forEach(i -> store(
+                            vacancies,
+                            journeys.discovered("Senior Software Engineer", COMPANY_ID, COMPANY, NOW)
+                                    .fetched()));
+        }
+
+        private int ratedVacancies() {
+            return model.ratingCalls().stream()
+                    .mapToInt(call -> call.batch().vacancies().size())
+                    .sum();
+        }
+
+        @Test
+        void run_costlyRatings_ratesAHundredAndWritesTheBrief() {
+            fetchedOfPostingsCompany(98);
+            model.thenRates(call -> costing(FakeEvaluationModel.ratingAll(call), THREE_DOLLARS_ON_SONNET));
+
+            Run run = startedAndRun();
+
+            assertThat(ratedVacancies()).isEqualTo(100);
+            assertThat(model.briefCalls()).isNotEmpty();
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.LIMIT_VACANCIES);
+            assertThat(run.modelCostUsd()).isGreaterThan(new BigDecimal("2.00"));
+        }
+    }
+
+    @Nested
     class MoneyLimit {
 
         private static final TokenUsage FREE = new TokenUsage(0, 0, 0, 0, 0);

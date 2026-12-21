@@ -17,15 +17,15 @@ class ModelTableCostsTest {
 
     static Stream<Arguments> costsOfTheDesign() {
         return Stream.of(
-                Arguments.of(ModelTableFixture.HAIKU, "0.0200", "0.0380", "0.0120", "0.6400"),
-                Arguments.of(ModelTableFixture.SONNET, "0.4000", "0.7600", "0.2400", "1.4000"),
-                Arguments.of(ModelTableFixture.OPUS, "0.8000", "1.5200", "0.4800", "2.2000"));
+                Arguments.of(ModelTableFixture.HAIKU, "0.0200", "0.0380", "0.0120", "0.7680", "0.3200"),
+                Arguments.of(ModelTableFixture.SONNET, "0.4000", "0.7600", "0.2400", "1.6800", "0.7000"),
+                Arguments.of(ModelTableFixture.OPUS, "0.8000", "1.5200", "0.4800", "2.6400", "1.1000"));
     }
 
     @ParameterizedTest
     @MethodSource("costsOfTheDesign")
     void costs_profileOfTheDesign_matchesItsNumbers(
-            String model, String filter, String translation, String rating, String briefs) {
+            String model, String filter, String translation, String rating, String briefs, String laterBriefs) {
         StepCosts costs = TABLE.costs(TABLE.find(model).orElseThrow());
 
         assertThat(costs)
@@ -33,7 +33,8 @@ class ModelTableCostsTest {
                         new BigDecimal(filter),
                         new BigDecimal(translation),
                         new BigDecimal(rating),
-                        new BigDecimal(briefs)));
+                        new BigDecimal(briefs),
+                        new BigDecimal(laterBriefs)));
     }
 
     @ParameterizedTest

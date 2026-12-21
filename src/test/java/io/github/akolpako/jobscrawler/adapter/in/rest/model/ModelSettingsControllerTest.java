@@ -27,7 +27,7 @@ class ModelSettingsControllerTest {
 
     private static final String DEFAULT_JSON = """
             {"provider": "anthropic", "mode": "auto", "tier": "balanced", "smallModel": null, "largeModel": null,
-             "briefs": true, "translate": true, "cvAdvice": true, "limits": {"vacanciesPerStage": 100, "costUsd": 2.00},
+             "briefs": true, "translate": true, "cvAdvice": true, "limits": {"vacanciesPerStage": 100, "costUsd": 0.00},
              "version": null}""";
     private static final String MANUAL_JSON = """
             {"provider": "anthropic", "mode": "manual", "tier": null, "smallModel": "claude-haiku-5-5",
@@ -47,7 +47,7 @@ class ModelSettingsControllerTest {
     private ConfigureModelUseCase configure;
 
     @Test
-    void get_nothingSaved_returnsAutoBalanced() {
+    void get_nothingSaved_returnsAutoBalancedWithoutLimitByMoney() {
         given(configure.settings()).willReturn(ModelSettings.DEFAULT);
 
         assertThat(mvc.get().uri("/api/model/settings"))
@@ -151,7 +151,7 @@ class ModelSettingsControllerTest {
             {"vacanciesPerStage": 10}                    | limits.costUsd is required
             """)
     void put_badLimits_returnsBadRequest(String limits, String detail) {
-        ProblemAssert.assertThat(put(DEFAULT_JSON.replace("{\"vacanciesPerStage\": 100, \"costUsd\": 2.00}", limits)))
+        ProblemAssert.assertThat(put(DEFAULT_JSON.replace("{\"vacanciesPerStage\": 100, \"costUsd\": 0.00}", limits)))
                 .isProblem(HttpStatus.BAD_REQUEST, detail);
     }
 

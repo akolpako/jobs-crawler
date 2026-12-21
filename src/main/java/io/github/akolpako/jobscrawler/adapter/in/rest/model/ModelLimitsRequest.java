@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * missing one.
  *
  * @param vacanciesPerStage from 1 to 1000
- * @param costUsd           from 0 to 1000, at most in cents; 0 means no limit by money
+ * @param costUsd           from 0 to 1000, at most in cents; 0 means no limit by money, the default
  */
 record ModelLimitsRequest(
         @Nullable Integer vacanciesPerStage, @Nullable BigDecimal costUsd) {

@@ -714,6 +714,8 @@ class PipelineServiceTest {
         void pipeline_builtInRunGoes_isRunningWithItsRunAndNoQueueNotice() {
             store(vacancies, journeys.discovered(WEEK_AGO).fetched());
             modelKeys.save(ModelKeyFixture.create().build());
+            modelSettings.save(
+                    ModelSettingsFixture.create().withLimits(100, "2.00").build());
             String runId = builtIn.start();
 
             Pipeline pipeline = service.pipeline();

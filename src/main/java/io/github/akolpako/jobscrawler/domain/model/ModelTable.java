@@ -58,13 +58,17 @@ public record ModelTable(
         return tiers.getOrDefault(tier, new TierModels(List.of(), List.of()));
     }
 
-    /** What the steps of {@link #profile()} cost on {@code model}, without the cache and without thinking. */
+    /**
+     * What the steps of {@link #profile()} cost on {@code model}, without the cache: the tokens of the profile take in
+     * thinking and the search results a brief reads.
+     */
     public StepCosts costs(KnownModel model) {
         return new StepCosts(
                 cost(model, profile.vacancies(), profile.filter()),
                 cost(model, profile.translated(), profile.translation()),
                 cost(model, profile.rated(), profile.rating()),
-                cost(model, profile.briefs(), profile.brief()));
+                cost(model, profile.briefs(), profile.brief()),
+                cost(model, profile.laterBriefs(), profile.brief()));
     }
 
     /**

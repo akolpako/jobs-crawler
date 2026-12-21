@@ -1547,6 +1547,8 @@ export interface components {
             /** Format: int32 */
             readonly briefs: number;
             /** Format: int32 */
+            readonly laterBriefs: number;
+            /** Format: int32 */
             readonly rated: number;
             /** Format: int32 */
             readonly translated: number;
@@ -2957,6 +2959,7 @@ export interface components {
         readonly StepCostsBody: {
             readonly briefs: number;
             readonly filter: number;
+            readonly laterBriefs: number;
             readonly rating: number;
             readonly translation: number;
         };

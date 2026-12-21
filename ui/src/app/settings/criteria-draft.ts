@@ -11,8 +11,8 @@ export interface HardRuleFields {
   unclear: string;
   /** Empty when the rule does not say what passes. */
   pass: string;
-  /** ISO codes of the countries the rule allows, kept as saved: the page does not edit them yet. */
-  countries?: readonly string[];
+  /** ISO codes of the countries the rule allows; empty when it checks no country. */
+  countries: readonly string[];
 }
 
 /** A plus or a minus as its fields edit it. `label` is empty when the rule has none. */
@@ -135,7 +135,7 @@ function hardRuleBody(rule: HardRuleFields): CriteriaBody['hardRules'][number] {
     fail: orNull(rule.fail),
     unclear: orNull(rule.unclear),
     pass: orNull(rule.pass),
-    countries: orNull(rule.fail) === null ? [] : (rule.countries ?? []),
+    countries: orNull(rule.fail) === null ? [] : rule.countries,
   };
 }
 
@@ -228,11 +228,25 @@ export function rebaseCriteria(
   };
 }
 
+/** `item` with the country `code` allowed or no longer so; the saved countries keep their saved order. */
+export function withCountryToggled(
+  item: DraftItem<HardRuleFields>,
+  code: string,
+): DraftItem<HardRuleFields> {
+  const now = item.value.countries;
+  const next = now.includes(code) ? now.filter((other) => other !== code) : [...now, code];
+  const saved = item.orig?.countries ?? [];
+  const asSaved = saved.length === next.length && saved.every((other) => next.includes(other));
+  return { ...item, value: { ...item.value, countries: asSaved ? saved : next } };
+}
+
 /** The user's item on top of the stored one: a field left alone takes the stored value. */
 function onTop<T extends object>(mine: DraftItem<T>, was: T, now: T): DraftItem<T> {
   const value = { ...now };
   for (const field of Object.keys(mine.value) as (keyof T)[]) {
-    if (mine.value[field] !== was[field]) value[field] = mine.value[field];
+    if (JSON.stringify(mine.value[field]) !== JSON.stringify(was[field])) {
+      value[field] = mine.value[field];
+    }
   }
   return { id: mine.id, value, orig: now, removed: mine.removed };
 }
@@ -298,11 +312,12 @@ export function onlyWeightsChanged(draft: CriteriaDraft, active: CriteriaVersion
   const unweighted = (body: CriteriaBody) =>
     JSON.stringify({
       ...body,
-      hardRules: body.hardRules.map(({ key, fail, unclear, pass }) => ({
+      hardRules: body.hardRules.map(({ key, fail, unclear, pass, countries }) => ({
         key,
         fail,
         unclear,
         pass,
+        countries,
       })),
       plus: body.plus.map(({ n, text }) => ({ n, text })),
       minus: body.minus.map(({ n, text }) => ({ n, text })),

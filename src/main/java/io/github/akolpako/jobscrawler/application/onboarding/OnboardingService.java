@@ -186,7 +186,8 @@ public class OnboardingService implements OnboardUseCase {
                 key = Criteria.HardRule.keyFor(rule.label(), taken);
                 taken.add(key);
             }
-            hardRules.add(new Criteria.HardRule(key, rule.label(), rule.fail(), rule.unclear(), rule.pass()));
+            hardRules.add(new Criteria.HardRule(
+                    key, rule.label(), rule.fail(), rule.unclear(), rule.pass(), rule.countries()));
         }
         return new Criteria(hardRules, rules(draft.plus()), rules(draft.minus()), draft.notes());
     }

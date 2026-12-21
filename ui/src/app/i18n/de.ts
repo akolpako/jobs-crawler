@@ -407,6 +407,8 @@ export const de: Catalog = {
       neverMarks: 'Leer: diese Regel markiert nie',
       passesOptional: 'Besteht, optional',
       passesPlaceholder: 'Was besteht, als Hilfe für den Agenten',
+      allowedCountries: 'Erlaubte Länder, optional',
+      allowedIn: (countries: string) => `Erlaubte Länder: ${countries}`,
       otherName: 'Sonstiges, eingebaut',
       builtInTip: 'Eingebaut: lässt sich nicht ändern oder entfernen.',
       noRuleFits: 'Keine Regel passt',
@@ -977,6 +979,7 @@ export const de: Catalog = {
       system: {
         already_applied: 'Bei dieser Firma schon beworben',
         quote_not_found: 'Ablehnungszitat nicht im Text gefunden',
+        place_in_allowed_country: 'Ort liegt in einem erlaubten Land',
         reapply_wait: 'Zu früh für eine neue Bewerbung bei dieser Firma',
       },
     },

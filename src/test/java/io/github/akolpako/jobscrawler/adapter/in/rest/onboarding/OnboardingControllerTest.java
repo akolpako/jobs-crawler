@@ -36,7 +36,8 @@ class OnboardingControllerTest {
     private static final String BODY = """
             {"language": "ru", "zone": "Europe/Zurich", "countries": ["CH"], "keywords": ["java", "spring boot"],
              "titleRules": {"pass": ["java", "developer"], "fail": ["junior", "praktik*"]},
-             "criteria": {"hardRules": [{"key": "level", "label": "Level", "fail": "Junior only.", "pass": null}],
+             "criteria": {"hardRules": [{"key": "level", "label": "Level", "fail": "Junior only.", "pass": null},
+                                         {"key": "country", "label": "Country", "fail": "Outside.", "countries": ["CH"]}],
                           "plus": [{"n": 1, "text": "Kotlin.", "weight": 3, "label": null}],
                           "minus": [{"n": 1, "text": "Frontend.", "weight": -2, "label": null}],
                           "notes": "Be strict."},
@@ -50,7 +51,9 @@ class OnboardingControllerTest {
             List.of("java", "developer"),
             List.of("junior", "praktik*"),
             new CriteriaDraft(
-                    List.of(new HardRuleDraft("level", "Level", "Junior only.", null, null)),
+                    List.of(
+                            new HardRuleDraft("level", "Level", "Junior only.", null, null, List.of()),
+                            new HardRuleDraft("country", "Country", "Outside.", null, null, List.of("CH"))),
                     List.of(new RuleDraft(1, "Kotlin.", 3, null)),
                     List.of(new RuleDraft(1, "Frontend.", -2, null)),
                     "Be strict."),

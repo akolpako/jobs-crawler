@@ -5949,6 +5949,12 @@ components:
     OnboardingHardRule:
       type: object
       properties:
+        countries:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
         fail:
           type:
           - string

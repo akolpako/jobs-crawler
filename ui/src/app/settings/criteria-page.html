@@ -46,6 +46,9 @@
             >&ngsp;<span class="rej" [class.empty]="!item.value.fail">
               @if (item.value.fail) {
                 <span class="inl">{{ w().rejectsWhen }} </span>{{ item.value.fail }}
+              }
+              @if (allowed()[item.id].line; as line) {
+                &ngsp;<span class="allowed">{{ line }}</span>
               }</span
             >&ngsp;<span class="mrk" [class.empty]="!item.value.unclear">
               @if (item.value.unclear) {
@@ -102,6 +105,15 @@
                   (input)="set('pass', $event)"
                 ></textarea>
               </label>
+              @if (countriesRead() && allowed()[item.id].checks) {
+                <app-chip-picker
+                  [small]="true"
+                  [label]="w().allowedCountries"
+                  [options]="countryNames()"
+                  [chosen]="allowed()[item.id].names"
+                  (toggled)="toggleCountry($event)"
+                />
+              }
             </div>
           }
         </app-edit-line>

@@ -47,6 +47,11 @@
 .read .name {
   grid-row: span 2;
 }
+.read .allowed {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
 .read .name b,
 .lab {
   font-weight: 500;

@@ -18,7 +18,7 @@ import { OnboardingGate } from './onboarding-gate';
 import { OnboardingNotice } from './onboarding-notice';
 import { PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
-import { ownRule } from './hard-rules';
+import { defaultRules, ownRule } from './hard-rules';
 import { ownPoint } from './points';
 
 @Component({ template: '' })
@@ -542,6 +542,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
         'employment',
         'client',
       ]);
+      expect(body.criteria!.hardRules!.map((r) => r.countries)).toEqual([[], [], ['CH'], [], []]);
       write.flush({});
       await turn();
       http.expectOne({ method: 'GET', url: '/api/model/settings' }).flush(SETTINGS);
@@ -564,10 +565,26 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
       expect(body.countries).toEqual(['ES']);
       expect(body.sources).toEqual([{ id: 'world', enabled: true }]);
-      expect(body.criteria!.hardRules!.find((r) => r.key === 'country')?.fail).toBe(
-        'the employer or the office is outside Spain',
-      );
+      expect(body.criteria!.hardRules!.find((r) => r.key === 'country')).toMatchObject({
+        fail: 'the employer or the office is outside Spain',
+        countries: ['ES'],
+      });
       expect(body.criteria!.hardRules!.map((r) => r.key)).not.toContain('language');
+    });
+
+    it('names no country on a Country rule that only marks', async () => {
+      const rules = defaultRules({ languages: [], firstLanguages: [], countries: [] }).map((r) =>
+        r.key === 'country' ? { ...r, fail: '', flag: 'abroad' } : r,
+      );
+      await onSummary({ sites: ['world'], rules });
+
+      const body: OnboardingRequest = (await openApp()).request.body;
+
+      expect(body.criteria!.hardRules!.find((r) => r.key === 'country')).toMatchObject({
+        fail: null,
+        unclear: 'abroad',
+        countries: [],
+      });
     });
 
     it('writes a sum of digits with the one currency and a sum with letters as typed', async () => {

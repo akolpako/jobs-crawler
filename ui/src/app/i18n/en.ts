@@ -408,6 +408,8 @@ export const en = {
       neverMarks: 'Empty: this rule never marks',
       passesOptional: 'Passes, optional',
       passesPlaceholder: 'What passes, to help the agent',
+      allowedCountries: 'Allowed countries, optional',
+      allowedIn: (countries: string) => `Allowed countries: ${countries}`,
       otherName: 'Other, built in',
       builtInTip: 'Built in: it cannot be changed or removed.',
       noRuleFits: 'No rule fits',
@@ -997,6 +999,7 @@ export const en = {
       system: {
         already_applied: 'Already applied to this company',
         quote_not_found: 'Rejection quote not found in the text',
+        place_in_allowed_country: 'Place is in an allowed country',
         reapply_wait: 'Too early to apply to this company again',
       } as Readonly<Record<string, string>>,
     },

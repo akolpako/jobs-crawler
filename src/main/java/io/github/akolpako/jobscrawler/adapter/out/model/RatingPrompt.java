@@ -55,7 +55,8 @@ final class RatingPrompt {
                 + "minus, [] when none does: only these make the score. A number goes there first: plusFound, "
                 + "minusFound and minusQuotes only add to it, and a rule that does not apply gets no entry. Give "
                 + "minusQuotes one entry for every number in minus: a quote copied from the text, or an empty quote "
-                + "when the text does not show the minus in words; never make a quote up. Then call "
+                + "when the text does not show the minus in words; never make a quote up. Every rating has a summary of one "
+                + "line, never empty. Then call "
                 + ModelEvaluation.SUBMIT_RATING + ".\n"
                 + json.writeValueAsString(new BatchJson(
                         call.batch().vacancies().stream()

@@ -117,7 +117,8 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     }
 
     private static String summaryMissing(Vacancy vacancy) {
-        return "Vacancy " + vacancy.id() + ": The field summary is missing";
+        return "Vacancy " + vacancy.id() + ": The field summary is missing. A rating needs one line in English on"
+                + " what the job is and why it fits or not";
     }
 
     private static RatingReply summaryMissingFor(Vacancy invalid, RatingCall call) {
@@ -173,6 +174,8 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             FILLER + ", \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
     private static final String UNKNOWN_AND_UNMARKED = "\"plus\": [1, 99], \"minus\": [], \"summary\": \"Fits\","
             + " \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
+    private static final String EMPTY_SUMMARY_AND_UNMARKED =
+            "\"plus\": [1], \"minus\": [], \"summary\": \"\", \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
 
     private static RatingReply expensive(RatingReply reply) {
@@ -211,9 +214,16 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         return ReadRatings.read(call, "{\"ratings\": [" + String.join(", ", ratings) + "]}");
     }
 
-    private static String plusMissing(Vacancy vacancy) {
-        return "Vacancy " + vacancy.id() + ": The field plus is missing. Every rating gives plus and minus: the numbers"
+    private static String numbersMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id()
+                + ": The fields plus and minus are missing. Every rating gives plus and minus: the numbers"
                 + " of the rules that apply, [] when none does; only these numbers make the score";
+    }
+
+    private static String emptySummaryAndUnmarked(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The rating has 2 faults; correct all of them in one answer: (1) The"
+                + " field summary is empty. A rating needs one line in English on what the job is and why it fits or"
+                + " not; (2) minusFound names the numbers [3], which are not in minus. A number goes into plus or minus first; plusFound, minusFound and minusQuotes only add to it. If the rule of a number applies, put the number into plus or minus; if it does not, remove the entry";
     }
 
     private static String fillerSummary(Vacancy vacancy) {
@@ -544,6 +554,37 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         }
 
         @Test
+        void run_emptySummaryBesideAnUnmarkedNumber_namesBothAndRatesTheCorrection() {
+            model.thenRates(call ->
+                            answering(call, ratingJson(posting, EMPTY_SUMMARY_AND_UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, MARKED)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem)
+                    .isEqualTo(emptySummaryAndUnmarked(posting));
+            assertThat(storedSummary(posting)).isEqualTo("Asks for German");
+        }
+
+        @Test
+        void run_summaryGivenAfterAnEmptyOneButNumberStaysUnmarked_storesTheRatingWithoutThatEntry() {
+            model.thenRates(call ->
+                            answering(call, ratingJson(posting, EMPTY_SUMMARY_AND_UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNMARKED)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNMARKED)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::score, Rating::minus, Rating::minusFound)
+                    .containsExactly("Staff role that fits", PLUS_ONE, List.of(), List.of());
+        }
+
+        @Test
         void run_anotherFaultBesideAnUnmarkedNumber_refusesThatVacancyAndRatesTheOther() {
             model.thenRates(call ->
                             answering(call, ratingJson(posting, FILLER_AND_UNMARKED), ratingJson(first, UNMARKED)))
@@ -658,7 +699,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(model.ratingCalls().get(1).corrections())
                     .containsExactly(new ModelCorrection(
                             model.ratingCalls().get(1).corrections().getFirst().answer(),
-                            plusMissing(posting),
+                            numbersMissing(posting),
                             "the vacancies [" + posting.id() + "]"));
             VacancyAssert.assertThat(vacancies.get(posting))
                     .hasStatus(VacancyStatus.NEW)
@@ -690,7 +731,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                             posting.id(),
                             RunStage.RATING,
                             Journey.CRITERIA.version(),
-                            plusMissing(posting),
+                            numbersMissing(posting),
                             posting.role(),
                             posting.company()));
         }
@@ -1134,6 +1175,28 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(model.ratingCalls()).hasSize(4);
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
             RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_secondRatingAfterRedFlagWithEmptySummary_namesEveryFaultAndRatesTheCorrection() {
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(FakeEvaluationModel::ratingAll)
+                    .thenRates(call ->
+                            answering(call, ratingJson(posting, EMPTY_SUMMARY_AND_UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, MARKED)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(model.ratingCalls().get(2).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem)
+                    .isEqualTo(emptySummaryAndUnmarked(posting));
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS));
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasErrors();
         }
 
         @Test

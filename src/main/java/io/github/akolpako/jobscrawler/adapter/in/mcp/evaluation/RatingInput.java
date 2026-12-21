@@ -3,9 +3,12 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.domain.evaluation.EvaluationRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -82,18 +85,16 @@ record RatingInput(
         if (rejection != null && !rejection.isBlank()) {
             return new RatingSubmission(id, rejection.toDomain(id));
         }
-        List<Integer> givenPlus = plus;
-        List<Integer> givenMinus = minus;
-        String line = summary;
-        if (line == null) {
-            throw new InvalidValueException(McpRefusal.SUMMARY_NEEDED.with(id));
+        List<Message> faults = faults();
+        if (faults.size() == 1) {
+            throw new InvalidValueException(McpRefusal.RATING_FAULT.with(id, faults.getFirst()));
         }
-        if (RatingVerdict.isFillerSummary(line)) {
-            throw new InvalidValueException(McpRefusal.SUMMARY_FILLER.with(id));
+        if (!faults.isEmpty()) {
+            throw new InvalidValueException(McpRefusal.RATING_FAULTS.with(id, faults.size(), listed(faults)));
         }
-        if (givenPlus == null || givenMinus == null) {
-            throw new InvalidValueException(McpRefusal.PLUS_AND_MINUS_NEEDED.with(id));
-        }
+        List<Integer> givenPlus = Objects.requireNonNull(plus, "plus");
+        List<Integer> givenMinus = Objects.requireNonNull(minus, "minus");
+        String line = Objects.requireNonNull(summary, "summary");
         List<MinusQuoteInput> givenQuotes = minusQuotes;
         return new RatingSubmission(
                 id,
@@ -110,6 +111,62 @@ record RatingInput(
                                         .toList(),
                         findings(plusFound, PlusFoundInput::toDomain),
                         findings(minusFound, MinusFoundInput::toDomain)));
+    }
+
+    /**
+     * Every reason the rating cannot be taken, the summary first, so that one correction can mend them all. Entries
+     * of numbers the rating does not mark are named here only beside another reason: alone they are refused when the
+     * rating is checked against the criteria.
+     */
+    private List<Message> faults() {
+        List<Message> faults = new ArrayList<>();
+        String line = summary;
+        if (line == null || line.isBlank()) {
+            faults.add(McpRefusal.SUMMARY_NEEDED.with());
+        } else if (RatingVerdict.isFillerSummary(line)) {
+            faults.add(McpRefusal.SUMMARY_FILLER.with());
+        }
+        List<Integer> givenPlus = plus;
+        List<Integer> givenMinus = minus;
+        if (givenPlus == null || givenMinus == null) {
+            faults.add(McpRefusal.PLUS_AND_MINUS_NEEDED.with());
+            return faults;
+        }
+        if (faults.isEmpty()) {
+            return faults;
+        }
+        unmarked(plusFound, PlusFoundInput::n, givenPlus, EvaluationRefusal.FOUND_OF_UNMARKED_PLUS, faults);
+        unmarked(minusFound, MinusFoundInput::n, givenMinus, EvaluationRefusal.FOUND_OF_UNMARKED_MINUS, faults);
+        List<MinusQuoteInput> quoted = minusQuotes == null
+                ? List.of()
+                : minusQuotes.stream().filter(given -> !given.isEmpty()).toList();
+        unmarked(quoted, MinusQuoteInput::n, givenMinus, EvaluationRefusal.QUOTE_OF_UNMARKED_MINUS, faults);
+        return faults;
+    }
+
+    private static <T> void unmarked(
+            @Nullable List<T> given,
+            Function<T, @Nullable Integer> number,
+            List<Integer> marked,
+            EvaluationRefusal refusal,
+            List<Message> faults) {
+        if (given == null) {
+            return;
+        }
+        given.stream()
+                .map(number)
+                .filter(Objects::nonNull)
+                .filter(n -> !marked.contains(n))
+                .forEach(n -> faults.add(refusal.with(n)));
+    }
+
+    /** The faults as one list, numbered from 1. */
+    private static Message listed(List<Message> faults) {
+        Message listed = McpRefusal.NUMBERED_FAULT.with(1, faults.getFirst());
+        for (int i = 1; i < faults.size(); i++) {
+            listed = McpRefusal.FAULT_LIST.with(listed, McpRefusal.NUMBERED_FAULT.with(i + 1, faults.get(i)));
+        }
+        return listed;
     }
 
     private static <T> List<Finding> findings(@Nullable List<T> given, Function<T, Finding> toDomain) {

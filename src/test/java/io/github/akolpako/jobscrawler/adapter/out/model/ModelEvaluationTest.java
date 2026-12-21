@@ -52,6 +52,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
@@ -84,7 +85,8 @@ class ModelEvaluationTest {
             new SpellingBatch(
                     List.of(new SpellingTask(
                             PlaceAliasFixture.create().withRaw("Bern BE").build(), 3, EXAMPLE)),
-                    List.of(PlaceFixture.city().build())));
+                    List.of(PlaceFixture.city().build())),
+            Map.of());
     private static final String REJECTION = """
             {"verdicts": [{"vacancyId": "v1", "role": "Senior Software Engineer", "verdict": "reject",
               "rules": [{"criterion": "level", "quote": "Junior role"}], "marks": ["office"], "other": "Agency post"}],
@@ -409,7 +411,8 @@ class ModelEvaluationTest {
             Journey.CRITERIA,
             List.of(VACANCY),
             List.of(COMPANY),
-            new SpellingBatch(List.of(), List.of()));
+            new SpellingBatch(List.of(), List.of()),
+            Map.of());
     private static final RatingCall RATING_CALL = new RatingCall(
             new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.SONNET, false),
             "Rate.",
@@ -920,7 +923,8 @@ class ModelEvaluationTest {
                 NOTHING_MARKS,
                 batch.vacancies(),
                 batch.companies(),
-                batch.places());
+                batch.places(),
+                batch.located());
     }
 
     private void filterWithoutMarks() {

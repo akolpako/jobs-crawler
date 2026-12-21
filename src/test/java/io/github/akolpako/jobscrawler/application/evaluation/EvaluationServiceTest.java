@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
@@ -60,9 +61,12 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -129,6 +133,7 @@ class EvaluationServiceTest {
                         new PlaceStores(places, stored, sources),
                         new FakeTownRepository().downloads(places, clock),
                         clock),
+                new CityPlacesService(places),
                 clock);
     }
 
@@ -296,6 +301,19 @@ class EvaluationServiceTest {
             Batch again = batch(EvaluationStage.FILTER, 10);
 
             assertThat(ids(again)).containsExactly(id);
+        }
+
+        @Test
+        void nextBatch_recognisedCity_carriesItsPlaces() {
+            Place country = places.insert(PlaceFixture.country().unsaved().build());
+            Vacancy vacancy = store(
+                    vacancies,
+                    VacancyFixture.create().withPlaceIds(country.id()).fetched());
+
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThat(batch.placesOf(vacancy))
+                    .isEqualTo(new CityPlaces.Located(List.of(new CityPlaces.PlacePath(country, List.of()))));
         }
 
         @Test

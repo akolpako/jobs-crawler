@@ -212,7 +212,8 @@ final class BuiltInBriefs {
                 batch.companies().stream()
                         .map(company -> saved.getOrDefault(idOf(company), company))
                         .toList(),
-                batch.places());
+                batch.places(),
+                batch.located());
     }
 
     private static String idOf(Company company) {

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.collect;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
+import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
@@ -221,6 +222,8 @@ final class CardScreening {
                         language,
                         batches.filter().active(),
                         batch,
+                        parts.places()
+                                .placesOf(batch.stream().map(VacancyCity::of).toList()),
                         corrections));
         String model = batches.target().model();
         BigDecimal cost = batches.table().costOfCall(model, reply.usage()).orElse(BigDecimal.ZERO);

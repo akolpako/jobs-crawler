@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -56,7 +58,10 @@ final class RatingPrompt {
                 + "when the text does not show the minus in words; never make a quote up. Then call "
                 + ModelEvaluation.SUBMIT_RATING + ".\n"
                 + json.writeValueAsString(new BatchJson(
-                        call.batch().vacancies().stream().map(VacancyJson::from).toList(),
+                        call.batch().vacancies().stream()
+                                .map(vacancy ->
+                                        VacancyJson.from(vacancy, call.batch().placesOf(vacancy)))
+                                .toList(),
                         call.batch().companies().stream()
                                 .map(company -> CompanyJson.from(company, today))
                                 .toList(),
@@ -113,13 +118,14 @@ final class RatingPrompt {
             @Nullable String companyId,
             String role,
             @Nullable String city,
+            @JsonUnwrapped PromptPlaces location,
             @Nullable LocalDate postedAt,
             AttrsJson attrs,
             List<MarkJson> marks,
             @Nullable String text,
             @Nullable DuplicateJson duplicateOf) {
 
-        static VacancyJson from(Vacancy vacancy) {
+        static VacancyJson from(Vacancy vacancy, CityPlaces cityPlaces) {
             DuplicateLink link = vacancy.duplicateOf();
             return new VacancyJson(
                     Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
@@ -127,6 +133,7 @@ final class RatingPrompt {
                     vacancy.companyId(),
                     vacancy.role(),
                     vacancy.city(),
+                    PromptPlaces.from(cityPlaces),
                     vacancy.postedAt(),
                     AttrsJson.from(vacancy.attrs()),
                     vacancy.evaluation().marks().stream()

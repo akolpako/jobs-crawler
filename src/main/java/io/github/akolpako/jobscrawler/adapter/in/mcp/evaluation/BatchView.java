@@ -44,7 +44,7 @@ record BatchView(
                 batch.leasedUntil(),
                 stageCriteria,
                 batch.vacancies().stream()
-                        .map(vacancy -> BatchVacancyView.from(vacancy, companies))
+                        .map(vacancy -> BatchVacancyView.from(vacancy, companies, batch.placesOf(vacancy)))
                         .toList(),
                 batch.companies().stream()
                         .map(company -> CompanyView.from(company, today))

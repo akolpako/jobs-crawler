@@ -13,9 +13,11 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmi
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
+import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -27,6 +29,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
@@ -84,15 +87,25 @@ public class EvaluationService implements EvaluateUseCase {
     private final StageQueue queue;
     private final StageJournal journal;
     private final SpellingQueue spellings;
+    private final LocateVacanciesUseCase cities;
 
-    /** @param spellings the spellings of places a filter batch hands out besides its vacancies */
-    public EvaluationService(EvaluationStores stores, CompanyFacts companies, SpellingQueue spellings, Clock clock) {
+    /**
+     * @param spellings the spellings of places a filter batch hands out besides its vacancies
+     * @param cities    names the places of the vacancies of a batch
+     */
+    public EvaluationService(
+            EvaluationStores stores,
+            CompanyFacts companies,
+            SpellingQueue spellings,
+            LocateVacanciesUseCase cities,
+            Clock clock) {
         this.vacancies = stores.vacancies();
         this.criteria = stores.criteria();
         this.companies = companies;
         this.runs = stores.runs();
         this.clock = clock;
         this.spellings = spellings;
+        this.cities = cities;
         this.queue = new StageQueue(vacancies);
         this.journal = new StageJournal(runs, vacancies, queue);
     }
@@ -121,14 +134,14 @@ public class EvaluationService implements EvaluateUseCase {
         List<Vacancy> taken = takeFromQueue(
                 stage, active, new Room(size, mostByMoney, MAX_BATCH_TEXT - charactersOf(places), exclude), lease);
         if (taken == null) {
-            return Optional.of(new Batch(id, stage, until, active, List.of(), List.of(), places));
+            return Optional.of(new Batch(id, stage, until, active, List.of(), List.of(), places, Map.of()));
         }
         if (taken.isEmpty() && places.spellings().isEmpty()) {
             journal.settle(stage, active, now);
             return Optional.empty();
         }
         if (taken.isEmpty()) {
-            return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
+            return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places, Map.of()));
         }
         journal.countTaken(stage, now, builtIn == null ? null : builtIn.runId(), run -> {
             RunCounters counted = run.counters();
@@ -138,7 +151,9 @@ public class EvaluationService implements EvaluateUseCase {
             }
             return run;
         });
-        return Optional.of(new Batch(id, stage, until, active, taken, companies.of(taken), places));
+        Map<String, CityPlaces> located =
+                cities.placesOf(taken.stream().map(VacancyCity::of).toList());
+        return Optional.of(new Batch(id, stage, until, active, taken, companies.of(taken), places, located));
     }
 
     @Override

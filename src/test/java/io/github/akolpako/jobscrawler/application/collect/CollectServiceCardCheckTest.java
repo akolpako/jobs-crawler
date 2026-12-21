@@ -22,10 +22,13 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
@@ -106,6 +109,19 @@ class CollectServiceCardCheckTest extends CollectHarness {
 
             VacancyAssert.assertThat(vacancies.get(junior)).isFilteredByCard(new RuleBreach("level", "Junior"));
             SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts(senior.id());
+        }
+
+        @Test
+        void start_cardWithARecognisedCity_asksTheModelWithItsPlaces() {
+            Place country = places.insert(PlaceFixture.country().unsaved().build());
+            Vacancy card = waiting(VacancyFixture.create().discovered().withPlaceIds(country.id()));
+
+            service().start(CollectCommand.ALL);
+
+            assertThat(model.cardCalls())
+                    .singleElement()
+                    .extracting(call -> call.placesOf(card))
+                    .isEqualTo(new CityPlaces.Located(List.of(new CityPlaces.PlacePath(country, List.of()))));
         }
 
         @Test

@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
+import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
@@ -145,7 +146,10 @@ abstract class CollectHarness {
                 new UnknownModelsLine(tables),
                 clock);
         return new CardScreeningParts(
-                new ModelAccess(modelSettings, keys, tables, keyModels), model, new EvaluationGuides());
+                new ModelAccess(modelSettings, keys, tables, keyModels),
+                model,
+                new EvaluationGuides(),
+                new CityPlacesService(placesInUse));
     }
 
     CollectService serviceAt(Instant now) {

@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,7 +42,7 @@ class ModelEvaluationCardTest {
     private final ModelEvaluation evaluation = new ModelEvaluation(new ProviderClients(List.of(client)), JSON);
 
     private static CardCall call(List<Vacancy> cards) {
-        return new CardCall(TARGET, GUIDE, MainLanguage.DE, Journey.CRITERIA, cards, List.of());
+        return new CardCall(TARGET, GUIDE, MainLanguage.DE, Journey.CRITERIA, cards, Map.of(), List.of());
     }
 
     private CardReply answering(@Nullable String toolInput) {

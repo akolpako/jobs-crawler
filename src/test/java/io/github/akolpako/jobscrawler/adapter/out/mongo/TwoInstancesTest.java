@@ -71,6 +71,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
+import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
@@ -439,6 +440,7 @@ class TwoInstancesTest {
                         new PlaceStores(places, vacancies, sources),
                         new FakeTownRepository().downloads(places, Clock.systemUTC()),
                         Clock.systemUTC()),
+                new CityPlacesService(places),
                 Clock.systemUTC());
         final CompanyService companyService = new CompanyService(
                 new CompanyStores(companies, vacancies, applications, logos),
@@ -510,7 +512,11 @@ class TwoInstancesTest {
                             duration -> {},
                             () -> 0L,
                             new PipelineClock(settings, Clock.systemUTC())),
-                    new CardScreeningParts(modelAccess(), new FakeEvaluationModel(), new EvaluationGuides()),
+                    new CardScreeningParts(
+                            modelAccess(),
+                            new FakeEvaluationModel(),
+                            new EvaluationGuides(),
+                            new CityPlacesService(places)),
                     Clock.systemUTC());
             SourceAdapters adapters =
                     new SourceAdapters(List.of(new FakeVacancySource("jobsch"), new FakeVacancySource("swissdevjobs")));

@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
+import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.TranslateUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
@@ -45,8 +46,12 @@ class EvaluationUseCaseConfiguration {
 
     @Bean
     EvaluationService evaluationService(
-            EvaluationStores stores, CompanyFacts companyFacts, SpellingQueue spellings, Clock clock) {
-        return new EvaluationService(stores, companyFacts, spellings, clock);
+            EvaluationStores stores,
+            CompanyFacts companyFacts,
+            SpellingQueue spellings,
+            LocateVacanciesUseCase cities,
+            Clock clock) {
+        return new EvaluationService(stores, companyFacts, spellings, cities, clock);
     }
 
     @Bean

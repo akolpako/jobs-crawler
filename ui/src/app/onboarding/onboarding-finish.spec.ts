@@ -387,6 +387,21 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(answers().tier).toBe('quality');
     });
 
+    it('prices each tier as a first run of 100 vacancies, briefs included', async () => {
+      await openOn(8, { mode: 'builtin' });
+      http.expectOne('/api/model/key').flush(NO_KEY);
+      http.expectOne('/api/model/settings').flush(SETTINGS);
+      http.expectOne('/api/model/choices').flush(EXPECTED);
+      await turn();
+
+      expect(text(element.querySelector('#h-tier'))).toBe('Models · per 100 vacancies, first run');
+      expect([...element.querySelectorAll('.tiers .cost')].map(text)).toEqual([
+        '≈ $0.71',
+        '≈ $1.70',
+        '≈ $3.84',
+      ]);
+    });
+
     it.each(['/api/model/settings', '/api/model/choices'])(
       'keeps the tier names and reads the models again when %s fails',
       async (failing) => {

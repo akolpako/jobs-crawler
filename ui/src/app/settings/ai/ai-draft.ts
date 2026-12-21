@@ -12,7 +12,11 @@ export interface AiDraft {
   readonly translate: boolean;
   readonly cvAdvice: boolean;
   readonly vacancies: number;
-  readonly cost: number;
+  /**
+   * The money limit of a run in dollars; `null` for an empty field, which is no limit, `NaN` for text the field could
+   * not read, which the form refuses.
+   */
+  readonly cost: number | null;
 }
 
 export function toDraft(settings: ModelSettings): AiDraft {
@@ -25,7 +29,7 @@ export function toDraft(settings: ModelSettings): AiDraft {
     translate: settings.translate,
     cvAdvice: settings.cvAdvice,
     vacancies: settings.limits.vacanciesPerStage,
-    cost: settings.limits.costUsd,
+    cost: settings.limits.costUsd || null,
   };
 }
 
@@ -41,7 +45,7 @@ export function toSettings(draft: AiDraft, saved: ModelSettings): ModelSettings 
     briefs: draft.briefs,
     translate: draft.translate,
     cvAdvice: draft.cvAdvice,
-    limits: { vacanciesPerStage: draft.vacancies, costUsd: draft.cost },
+    limits: { vacanciesPerStage: draft.vacancies, costUsd: draft.cost ?? 0 },
   };
 }
 

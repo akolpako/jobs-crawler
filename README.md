@@ -103,7 +103,7 @@ Collecting needs no AI, evaluating does. Use either way, or both.
 | | Your agent | Your API key |
 |---|---|---|
 | **You need** | [Claude Code](https://claude.com/claude-code), or another agent that speaks MCP | an Anthropic API key (only Claude for now) |
-| **You pay** | with the plan of your agent | per token, with a limit for each run |
+| **You pay** | with the plan of your agent | per token; a money limit for each run if you set one |
 | **You start it** | `/jobs run` in the chat | the play button on Evaluate |
 
 ### The /jobs skill
@@ -126,7 +126,7 @@ Now `/jobs run` collects, evaluates and reports. [All commands, and the setup on
 
 ### Your API key
 
-Enter the key in Settings → AI and set the limits of a run. A run starts only when you press the button. [What is sent to the provider](docs/ai.md).
+Enter the key in Settings → AI and, if you want, a money limit for each run; the first run costs most, as every company gets a brief. A run starts only when you press the button. [What is sent to the provider](docs/ai.md).
 
 ## How it works
 

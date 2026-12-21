@@ -134,7 +134,7 @@ describe('stageViews', () => {
         'price',
         { blockedBy: 'price_unknown', unpricedModel: 'claude-sonnet-5-7' },
         'off',
-        'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
+        'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or clear the money limit in Settings → AI',
       ],
       ['running', RUNNING, 'stop', 'Stop the evaluation: evaluated 24 · $0.31 of $2.00'],
       [

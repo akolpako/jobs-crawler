@@ -106,7 +106,7 @@ export const de: Catalog = {
         'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest oder führen Sie /jobs evaluate in Claude Code aus',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
       price: (model: string | null) =>
-        `Der Preis des manuell gewählten Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0`,
+        `Der Preis des manuell gewählten Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder leeren Sie das Geldlimit unter Einstellungen → KI`,
       lastDone: (at: string, n: number, cost: string) =>
         `eingebauter Lauf fertig ${at}: ${vacancies(n)} bewertet · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -135,8 +135,11 @@ export const de: Catalog = {
       } as Readonly<Record<string, string>>,
       question: {
         title: 'Eingebaute Bewertung starten?',
-        text: (vacancies: number, cost: string | null) =>
-          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}? ${cost ? `Der Lauf stoppt, sobald er ${cost} ausgegeben hat; der letzte Stapel kann etwas darüber hinausgehen. ` : ''}Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
+        stops: (cost: string) =>
+          `Der Lauf stoppt, sobald er ${cost} ausgegeben hat; der letzte Stapel kann etwas darüber hinausgehen.`,
+        noLimit: 'Kein Geldlimit gesetzt.',
+        text: (vacancies: number, money: string | null) =>
+          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}? ${money ? `${money} ` : ''}Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}.`,
         settings: {
@@ -167,7 +170,7 @@ export const de: Catalog = {
         'Der Agent erkennt jede neue Schreibweise einmal; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
       proposals:
         'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
-      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt, sobald er eines der Limits erreicht; der letzte Stapel kann etwas über das Geldlimit hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
+      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt am Stellenlimit eines Schritts und am Geldlimit, wenn Sie eines setzen; der letzte Stapel kann etwas darüber hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
     },
     title: 'Einstellungen',
     search: 'Suche',
@@ -249,14 +252,17 @@ export const de: Catalog = {
       noModel: 'kein Modell verfügbar',
       instead: (name: string) => `statt ${name}: für diesen Schlüssel nicht verfügbar`,
       dearer: (name: string) => `${name} kostet mehr`,
-      perHundred: 'pro 100 Stellen',
+      perHundred: 'pro 100 Stellen, erster Lauf',
+      perFirstRun: 'pro 100, erster Lauf',
+      laterRuns: (cost: string) =>
+        `Spätere Läufe ≈ ${cost} pro 100: Firmenprofile bleiben 3 Monate erhalten`,
       priceUnknown: 'Preis unbekannt',
       manual: 'Manuell',
       manualWhat: 'Die zwei Modelle selbst wählen; das starke übernimmt auch Vorbereiten.',
       small: 'Schnelles Modell: Filter, Orte, Übersetzung',
       large: 'Starkes Modell: Rating, Firmenprofile, Vorbereiten',
       unavailable: (id: string) => `Das Modell ${id} ist für diesen Schlüssel nicht verfügbar.`,
-      manualNote: 'Ein Modell mit „Preis unbekannt“ läuft nur ohne Geldlimit (0).',
+      manualNote: 'Ein Modell mit „Preis unbekannt“ läuft nur, wenn das Geldlimit leer bleibt.',
       noKey: 'Erwartete Modelle: Der Server wählt sie, sobald ein Schlüssel gespeichert ist.',
       notChecked: 'Modelle noch nicht bestätigt.',
       noTableModel:
@@ -279,11 +285,11 @@ export const de: Catalog = {
         'Den Text Ihres Lebenslaufs (ohne E-Mail, Telefon und Links) für Empfehlungen an Anthropic senden.',
       cvAdviceAbove: 'Die Empfehlungen schreibt das starke Modell der Stufe darüber.',
       vacancies: 'Bis zu … Stellen pro Schritt',
-      cost: 'Stopp bei … $ pro Lauf (0: kein Limit)',
+      cost: 'Stopp bei … $ pro Lauf (leer: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
-      costInvalid: 'Erlaubt: von 0 bis 1000, wobei 0 kein Limit ist.',
+      costInvalid: 'Erlaubt: bis 1000, leer: kein Limit.',
       limitsNote:
-        'Ein Lauf hält nach dem laufenden Stapel an, sobald er eines der Limits erreicht. Die Schätzungen sind keine Limits: ein Lauf mit 100 neuen Stellen, davon etwa 40 bewertet, 20 Firmen mit Profil.',
+        'Ein Lauf hält nach dem laufenden Stapel am Stellenlimit an, und am Geldlimit, falls eines gesetzt ist. Die Schätzungen sind keine Limits: 100 neue Stellen, davon etwa 40 bewertet; ein erster Lauf schreibt ein Profil für jede Firma, die er bewertet, spätere nur für neue.',
       prices: (day: string) =>
         `Zu den Preisen vom ${day}; die Rechnung steht in der Anthropic-Konsole.`,
       save: 'Speichern',

@@ -16,21 +16,24 @@ describe('builtInQuestion', () => {
     [
       'en',
       en,
-      'Evaluate with Claude (Anthropic), vacancies a step: up to 1? The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 1, for the rating: 1.',
+      'Evaluate with Claude (Anthropic), vacancies a step: up to 1? No money limit is set. The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 1, for the rating: 1.',
     ],
     [
       'de',
       de,
-      'Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu 1? Die Stellentexte und Ihre Kriterien gehen an Anthropic. Warten auf den Filter: 1, auf das Rating: 1.',
+      'Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu 1? Kein Geldlimit gesetzt. Die Stellentexte und Ihre Kriterien gehen an Anthropic. Warten auf den Filter: 1, auf das Rating: 1.',
     ],
     [
       'ru',
       ru,
-      'Оценить моделью Claude (Anthropic), вакансий на шаг: до 1? Тексты вакансий и ваши критерии уйдут в Anthropic. Ждут фильтра: 1, рейтинга: 1.',
+      'Оценить моделью Claude (Anthropic), вакансий на шаг: до 1? Лимит по деньгам не задан. Тексты вакансий и ваши критерии уйдут в Anthropic. Ждут фильтра: 1, рейтинга: 1.',
     ],
-  ])('puts every count of 1 after a colon in %s', (_language, catalog, text) => {
-    expect(textAtOne(catalog)).toBe(text);
-  });
+  ])(
+    'says that no money limit is set and puts every count of 1 after a colon in %s',
+    (_language, catalog, text) => {
+      expect(textAtOne(catalog)).toBe(text);
+    },
+  );
 
   it.each([
     ['en', en, 'The run stops once it has spent $0.01; the last batch may go a little over.'],
@@ -44,17 +47,14 @@ describe('builtInQuestion', () => {
       ru,
       'Запуск остановится, когда потратит $0.01; последняя пачка может немного превысить эту сумму.',
     ],
-  ])(
-    'says when a run with a limit by money stops, and nothing of money without one, in %s',
-    (_language, catalog, sentence) => {
-      const withLimit = { ...SETTINGS, limits: { vacanciesPerStage: 1, costUsd: 0.01 } };
+  ])('says when a run with a limit by money stops, in %s', (_language, catalog, sentence) => {
+    const withLimit = { ...SETTINGS, limits: { vacanciesPerStage: 1, costUsd: 0.01 } };
 
-      const asked = builtInQuestion(catalog.pipeline.builtIn.question, withLimit, ONE_EACH).text;
+    const asked = builtInQuestion(catalog.pipeline.builtIn.question, withLimit, ONE_EACH).text;
 
-      expect(asked).toContain(`1? ${sentence} `);
-      expect(textAtOne(catalog)).not.toContain('$');
-    },
-  );
+    expect(asked).toContain(`1? ${sentence} `);
+    expect(asked).not.toContain(catalog.pipeline.builtIn.question.noLimit);
+  });
 
   it.each([
     [

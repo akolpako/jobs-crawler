@@ -38,7 +38,6 @@
     <fieldset [disabled]="saving()">
       <div class="sec-head">
         <h3 id="ai-models">{{ w().models }}</h3>
-        <small>≈ {{ w().perHundred }}</small>
       </div>
       <div role="radiogroup" aria-labelledby="ai-models">
         @for (row of rows(); track row.tier) {
@@ -76,6 +75,7 @@
               <span class="est">
                 @if (row.estimate !== null) {
                   ≈ {{ money(row.estimate) }}
+                  <span class="per">{{ w().perFirstRun }}</span>
                 } @else {
                   — <span class="own">{{ w().priceUnknown }}</span>
                 }
@@ -98,6 +98,7 @@
             <span class="est">
               @if (manualEstimate(); as value) {
                 ≈ {{ money(value) }}
+                <span class="per">{{ w().perFirstRun }}</span>
               } @else {
                 — <span class="own">{{ w().priceUnknown }}</span>
               }
@@ -171,8 +172,13 @@
         @if (unknown(); as names) {
           <p class="note quiet">{{ w().unknownModels(names) }}</p>
         }
-        @if (overLimit()) {
-          <p class="note quiet">{{ w().overLimit(money(draft().cost), draft().vacancies) }}</p>
+        @if (laterEstimate() !== null) {
+          <p class="note quiet later" [class.off]="!draft().briefs">
+            {{ w().laterRuns(money(laterEstimate()!)) }}
+          </p>
+        }
+        @if (exceededLimit(); as limit) {
+          <p class="note quiet">{{ w().overLimit(money(limit), draft().vacancies) }}</p>
         }
         <div class="switches">
           <label class="switch" [appTip]="w().briefsWhy">
@@ -213,7 +219,7 @@
               <p class="notice-error" id="ai-vacancies-error">{{ w().vacanciesInvalid }}</p>
             }
           </div>
-          <div class="limit">
+          <div class="limit" (input)="costInserted($event)">
             <label class="field-group">
               <span class="field-label">{{ w().cost }}</span>
               <input
@@ -221,6 +227,7 @@
                 type="number"
                 step="0.01"
                 [formField]="aiForm.cost"
+                (keydown)="costKey($event)"
                 [attr.aria-invalid]="aiForm.cost().invalid() || null"
                 [attr.aria-describedby]="aiForm.cost().invalid() ? 'ai-cost-error' : null"
               />

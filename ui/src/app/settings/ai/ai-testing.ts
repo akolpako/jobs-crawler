@@ -29,10 +29,34 @@ function model(id: string, name: string, cost: ChoosableModel['cost']): Choosabl
 }
 
 export const MODELS: readonly ChoosableModel[] = [
-  model(HAIKU, 'Claude Haiku 5.5', { filter: 0.02, translation: 0.04, rating: 0.01, briefs: 0.64 }),
-  model(SONNET, 'Claude Sonnet 5.5', { filter: 0.4, translation: 0.76, rating: 0.24, briefs: 1.4 }),
-  model(SONNET_OLD, 'Claude Sonnet 5', { filter: 0.5, translation: 0.9, rating: 0.3, briefs: 1.6 }),
-  model(OPUS, 'Claude Opus 5.5', { filter: 0.8, translation: 1.52, rating: 0.48, briefs: 2.2 }),
+  model(HAIKU, 'Claude Haiku 5.5', {
+    filter: 0.02,
+    translation: 0.04,
+    rating: 0.01,
+    briefs: 0.64,
+    laterBriefs: 0.32,
+  }),
+  model(SONNET, 'Claude Sonnet 5.5', {
+    filter: 0.4,
+    translation: 0.76,
+    rating: 0.24,
+    briefs: 1.4,
+    laterBriefs: 0.7,
+  }),
+  model(SONNET_OLD, 'Claude Sonnet 5', {
+    filter: 0.5,
+    translation: 0.9,
+    rating: 0.3,
+    briefs: 1.6,
+    laterBriefs: 0.8,
+  }),
+  model(OPUS, 'Claude Opus 5.5', {
+    filter: 0.8,
+    translation: 1.52,
+    rating: 0.48,
+    briefs: 2.2,
+    laterBriefs: 1.1,
+  }),
 ];
 
 export function tier(
@@ -64,7 +88,7 @@ export const EXPECTED: ModelChoices = {
   auto: true,
   checkedAt: null,
   pricesAsOf: '2026-12-05',
-  profile: { vacancies: 100, rated: 40, briefs: 20, translated: 40 },
+  profile: { vacancies: 100, rated: 40, briefs: 20, laterBriefs: 10, translated: 40 },
   tiers: TIERS,
   models: MODELS,
 };

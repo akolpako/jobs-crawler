@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.Keys;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
@@ -26,6 +27,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.Date;
@@ -38,6 +40,7 @@ import java.util.stream.Collectors;
 import org.bson.BsonType;
 import org.bson.Document;
 import org.bson.conversions.Bson;
+import org.bson.types.Decimal128;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -66,6 +69,8 @@ public class MongoLegacyDocuments implements LegacyDocuments {
     private static final String POSSIBLE_DUPLICATE_OF = "possibleDuplicateOf";
     private static final Pattern CITY_WITHOUT_VALUE = Pattern.compile("^(null|undefined)$", Pattern.CASE_INSENSITIVE);
     private static final List<String> KEYS_WITHOUT_VALUE = List.of("null", "undefined");
+    private static final String COST_LIMIT = "limits.costUsd";
+    private static final Decimal128 OLD_DEFAULT_COST_LIMIT = new Decimal128(new BigDecimal("2.00"));
 
     private final MongoOperations mongo;
     private final Clock clock;
@@ -230,6 +235,16 @@ public class MongoLegacyDocuments implements LegacyDocuments {
         long spellings = mongo.remove(query(where("_id").in(KEYS_WITHOUT_VALUE)), PlaceAliasDocument.COLLECTION)
                 .getDeletedCount();
         return Math.toIntExact(vacancies + spellings) + dropUnheldPlacesWithoutValue();
+    }
+
+    @Override
+    public int clearOldDefaultCostLimit() {
+        Update noLimit = new Update()
+                .set(COST_LIMIT, new Decimal128(new BigDecimal("0.00")))
+                .inc(Versioned.FIELD, 1);
+        return Math.toIntExact(mongo.updateMulti(
+                        query(where(COST_LIMIT).is(OLD_DEFAULT_COST_LIMIT)), noLimit, ModelSettingsDocument.COLLECTION)
+                .getModifiedCount());
     }
 
     /** A place that goes may be all that held the one above it, so they are looked at again until none goes. */

@@ -68,4 +68,12 @@ public interface LegacyDocuments {
      * @return how many documents were changed or removed
      */
     int dropCitiesWithoutValue();
+
+    /**
+     * Clears the limit by money of the AI settings stored at exactly 2 dollars, the default of older servers, so that
+     * a run goes without one as a new installation does. Another amount stays: the user set it.
+     *
+     * @return how many settings changed
+     */
+    int clearOldDefaultCostLimit();
 }

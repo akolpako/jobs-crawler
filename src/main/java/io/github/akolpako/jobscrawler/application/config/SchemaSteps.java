@@ -13,7 +13,7 @@ import java.util.List;
 public final class SchemaSteps {
 
     /** The schema version of this server: the number of its last step, and the one archives are written with. */
-    public static final int LATEST = 12;
+    public static final int LATEST = 13;
 
     private SchemaSteps() {}
 
@@ -38,6 +38,10 @@ public final class SchemaSteps {
                 new SchemaStep(9, "versions of applications stored before 6.1", legacy::addApplicationVersions),
                 new SchemaStep(10, "rules of filter verdicts stored with one criterion", legacy::listFilterRules),
                 new SchemaStep(11, "keys of AI providers stored in plain text", legacy::encryptModelKeys),
-                new SchemaStep(12, "cities stored as the word null or undefined", legacy::dropCitiesWithoutValue));
+                new SchemaStep(12, "cities stored as the word null or undefined", legacy::dropCitiesWithoutValue),
+                new SchemaStep(
+                        13,
+                        "the limit by money stored at the old default of 2 dollars",
+                        legacy::clearOldDefaultCostLimit));
     }
 }

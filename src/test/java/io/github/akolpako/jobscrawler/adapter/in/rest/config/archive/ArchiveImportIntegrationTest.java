@@ -218,7 +218,7 @@ class ArchiveImportIntegrationTest {
         mvc.post().uri("/api/import").contentType(ZIP).content(archive).exchange();
 
         assertThat(mongo.findById(vacancy.id(), Document.class, "vacancies")).containsEntry("placeKey", "bern");
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 12);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 13);
     }
 
     @Test
@@ -233,7 +233,7 @@ class ArchiveImportIntegrationTest {
 
         assertThat(mongo.findById(application.id(), Document.class, "applications"))
                 .containsEntry("version", 0L);
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 12);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 13);
     }
 
     @Test
@@ -379,7 +379,7 @@ class ArchiveImportIntegrationTest {
         files.put(
                 MANIFEST,
                 files.get(MANIFEST)
-                        .replace("\"schemaVersion\": 12", "\"schemaVersion\": 4")
+                        .replace("\"schemaVersion\": 13", "\"schemaVersion\": 4")
                         .replace("\"settings\": 1", "\"settings\": 0"));
         return ZipFiles.zip(files);
     }
@@ -415,7 +415,7 @@ class ArchiveImportIntegrationTest {
                 application.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 12", "\"schemaVersion\": 8"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 13", "\"schemaVersion\": 8"));
         return ZipFiles.zip(files);
     }
 
@@ -428,7 +428,7 @@ class ArchiveImportIntegrationTest {
                 vacancy.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 12", "\"schemaVersion\": 4"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 13", "\"schemaVersion\": 4"));
         return ZipFiles.zip(files);
     }
 }

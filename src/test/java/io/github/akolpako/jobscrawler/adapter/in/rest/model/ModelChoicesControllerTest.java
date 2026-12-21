@@ -37,7 +37,7 @@ class ModelChoicesControllerTest {
 
         assertThat(mvc.get().uri("/api/model/choices")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"provider": "anthropic", "auto": true, "checkedAt": null, "pricesAsOf": "2026-12-05",
-                 "profile": {"vacancies": 100, "rated": 40, "briefs": 20, "translated": 40},
+                 "profile": {"vacancies": 100, "rated": 40, "briefs": 24, "laterBriefs": 10, "translated": 40},
                  "tiers": [
                    {"tier": "economy", "small": "claude-haiku-5-5", "large": "claude-haiku-5-5",
                     "smallFallback": false, "largeFallback": false},
@@ -48,7 +48,8 @@ class ModelChoicesControllerTest {
                  "models": [
                    {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "line": "haiku", "lifecycle": null,
                     "available": null, "priced": true, "known": true, "webSearch": null,
-                    "cost": {"filter": 0.0200, "translation": 0.0380, "rating": 0.0120, "briefs": 0.6400}},
+                    "cost": {"filter": 0.0200, "translation": 0.0380, "rating": 0.0120, "briefs": 0.7680,
+                             "laterBriefs": 0.3200}},
                    {"id": "claude-haiku-4-5-20251001", "available": null},
                    {"id": "claude-sonnet-5-5", "available": null},
                    {"id": "claude-opus-5-5", "available": null}]}""");
@@ -83,7 +84,8 @@ class ModelChoicesControllerTest {
                    {"id": "claude-haiku-4-5-20251001", "available": false},
                    {"id": "claude-sonnet-5-5", "available": false},
                    {"id": "claude-opus-5-5", "available": true,
-                    "cost": {"filter": 0.8000, "translation": 1.5200, "rating": 0.4800, "briefs": 2.2000}},
+                    "cost": {"filter": 0.8000, "translation": 1.5200, "rating": 0.4800, "briefs": 2.6400,
+                             "laterBriefs": 1.1000}},
                    {"id": "claude-sonnet-5-7", "name": "Claude Sonnet 5.7", "line": "sonnet", "lifecycle": "active",
                     "available": true, "priced": false, "known": false, "webSearch": null, "cost": null}]}""");
     }

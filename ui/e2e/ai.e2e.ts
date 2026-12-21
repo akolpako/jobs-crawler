@@ -194,7 +194,8 @@ test.describe('Settings, AI', () => {
   test('says when the estimate of the choice is above the limit of a run', async ({ page }) => {
     await open(page);
 
-    await page.getByRole('radio', { name: /^Better/ }).check();
+    await page.getByRole('radio', { name: /^Balanced/ }).check();
+    await page.getByLabel('Stop at … $ a run (0: no limit)').fill('2');
     await expect(page.getByText('a run stops at its limit of $2.00')).toBeVisible();
     await page.getByLabel('Company briefs (web search)').uncheck();
 

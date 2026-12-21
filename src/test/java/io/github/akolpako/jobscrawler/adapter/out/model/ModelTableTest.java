@@ -6,7 +6,9 @@ import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.StepCosts;
 import io.github.akolpako.jobscrawler.domain.model.TierModels;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -77,6 +79,16 @@ class ModelTableTest {
                 .filteredOn(model -> !model.forcedToolChoice())
                 .extracting(KnownModel::id)
                 .containsExactlyInAnyOrder("claude-sonnet-5-5", "claude-opus-5-5");
+    }
+
+    @Test
+    void balanced_estimatesAFirstAndALaterRun() {
+        StepCosts small = ANTHROPIC.costs(ANTHROPIC.find("claude-haiku-5-5").orElseThrow());
+        StepCosts large = ANTHROPIC.costs(ANTHROPIC.find("claude-sonnet-5-5").orElseThrow());
+        BigDecimal steps = small.filter().add(small.translation()).add(large.rating());
+
+        assertThat(steps.add(large.briefs())).isEqualByComparingTo("3.698");
+        assertThat(steps.add(large.laterBriefs())).isEqualByComparingTo("2.088");
     }
 
     private static Set<String> idsOfTiers() {

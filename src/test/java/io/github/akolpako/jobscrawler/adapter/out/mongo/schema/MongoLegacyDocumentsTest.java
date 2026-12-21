@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoPlaceRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
@@ -32,6 +33,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
@@ -635,6 +637,66 @@ class MongoLegacyDocumentsTest {
             legacy.dropCitiesWithoutValue();
 
             assertThat(legacy.dropCitiesWithoutValue()).isZero();
+        }
+    }
+
+    @Nested
+    class OldDefaultCostLimit {
+
+        @Autowired
+        private MongoModelSettingsRepository modelSettings;
+
+        private void storedWithCostLimit(String costUsd) {
+            modelSettings.save(
+                    ModelSettingsFixture.create().withLimits(100, costUsd).build());
+        }
+
+        @Test
+        void clearOldDefaultCostLimit_twoDollars_isClearedWithNewVersion() {
+            storedWithCostLimit("2.00");
+
+            int changed = legacy.clearOldDefaultCostLimit();
+
+            assertThat(changed).isOne();
+            assertThat(modelSettings.find())
+                    .contains(ModelSettingsFixture.create()
+                            .withLimits(100, "0.00")
+                            .withVersion(1)
+                            .build());
+        }
+
+        @Test
+        void clearOldDefaultCostLimit_anotherAmount_isKept() {
+            storedWithCostLimit("2.50");
+
+            int changed = legacy.clearOldDefaultCostLimit();
+
+            assertThat(changed).isZero();
+            assertThat(modelSettings.find())
+                    .contains(ModelSettingsFixture.create()
+                            .withLimits(100, "2.50")
+                            .withVersion(0)
+                            .build());
+        }
+
+        @Test
+        void clearOldDefaultCostLimit_runTwice_changesNothingMore() {
+            storedWithCostLimit("2.00");
+            legacy.clearOldDefaultCostLimit();
+
+            int changed = legacy.clearOldDefaultCostLimit();
+
+            assertThat(changed).isZero();
+            assertThat(modelSettings.find())
+                    .contains(ModelSettingsFixture.create()
+                            .withLimits(100, "0.00")
+                            .withVersion(1)
+                            .build());
+        }
+
+        @Test
+        void clearOldDefaultCostLimit_nothingStored_changesNothing() {
+            assertThat(legacy.clearOldDefaultCostLimit()).isZero();
         }
     }
 

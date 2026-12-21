@@ -11,13 +11,13 @@ import java.util.Objects;
  * @param vacanciesPerStage how many vacancies a run takes for the filter and for the rating each
  * @param costUsd           in dollars, at most in cents: a run takes no batch, brief or translation whose estimated
  *                          price would take it past this, a batch shrinking to what is left; only a correction of a
- *                          batch already started may take it over; 0 means no limit by money
+ *                          batch already started may take it over; 0 means no limit by money, the default
  */
 public record ModelLimits(int vacanciesPerStage, BigDecimal costUsd) {
 
     public static final int MAX_VACANCIES_PER_STAGE = 1000;
     public static final BigDecimal MAX_COST_USD = new BigDecimal("1000.00");
-    public static final ModelLimits DEFAULT = new ModelLimits(100, new BigDecimal("2.00"));
+    public static final ModelLimits DEFAULT = new ModelLimits(100, new BigDecimal("0.00"));
 
     public ModelLimits {
         Objects.requireNonNull(costUsd, "costUsd");

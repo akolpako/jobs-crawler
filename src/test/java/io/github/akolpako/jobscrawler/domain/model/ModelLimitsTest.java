@@ -28,6 +28,11 @@ class ModelLimitsTest {
     }
 
     @Test
+    void default_hasNoLimitByMoney() {
+        assertThat(ModelLimits.DEFAULT.costUsd()).isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
     void create_costInWholeDollars_keepsItInCents() {
         ModelLimits limits = new ModelLimits(1000, new BigDecimal("1000"));
 

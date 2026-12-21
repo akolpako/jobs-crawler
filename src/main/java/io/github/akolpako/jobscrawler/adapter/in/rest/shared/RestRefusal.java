@@ -35,7 +35,8 @@ public enum RestRefusal implements MessageKey {
     NO_COMPANY,
     NO_LOGO,
     NO_PROPOSAL,
-    CRON;
+    CRON,
+    INVALID_MEDIA_TYPES;
 
     @Override
     public String key() {

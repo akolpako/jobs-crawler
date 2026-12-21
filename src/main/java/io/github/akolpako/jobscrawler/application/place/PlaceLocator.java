@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyReposi
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -48,7 +49,9 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
     private Recorded record(Collection<String> cities) {
         Map<String, String> rawByKey = new LinkedHashMap<>();
         for (String city : cities) {
-            PlaceKey.of(city).ifPresent(key -> rawByKey.putIfAbsent(key, city));
+            PlaceKey.of(city)
+                    .filter(key -> Texts.factOrNull(key) != null)
+                    .ifPresent(key -> rawByKey.putIfAbsent(key, city));
         }
         if (rawByKey.isEmpty()) {
             return new Recorded(Map.of(), 0);

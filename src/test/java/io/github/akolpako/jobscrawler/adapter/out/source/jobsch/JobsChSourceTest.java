@@ -147,6 +147,15 @@ class JobsChSourceTest extends VacancySourceContract {
     }
 
     @Test
+    void search_postingsWithoutPlace_haveNoCity() {
+        givenSearchResponse(json("search-without-place.json"));
+
+        SearchPage page = source.search(JAVA, DAY, 0);
+
+        assertThat(page.cards()).hasSize(3).extracting(VacancyCard::city).containsOnlyNulls();
+    }
+
+    @Test
     void defaultConfig_hasNoKeywords() {
         assertThat(source.defaultConfig().keywords()).isEmpty();
     }

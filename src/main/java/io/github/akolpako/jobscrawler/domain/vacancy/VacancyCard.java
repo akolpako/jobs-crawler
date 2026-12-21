@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  * company matching.
  *
  * @param company  {@code null} when the posting hides the employer
- * @param city     {@code null} when the source does not give one
+ * @param city     {@code null} when the source does not give one, also when it writes the word {@code null} or
+ *                 {@code undefined} in its place
  * @param postedAt first publication date; {@code null} when the source does not give one
  * @param attrs    {@link Attrs#NONE} when the source publishes none
  * @param logoUrl  the employer's logo the card shows; {@code null} when it shows none
@@ -35,7 +36,7 @@ public record VacancyCard(
         role = Texts.requireNonBlank(InvisibleChars.remove(Objects.requireNonNull(role, "role")), "role")
                 .strip();
         company = InvisibleChars.removeToNull(company);
-        city = InvisibleChars.removeToNull(city);
+        city = Texts.factOrNull(InvisibleChars.removeToNull(city));
         Objects.requireNonNull(attrs, "attrs");
         logoUrl = Texts.blankToNull(logoUrl);
     }

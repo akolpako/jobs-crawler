@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class VacancyCardTest {
 
@@ -29,6 +31,22 @@ class VacancyCardTest {
 
         assertThat(card.company()).isNull();
         assertThat(card.city()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "NULL", " Null ", "undefined", "Undefined", "n\u200Bull", "  "})
+    void new_cityThatIsAWordForNoValue_isNull(String city) {
+        VacancyCard card = VacancyCardFixture.create().withCity(city).build();
+
+        assertThat(card.city()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nullford", "Null, Exampleland"})
+    void new_cityThatOnlyContainsTheWord_isKept(String city) {
+        VacancyCard card = VacancyCardFixture.create().withCity(city).build();
+
+        assertThat(card.city()).isEqualTo(city);
     }
 
     @Test

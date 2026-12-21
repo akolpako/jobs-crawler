@@ -111,8 +111,8 @@ class SchemaMigrationIntegrationTest {
     void migrate_databaseWithoutNumber_reachesCurrent() {
         int version = migrate.migrate();
 
-        assertThat(version).isEqualTo(11);
-        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 11);
+        assertThat(version).isEqualTo(12);
+        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 12);
     }
 
     @Test
@@ -194,6 +194,21 @@ class SchemaMigrationIntegrationTest {
     }
 
     @Test
+    void migrate_databaseAtSchema11_dropsTheCityStoredAsWordNull() {
+        mongo.updateFirst(
+                query(where("_id").is(legacyVacancyId)),
+                new Update().set("city", "null").set(VacancyDocument.PLACE_KEY, "null"),
+                VacancyDocument.COLLECTION);
+        mongo.insert(
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 11),
+                MongoSchemaStore.COLLECTION);
+
+        migrate.migrate();
+
+        documents.assertThat(VacancyDocument.COLLECTION, legacyVacancyId).hasNoFields("city", "placeKey");
+    }
+
+    @Test
     void migrate_secondStart_writesNothing() {
         migrate.migrate();
         Map<String, List<Document>> afterFirst = everyDocument();
@@ -206,11 +221,11 @@ class SchemaMigrationIntegrationTest {
     @Test
     void migrate_databaseNewerThanServer_stops() {
         mongo.insert(
-                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 12),
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 13),
                 MongoSchemaStore.COLLECTION);
 
         assertThatThrownBy(migrate::migrate)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("The database is at schema 12, newer than this server's 11; update the server");
+                .hasMessage("The database is at schema 13, newer than this server's 12; update the server");
     }
 }

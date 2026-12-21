@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.tecnoempleo;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -158,6 +159,11 @@ class TecnoempleoSourceTest extends VacancySourceContract {
         server.expect(requestTo(url)).andExpect(method(HttpMethod.GET)).andRespond(answer);
     }
 
+    private static ResponseCreator madeUpPageWithSevillaAs(String place) throws IOException {
+        String page = new ClassPathResource("tecnoempleo/search-made-up.html").getContentAsString(UTF_8);
+        return withSuccess(page.replace("<b>Sevilla</b>", "<b>" + place + "</b>"), HTML_UTF8);
+    }
+
     private static ResponseCreator html(String file) {
         return withSuccess(new ClassPathResource("tecnoempleo/" + file), HTML_UTF8);
     }
@@ -172,6 +178,18 @@ class TecnoempleoSourceTest extends VacancySourceContract {
                 .filter(card -> card.externalId().equals(externalId))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "undefined"})
+    void search_cardWithAWordForNoValueAsPlace_hasNoCity(String word) throws IOException {
+        givenAnswer(SEARCH_URL, madeUpPageWithSevillaAs(word));
+
+        SearchPage page = source.search(JAVA, DAY, 0);
+
+        assertThat(cardWithId(page, "desarrollador-node.js-c++/node.js/rf-60718293a4b5c6d7e8f9")
+                        .city())
+                .isNull();
     }
 
     @Nested

@@ -77,7 +77,7 @@ In a Claude Code session the hooks of `.claude/settings.json` run `scripts/agent
 
 - the server: Error Prone, NullAway and PMD; `ui/src`: ESLint; the REST contract: `api:check`;
 - every changed file: personal contacts, and gitleaks when it is installed (`brew install gitleaks`);
-- after a commit also the tests: `mvn -o verify`, `ng test`.
+- after a commit also the tests: `mvn -o verify`, `ng test`; not in a session of Agent Orchestrator (`AO_SESSION_ID` is set), where the worker runs the tests before the push and CI runs them all.
 
 A failure goes back to the agent; if its next try still fails, the turn ends and the user sees the message.
 

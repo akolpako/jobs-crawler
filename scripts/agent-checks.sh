@@ -9,6 +9,8 @@
 #
 # A turn that made a commit runs the tests too: mvn -o verify instead of the compile when the server changed,
 # ng test when the UI changed. A turn without a commit does not run them, so it ends as fast as before.
+# A session of Agent Orchestrator (AO_SESSION_ID) never runs them here: its worker runs the tests before the push,
+# and CI runs them all on the pull request.
 set -uo pipefail
 
 mode="${1:?usage: agent-checks.sh start|stop}"
@@ -164,12 +166,14 @@ report() {
 }
 
 stop() {
-    local changed committed failures="" output lint_files
+    local changed committed tested failures="" output lint_files
     changed="$(changed_files)"
     committed="$(committed_files)"
     [[ -z "$changed" && -z "$committed" ]] && exit 0
+    tested="$committed"
+    [[ -n "${AO_SESSION_ID:-}" ]] && tested=""
 
-    if [[ -n "$committed" ]] && server_changed "$committed"$'\n'"$changed"; then
+    if [[ -n "$tested" ]] && server_changed "$tested"$'\n'"$changed"; then
         output="$(run_maven -o verify)" || failures+="$(report 'mvn -o verify' "$output")"$'\n'
     elif java_changed "$changed"; then
         output="$(run_maven test-compile pmd:check)" || failures+="$(report 'mvn test-compile pmd:check' "$output")"$'\n'
@@ -181,7 +185,7 @@ stop() {
     if api_contract_changed "$changed"$'\n'"$committed"; then
         output="$(run_api_check)" || failures+="$(report 'api:check (ui)' "$output")"$'\n'
     fi
-    if [[ -n "$committed" ]] && ui_changed "$committed"$'\n'"$changed"; then
+    if [[ -n "$tested" ]] && ui_changed "$tested"$'\n'"$changed"; then
         output="$(run_ui_tests)" || failures+="$(report 'ng test (ui)' "$output")"$'\n'
     fi
     output="$(run_gitleaks "$changed")" || failures+="$(report 'gitleaks' "$output")"$'\n'

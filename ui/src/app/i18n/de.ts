@@ -1319,6 +1319,7 @@ export const de: Catalog = {
     paneLabel: 'Verlauf und Notizen',
     mergedInto: 'Zusammengeführt mit',
     theEarlier: 'der früheren Stelle',
+    onTheSite: (name: string) => `Auf der Website: ${name}`,
     returnToQueue: 'Zurück in die Warteschlange',
     possibleDuplicate: 'Mögliches Duplikat',
     theOther: 'die andere Stelle',
@@ -1673,6 +1674,8 @@ export const de: Catalog = {
     someOf: (shown, total) => `${num(shown)} von ${num(total)}, neueste zuerst`,
     marksLabel: 'Ihre Markierungen der Firma',
     nameAndAliases: 'Name und Aliasse',
+    renameHint:
+      'Der alte Name bleibt als Alias, damit neue Stellen unter ihm weiter zu dieser Firma kommen.',
     aliases: 'Aliasse, einer pro Zeile',
     marks: 'Markierungen',
     blocked: 'Gesperrt: ihre Stellen werden aussortiert',

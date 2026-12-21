@@ -22,6 +22,9 @@
               {{ v.company ?? t().shared.hiddenEmployer }}<app-place [location]="v" lead=", " />
             }
           </p>
+          @if (v.postedCompany; as posted) {
+            <p class="posted">{{ t().vacancy.onTheSite(posted) }}</p>
+          }
           @if (companyWatched()) {
             <app-pill class="watch-badge" [text]="t().review.companyWatched" tone="neutral" />
           }

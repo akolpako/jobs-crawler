@@ -233,6 +233,12 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly editForm = form(this.edit, (path) => {
     required(path.name, { message: () => this.t().companies.needsName });
   });
+  /** The name is being changed: the server keeps the saved one as an alias, unless only its case differs. */
+  protected readonly renamed = computed(() => {
+    const saved = this.selected()?.name.toLowerCase();
+    const typed = this.edit().name.trim().toLowerCase();
+    return saved !== undefined && typed !== '' && typed !== saved;
+  });
   readonly unsavedChanges = unsavedChanges(() => formChanges(this.edit(), this.selected()));
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   /** The words of a save refused as stale; `null` once the company is read again or another one is shown. */

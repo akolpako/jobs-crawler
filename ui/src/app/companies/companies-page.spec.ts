@@ -237,6 +237,69 @@ describe('CompaniesPage', () => {
     expect(element.querySelectorAll('app-data-table tbody tr')[0].textContent).toContain('Blocked');
   });
 
+  describe('renaming a company', () => {
+    const nameField = () =>
+      element.querySelector<HTMLInputElement>(
+        'form[aria-label="Your marks of the company"] input.field',
+      );
+    const hint = () => element.querySelector('#company-rename-hint');
+    const typeName = async (name: string) => {
+      const input = nameField()!;
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      await render();
+    };
+
+    beforeEach(async () => {
+      await open('/companies?id=c1');
+    });
+
+    it('says nothing while the name is as saved', () => {
+      expect(hint()).toBeNull();
+      expect(nameField()?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('says that the old name stays as an alias, tied to the field, while the name differs', async () => {
+      await typeName('Halden Pay Group');
+
+      expect(hint()?.textContent).toBe(
+        'The old name stays as an alias, so new postings under it still come to this company.',
+      );
+      expect(nameField()?.getAttribute('aria-describedby')).toBe('company-rename-hint');
+    });
+
+    it('takes the hint back when the name is typed back, or only its case or spaces differ', async () => {
+      await typeName('Halden Pay Group');
+      await typeName(' halden pay ag ');
+
+      expect(hint()).toBeNull();
+    });
+
+    it('says nothing for an empty name, which is refused instead', async () => {
+      await typeName('  ');
+
+      expect(hint()).toBeNull();
+    });
+
+    it('shows the old name among the aliases once saved, without reading again', async () => {
+      await typeName('Halden Pay Group');
+      element
+        .querySelector<HTMLButtonElement>(
+          'form[aria-label="Your marks of the company"] button[type=submit]',
+        )!
+        .click();
+      const put = await vi.waitFor(() =>
+        http.expectOne({ method: 'PUT', url: '/api/companies/c1' }),
+      );
+      put.flush(company({ name: 'Halden Pay Group', aliases: ['Halden Pay AG'], version: 3 }));
+      await render();
+
+      expect(nameField()?.value).toBe('Halden Pay Group');
+      expect(element.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Halden Pay AG');
+      expect(hint()).toBeNull();
+    });
+  });
+
   describe('when the company changed in between', () => {
     const form = () => element.querySelector('form[aria-label="Your marks of the company"]')!;
     const nameField = () => form().querySelector<HTMLInputElement>('input.field')!;

@@ -1341,6 +1341,7 @@ export const en = {
     paneLabel: 'History and notes',
     mergedInto: 'Merged into',
     theEarlier: 'the earlier vacancy',
+    onTheSite: (name: string) => `On the site: ${name}`,
     returnToQueue: 'Return to the queue',
     possibleDuplicate: 'Possible duplicate',
     theOther: 'the other vacancy',
@@ -1710,6 +1711,8 @@ export const en = {
     someOf: (shown: number, total: number) => `${num(shown)} of ${num(total)}, newest first`,
     marksLabel: 'Your marks of the company',
     nameAndAliases: 'Name and aliases',
+    renameHint:
+      'The old name stays as an alias, so new postings under it still come to this company.',
     aliases: 'Aliases, one per line',
     marks: 'Marks',
     blocked: 'Blocked: its vacancies are filtered out',

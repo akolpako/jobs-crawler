@@ -161,8 +161,15 @@
           <h4>{{ t().companies.nameAndAliases }}</h4>
           <label class="field-group">
             <span class="field-label">{{ t().companies.name }}</span>
-            <input class="field" [formField]="editForm.name" />
+            <input
+              class="field"
+              [formField]="editForm.name"
+              [attr.aria-describedby]="renamed() ? 'company-rename-hint' : null"
+            />
           </label>
+          @if (renamed()) {
+            <p class="note" id="company-rename-hint">{{ t().companies.renameHint }}</p>
+          }
           <label class="field-group">
             <span class="field-label">{{ t().companies.aliases }}</span>
             <textarea class="field" rows="3" [formField]="editForm.aliases"></textarea>

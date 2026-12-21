@@ -1308,6 +1308,7 @@ export const ru: Catalog = {
     paneLabel: 'История и заметки',
     mergedInto: 'Объединена с',
     theEarlier: 'более ранней вакансией',
+    onTheSite: (name: string) => `На сайте: ${name}`,
     returnToQueue: 'Вернуть в очередь',
     possibleDuplicate: 'Возможный дубль',
     theOther: 'другая вакансия',
@@ -1658,6 +1659,8 @@ export const ru: Catalog = {
     someOf: (shown, total) => `${num(shown)} из ${num(total)}, новые сверху`,
     marksLabel: 'Ваши пометки компании',
     nameAndAliases: 'Название и псевдонимы',
+    renameHint:
+      'Прежнее название останется псевдонимом, и новые вакансии под ним по-прежнему придут к этой компании.',
     aliases: 'Псевдонимы, по одному в строке',
     marks: 'Пометки',
     blocked: 'Заблокирована: её вакансии отсеиваются',

@@ -144,6 +144,31 @@ describe('VacancyPage', () => {
     );
   });
 
+  describe('the name the site gave', () => {
+    const posted = () => element.querySelector('.pane-head .posted');
+
+    async function showPosted(postedCompany: string | null): Promise<void> {
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http.expectOne('/api/vacancies/v2').flush(detail({ id: 'v2', postedCompany }));
+      await settle();
+    }
+
+    it('says nothing when the site gave the name of the company record', () => {
+      expect(element.querySelector('.pane-head a')?.textContent).toBe('Halden Pay AG');
+      expect(posted()).toBeNull();
+    });
+
+    it('is told under the company when it differs from the record', async () => {
+      await showPosted('Halden Pay Holding');
+
+      expect(posted()?.textContent).toBe('On the site: Halden Pay Holding');
+      expect(posted()?.previousElementSibling?.querySelector('a')?.textContent).toBe(
+        'Halden Pay AG',
+      );
+    });
+  });
+
   it('marks the quote of a minus in the text, and its chip shows it there', () => {
     const mark = element.querySelector<HTMLElement>('app-vacancy-text li mark.minus');
     expect(mark?.textContent).toContain('Java 21');

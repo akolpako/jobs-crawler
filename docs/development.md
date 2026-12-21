@@ -100,7 +100,7 @@ The profile gives TLS and the HTTP/2 settings only. The headers are the server's
 - Every cookie is a `cookie` field of its own, one `-H` each, in the order the site set them; `priority` is the last field. `--split-cookies` is not used: it splits only what `-b` gives.
 - `--http2-stream-weight` gives the stream the weight of a fetch; the profile has that of a page.
 
-`LinkedInSourceHttp2WireTest` compares all this with what the real binary sends to a local HTTP/2 server. The browser version is in `BrowserUserAgent`, shared with the requests for employers' pages and logos (`BrowserHeaders`). It is the version of the TLS profile: raise it only together with the profile, to the version of the newest profile the library has, not to the newest Chrome. `CurlImpersonatePropertiesTest` fails when the two differ.
+`LinkedInSourceHttp2WireTest` compares all this with what the real binary sends to a local HTTP/2 server. The browser version is in `BrowserUserAgent`, shared with the requests for employers' pages and logos. Those go through the JDK client, without the TLS profile, and name the same Chrome: a company's home page and a logo with the headers of `BrowserHeaders`, the page of a posting on the employer's site (`EmployerPage`) with the `User-Agent` alone. The version is that of the TLS profile: raise it only together with the profile, to the version of the newest profile the library has, not to the newest Chrome. `CurlImpersonatePropertiesTest` fails when the two differ.
 
 The `Dockerfile` downloads the static Linux build and checks its SHA-256. The tests take the same version through `CurlImpersonateBinary` (macOS arm64, Linux x86_64 or aarch64; any other machine fails them) into `~/.cache/jobs-crawler/curl-impersonate/<version>/`.
 

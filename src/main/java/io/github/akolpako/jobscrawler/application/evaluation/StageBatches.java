@@ -6,11 +6,15 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNot
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.StepTokens;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -18,11 +22,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The batches of one stage of one run: it takes them up to the limit of the run, counts what it took and what was
- * submitted, and gives up on a vacancy by putting it back in the queue at once and passing it over from then on.
+ * The batches of one stage of one run: it takes them up to the limits of the run, a batch no larger than what is left
+ * of the limit by money pays for, counts what it took and what was submitted, and gives up on a vacancy by putting it
+ * back in the queue at once and passing it over from then on.
  */
 final class StageBatches {
 
@@ -36,6 +42,8 @@ final class StageBatches {
     private final RunMeter meter;
     private final EvaluateUseCase evaluation;
     private final String model;
+    private final Function<CostProfile, StepTokens> step;
+    private final @Nullable BigDecimal spentAtStart;
     private final Set<String> excluded;
     private final AtomicInteger taken = new AtomicInteger();
 
@@ -46,16 +54,23 @@ final class StageBatches {
     }
 
     StageBatches(
-            EvaluationStage stage, RunMeter meter, EvaluateUseCase evaluation, String model, Set<String> excluded) {
+            EvaluationStage stage,
+            RunMeter meter,
+            EvaluateUseCase evaluation,
+            StageModel priced,
+            Set<String> excluded) {
         this.stage = stage;
         this.meter = meter;
         this.evaluation = evaluation;
-        this.model = model;
+        this.model = priced.model();
+        this.step = priced.perVacancy();
+        this.spentAtStart = meter.spent().orElse(null);
         this.excluded = excluded;
     }
 
     /**
-     * Why the run must not take another batch: a stop, the limit by money or the limit of vacancies of the stage.
+     * Why the run must not take another batch: a stop, the limit of vacancies of the stage, or the limit by money,
+     * reached or with too little left for one vacancy.
      *
      * @return empty when it may
      */
@@ -64,14 +79,21 @@ final class StageBatches {
         if (stop.isPresent()) {
             return stop;
         }
-        return taken.get() >= perStage() ? Optional.of(StopReason.LIMIT_VACANCIES) : Optional.empty();
+        if (taken.get() >= perStage()) {
+            return Optional.of(StopReason.LIMIT_VACANCIES);
+        }
+        return affordable(1) == 0 ? Optional.of(StopReason.LIMIT_COST) : Optional.empty();
     }
 
-    /** The next batch of at most {@code most} vacancies, within the limit of the stage; empty when nothing waits. */
+    /**
+     * The next batch of at most {@code most} vacancies, within the limit of the stage and what is left of the limit by
+     * money; empty when nothing waits.
+     */
     Optional<Batch> next(int most) {
         int left = perStage() - taken.get();
         try {
-            Optional<Batch> batch = evaluation.nextBatch(stage, Math.min(most, left), model, excluded, meter.runId());
+            Optional<Batch> batch =
+                    evaluation.nextBatch(stage, affordable(Math.min(most, left)), model, excluded, meter.runId());
             batch.filter(found -> !found.vacancies().isEmpty())
                     .ifPresent(found -> took(found.vacancies().size()));
             return batch;
@@ -137,6 +159,25 @@ final class StageBatches {
 
     static String idOf(Vacancy vacancy) {
         return Objects.requireNonNull(vacancy.id(), "stored vacancy has no id");
+    }
+
+    /**
+     * How many of {@code most} vacancies the money left pays for, each estimated at the larger of the cost profile and
+     * what the stage spent so far per vacancy it took, the calls after its batches included.
+     */
+    private int affordable(int most) {
+        return meter.affordable(model, step, spentPerVacancy(), most);
+    }
+
+    private BigDecimal spentPerVacancy() {
+        BigDecimal atStart = spentAtStart;
+        int vacancies = taken.get();
+        if (atStart == null || vacancies == 0) {
+            return BigDecimal.ZERO;
+        }
+        return meter.spent()
+                .map(spent -> spent.subtract(atStart).divide(BigDecimal.valueOf(vacancies), MathContext.DECIMAL64))
+                .orElse(BigDecimal.ZERO);
     }
 
     private void took(int vacancies) {

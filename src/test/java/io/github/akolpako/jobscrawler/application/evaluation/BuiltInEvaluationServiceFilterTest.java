@@ -37,6 +37,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
@@ -73,6 +74,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
     private static final ModelUsage SONNET_RATING =
             new ModelUsage(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
+    private static final TokenUsage NINE_TENTHS_OF_A_CENT_ON_HAIKU = new TokenUsage(90_000, 0, 0, 0, 0);
 
     private Vacancy fetched() {
         return store(vacancies, journeys.discovered(NOW).fetched());
@@ -892,6 +894,29 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             assertThat(model.calls()).hasSize(1);
             RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+        }
+
+        @Test
+        void run_costlyHaikuBatch_shrinksTheNextToWhatIsLeft() {
+            fetched(11);
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withTranslate(false)
+                    .withLimits(100, "0.01")
+                    .build());
+            model.then(call -> new FilterReply.Answered(
+                    call.batch().vacancies().stream()
+                            .map(FakeEvaluationModel::pass)
+                            .toList(),
+                    List.of(),
+                    NINE_TENTHS_OF_A_CENT_ON_HAIKU,
+                    "answer"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.batches()).extracting(List::size).containsExactly(10, 1);
+            RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+            assertThat(run.modelCostUsd()).isLessThan(new BigDecimal("0.01"));
         }
 
         @Test

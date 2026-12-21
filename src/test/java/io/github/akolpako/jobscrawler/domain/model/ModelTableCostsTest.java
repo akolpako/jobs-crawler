@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import java.math.BigDecimal;
+import java.util.function.Function;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -44,5 +46,31 @@ class ModelTableCostsTest {
 
     static Stream<Arguments> tokensAndPrice() {
         return Stream.of(Arguments.of(100_000L, "0.10"), Arguments.of(100_001L, "0.50"));
+    }
+
+    static Stream<Arguments> unitsOfTheDesign() {
+        return Stream.of(
+                Arguments.of(
+                        ModelTableFixture.HAIKU, (Function<CostProfile, StepTokens>) CostProfile::filter, "0.0002"),
+                Arguments.of(
+                        ModelTableFixture.HAIKU,
+                        (Function<CostProfile, StepTokens>) CostProfile::translation,
+                        "0.0010"),
+                Arguments.of(
+                        ModelTableFixture.SONNET, (Function<CostProfile, StepTokens>) CostProfile::rating, "0.0060"),
+                Arguments.of(ModelTableFixture.OPUS, (Function<CostProfile, StepTokens>) CostProfile::brief, "0.1100"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unitsOfTheDesign")
+    void unitCost_stepOfTheProfile_costsOneVacancyOfIt(
+            String model, Function<CostProfile, StepTokens> step, String expected) {
+        assertThat(TABLE.unitCost(model, step.apply(TABLE.profile()))).contains(new BigDecimal(expected));
+    }
+
+    @Test
+    void unitCost_modelNotInTable_isEmpty() {
+        assertThat(TABLE.unitCost("claude-sonnet-5-7", TABLE.profile().rating()))
+                .isEmpty();
     }
 }

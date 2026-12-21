@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -73,7 +74,11 @@ final class BuiltInRating {
         this.passedInRun = scope.passed();
         this.calls = scope.calls();
         this.batches = new StageBatches(
-                EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
+                EvaluationStage.RATING,
+                meter,
+                steps.waiting().evaluation(),
+                new StageModel(target.model(), CostProfile::rating),
+                scope.excluded());
     }
 
     /**

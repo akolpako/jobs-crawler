@@ -9,7 +9,10 @@ public enum StopReason {
     DONE(RunStatus.OK, null),
     /** The run took as many vacancies per stage as its limit allows. */
     LIMIT_VACANCIES(RunStatus.OK, RunMark.LIMIT),
-    /** The run spent as much as its limit by money allows. */
+    /**
+     * The run spent as much as its limit by money allows, or what is left of it pays for not one more vacancy of a
+     * batch.
+     */
     LIMIT_COST(RunStatus.OK, RunMark.LIMIT),
     /** The user stopped the run. */
     STOPPED(RunStatus.OK, RunMark.STOPPED),

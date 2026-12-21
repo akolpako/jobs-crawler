@@ -9,8 +9,9 @@ import java.util.Objects;
  * How far one run of the built-in evaluation goes.
  *
  * @param vacanciesPerStage how many vacancies a run takes for the filter and for the rating each
- * @param costUsd           in dollars, at most in cents: a run that has spent this much calls the model no more, so
- *                          its last call may take it over; 0 means no limit by money
+ * @param costUsd           in dollars, at most in cents: a run takes no batch, brief or translation whose estimated
+ *                          price would take it past this, a batch shrinking to what is left; only a correction of a
+ *                          batch already started may take it over; 0 means no limit by money
  */
 public record ModelLimits(int vacanciesPerStage, BigDecimal costUsd) {
 

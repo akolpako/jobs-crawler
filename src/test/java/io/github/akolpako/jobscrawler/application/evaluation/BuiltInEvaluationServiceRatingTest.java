@@ -16,6 +16,8 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationS
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
@@ -35,16 +37,19 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -169,10 +174,14 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
 
     private static RatingReply expensive(RatingReply reply) {
+        return costing(reply, EXPENSIVE);
+    }
+
+    private static RatingReply costing(RatingReply reply, TokenUsage usage) {
         RatingReply.Answered answered = (RatingReply.Answered) reply;
         return new RatingReply.Answered(
                 answered.ratings(),
-                EXPENSIVE,
+                usage,
                 answered.answer(),
                 answered.invalid(),
                 answered.unquoted(),
@@ -294,7 +303,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_costLimitBeforeCorrection_storesTheUnquotedRating() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.10").build());
             model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS))));
 
             Run run = startedAndRun();
@@ -419,7 +428,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         void run_costLimitAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
             settings.save(ModelSettingsFixture.create()
                     .withBriefs(true)
-                    .withLimits(100, "0.10")
+                    .withLimits(100, "0.20")
                     .build());
             model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
                     .thenRates(call -> answering(call, ratingJson(posting, FITS)))
@@ -563,7 +572,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_costLimitWhileCorrectionsAreLeft_leavesItWaiting() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.10").build());
             model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNMARKED), ratingJson(first, FITS))));
 
             Run run = startedAndRun();
@@ -1164,6 +1173,109 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                                             .plus(FakeEvaluationModel.USAGE)
                                             .plus(FakeEvaluationModel.USAGE)),
                             tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)));
+        }
+    }
+
+    @Nested
+    class MoneyLimit {
+
+        private static final TokenUsage FREE = new TokenUsage(0, 0, 0, 0, 0);
+        private static final TokenUsage HALF_A_CENT_ON_HAIKU = new TokenUsage(50_000, 0, 0, 0, 0);
+        private static final TokenUsage EIGHT_CENTS_ON_SONNET = new TokenUsage(40_000, 0, 0, 0, 0);
+
+        private void sonnetRatesWithin(String costUsd) {
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withTranslate(false)
+                    .withLimits(100, costUsd)
+                    .build());
+        }
+
+        private static FilterReply passingAt(FilterCall call, TokenUsage usage) {
+            return new FilterReply.Answered(
+                    call.batch().vacancies().stream()
+                            .map(FakeEvaluationModel::pass)
+                            .toList(),
+                    List.of(),
+                    usage,
+                    "answer");
+        }
+
+        private void fetchedWithoutCompany(int count) {
+            IntStream.range(0, count)
+                    .forEach(i -> store(
+                            vacancies,
+                            journeys.discovered("Senior Software Engineer", null, null, NOW)
+                                    .fetched()));
+        }
+
+        private List<Integer> ratingBatchSizes() {
+            return model.ratingCalls().stream()
+                    .map(call -> call.batch().vacancies().size())
+                    .toList();
+        }
+
+        @Test
+        void run_lessLeftAfterFilterThanOneRating_startsNoRatingAndEndsLimit() {
+            sonnetRatesWithin("0.01");
+            model.then(call -> passingAt(call, HALF_A_CENT_ON_HAIKU));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).isEmpty();
+            RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+            assertThat(run.modelCostUsd()).isLessThan(new BigDecimal("0.01"));
+        }
+
+        @Test
+        void run_oneCentForSonnetRating_ratesWhatItAffordsAndEndsUnderLimit() {
+            sonnetRatesWithin("0.01");
+
+            Run run = startedAndRun();
+
+            assertThat(ratingBatchSizes()).containsExactly(1);
+            RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+            assertThat(run.modelCostUsd()).isLessThan(new BigDecimal("0.01"));
+        }
+
+        @Test
+        void run_threeCentsLeftForSonnetRating_takesBatchOfFive() {
+            fetchedWithoutCompany(5);
+            sonnetRatesWithin("0.03");
+            model.then(call -> passingAt(call, FREE));
+
+            startedAndRun();
+
+            assertThat(ratingBatchSizes()).startsWith(5);
+        }
+
+        @Test
+        void run_costlyFirstBatch_shrinksTheSecond() {
+            fetchedWithoutCompany(12);
+            sonnetRatesWithin("0.10");
+            model.thenRates(call -> costing(FakeEvaluationModel.ratingAll(call), EIGHT_CENTS_ON_SONNET));
+
+            startedAndRun();
+
+            assertThat(ratingBatchSizes()).startsWith(10, 2);
+        }
+
+        @Test
+        void run_briefEstimatedAboveWhatIsLeft_isNotStarted() {
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withBriefs(true)
+                    .withTranslate(false)
+                    .withLimits(100, "0.05")
+                    .build());
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).isEmpty();
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run)
+                    .hasStopReason(StopReason.DONE)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 2));
         }
     }
 }

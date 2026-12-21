@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -37,7 +38,8 @@ final class BuiltInTranslations {
     }
 
     /**
-     * Translates the rated vacancies among {@code accepted}, while the run may make another call.
+     * Translates the rated vacancies among {@code accepted}, while the run may make another call and the money left
+     * pays for the estimate of one more.
      *
      * @param accepted the vacancies as the submission of the rating stored them
      * @throws ProviderException when the provider gave no answer for another reason than a text too large
@@ -53,7 +55,7 @@ final class BuiltInTranslations {
             if (vacancy.status() != VacancyStatus.NEW || vacancy.translation() != null || text == null) {
                 continue;
             }
-            if (meter.beforeCall().isPresent()) {
+            if (meter.beforeCall().isPresent() || meter.affordable(target.model(), CostProfile::translation, 1) == 0) {
                 break;
             }
             translated += translated(StageBatches.idOf(vacancy), text, language) ? 1 : 0;

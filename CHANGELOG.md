@@ -31,7 +31,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.
-- With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and how many dollars a run may spend. The money limit is a point to stop at, not a hard cap: the last call can take the cost a little over it.
+- With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and how many dollars a run may spend. A built-in run no longer starts a batch, brief or translation whose estimated price would take it past its money limit: a batch shrinks to what is left, and the run ends at the limit when not one vacancy fits. Only the corrections of a batch already started can take the cost a little over it.
 - A run that stops on a fault of the server gives its cause and says where the server's log is, so you have something to put into an issue.
 - An optional check lets the AI sort out new vacancies by their cards before their texts are downloaded. It is off by default, is switched on per site, needs your API key and has [its own limits](docs/ai.md#card-check-in-the-collect).
 

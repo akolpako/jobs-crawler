@@ -108,7 +108,10 @@ class ModelEvaluation implements EvaluationModel {
                                 new ReplyTool(
                                         SUBMIT_RATING,
                                         "Submit the rating or the rejection of every vacancy of the batch",
-                                        ratingSchema,
+                                        AnswerWords.offeringMarks(
+                                                ratingSchema,
+                                                "ratings",
+                                                call.batch().criteria().criteria()),
                                         target.forcedToolChoice()),
                                 null,
                                 RATING_MAX_TOKENS,
@@ -271,7 +274,10 @@ class ModelEvaluation implements EvaluationModel {
                                 new ReplyTool(
                                         SUBMIT_FILTER,
                                         "Submit the verdicts on the vacancies of the batch and the answers on its places",
-                                        filterSchema,
+                                        AnswerWords.offeringMarks(
+                                                filterSchema,
+                                                "verdicts",
+                                                call.batch().criteria().criteria()),
                                         target.forcedToolChoice()),
                                 null,
                                 FILTER_MAX_TOKENS,

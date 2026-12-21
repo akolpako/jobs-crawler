@@ -28,6 +28,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **Evaluating**
 
 - Your hard rules filter vacancies out. Pluses and minuses with weights make a score from 0 to 100 and a green, yellow or red band.
+- The built-in evaluation's model is offered as marks only the hard rules with an *unclear* case, so it spends no tokens on a mark the server would drop.
 - A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.

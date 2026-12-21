@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInTake;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationActivity;
@@ -389,6 +390,22 @@ class EvaluationServiceTest {
             Batch batch = batch(EvaluationStage.RATING, 2);
 
             assertThat(ids(batch)).containsExactly(first, second, third);
+        }
+
+        @Test
+        void nextBatch_companyLargerThanMoneyLeftPaysFor_leasesNothing() {
+            Company company = company(CompanyFixture.create());
+            String first = passed(company, LocalDate.of(2026, 11, 13));
+            String second = passed(company, LocalDate.of(2026, 11, 12));
+            String third = passed(company, LocalDate.of(2026, 11, 11));
+
+            Batch tooCostly = service.nextBatch(
+                            EvaluationStage.RATING, 2, null, Set.of(), new BuiltInTake(BUILT_IN_RUN_ID, 2))
+                    .orElseThrow();
+
+            assertThat(tooCostly.vacancies()).isEmpty();
+            assertThat(journal()).isEmpty();
+            assertThat(ids(batch(EvaluationStage.RATING, 10))).containsExactly(first, second, third);
         }
 
         @Test
@@ -942,7 +959,8 @@ class EvaluationServiceTest {
         void submitFilter_pipelineReadAfterLastVerdict_countsIntoTheBuiltInRecord() {
             String id = fetched();
             EvaluationService builtIn = service(new PipelineReadAfterEachVerdict(vacancies, service), criteria);
-            Batch batch = builtIn.nextBatch(EvaluationStage.FILTER, 10, null, Set.of(), BUILT_IN_RUN_ID)
+            Batch batch = builtIn.nextBatch(
+                            EvaluationStage.FILTER, 10, null, Set.of(), BuiltInTake.unbounded(BUILT_IN_RUN_ID))
                     .orElseThrow();
 
             builtIn.submitFilter(batch.id(), List.of(pass(id)), List.of(), Actor.BUILT_IN);
@@ -958,7 +976,7 @@ class EvaluationServiceTest {
         void submitFilter_agentWhileBuiltInRecordOpen_countsOnlyInAgentRecord() {
             fetched(LocalDate.of(2026, 11, 13));
             String agentsOwn = fetched(LocalDate.of(2026, 11, 12));
-            service.nextBatch(EvaluationStage.FILTER, 1, null, Set.of(), BUILT_IN_RUN_ID)
+            service.nextBatch(EvaluationStage.FILTER, 1, null, Set.of(), BuiltInTake.unbounded(BUILT_IN_RUN_ID))
                     .orElseThrow();
             Batch batch = batch(EvaluationStage.FILTER, 1);
 

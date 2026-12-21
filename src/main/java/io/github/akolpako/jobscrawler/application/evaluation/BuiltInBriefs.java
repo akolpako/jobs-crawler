@@ -44,6 +44,7 @@ final class BuiltInBriefs {
     private final @Nullable ModelTarget target;
     private final boolean wanted;
     private boolean refused;
+    private boolean outOfMoney;
 
     /**
      * @param target the large model; {@code null} when the provider or the model cannot search the web, so that every
@@ -76,7 +77,11 @@ final class BuiltInBriefs {
         Map<String, Company> saved = new HashMap<>();
         int skipped = 0;
         for (Company company : needing) {
-            if (meter.beforeCall().isPresent() || !affordable()) {
+            if (meter.beforeCall().isPresent()) {
+                break;
+            }
+            if (!affordable()) {
+                outOfMoney = true;
                 break;
             }
             tried.add(idOf(company));
@@ -93,6 +98,11 @@ final class BuiltInBriefs {
                 .filter(Objects::nonNull)
                 .anyMatch(company -> company.hasRecentRedFlag(today));
         return flagged ? Optional.of(withCompanies(batch, saved)) : Optional.empty();
+    }
+
+    /** Whether a brief was not started because the money left did not pay for its estimate. */
+    boolean skippedForMoney() {
+        return outOfMoney;
     }
 
     /** Whether the money left pays for the next brief; one that makes no call costs nothing. */

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInTake;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -102,7 +103,7 @@ public class EvaluationService implements EvaluateUseCase {
             int size,
             @Nullable String model,
             Set<String> exclude,
-            @Nullable String builtInRunId) {
+            @Nullable BuiltInTake builtIn) {
         if (size < 1 || size > MAX_BATCH) {
             throw new InvalidValueException(EvaluationServiceRefusal.BATCH_SIZE.with(MAX_BATCH, size));
         }
@@ -116,8 +117,12 @@ public class EvaluationService implements EvaluateUseCase {
         SpellingBatch places = stage == EvaluationStage.FILTER
                 ? spellings.lease(new SpellingLease(id, until), SPELLINGS)
                 : SpellingBatch.NONE;
-        List<Vacancy> taken =
-                takeFromQueue(stage, active, new Room(size, MAX_BATCH_TEXT - charactersOf(places), exclude), lease);
+        int mostByMoney = builtIn == null ? Integer.MAX_VALUE : builtIn.mostByMoney();
+        List<Vacancy> taken = takeFromQueue(
+                stage, active, new Room(size, mostByMoney, MAX_BATCH_TEXT - charactersOf(places), exclude), lease);
+        if (taken == null) {
+            return Optional.of(new Batch(id, stage, until, active, List.of(), List.of(), places));
+        }
         if (taken.isEmpty() && places.spellings().isEmpty()) {
             journal.settle(stage, active, now);
             return Optional.empty();
@@ -125,7 +130,7 @@ public class EvaluationService implements EvaluateUseCase {
         if (taken.isEmpty()) {
             return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
         }
-        journal.countTaken(stage, now, builtInRunId, run -> {
+        journal.countTaken(stage, now, builtIn == null ? null : builtIn.runId(), run -> {
             RunCounters counted = run.counters();
             run.count(RunCounters.evaluation(counted.taken() + taken.size(), counted.submitted(), counted.rejected()));
             if (named != null) {
@@ -434,8 +439,11 @@ public class EvaluationService implements EvaluateUseCase {
     /**
      * Leases the next waiting vacancies. When other batches took every vacancy read, the queue is read again, up to
      * {@value #READS} times, so that an empty batch means an empty queue rather than a lost race.
+     *
+     * @return {@code null} when the first company waiting is larger than the money left pays for: none is taken
      */
-    private List<Vacancy> takeFromQueue(EvaluationStage stage, CriteriaVersion active, Room room, Lease lease) {
+    private @Nullable List<Vacancy> takeFromQueue(
+            EvaluationStage stage, CriteriaVersion active, Room room, Lease lease) {
         for (int read = 1; read <= READS; read++) {
             List<Vacancy> window = queue.takeable(
                     stage,
@@ -445,14 +453,15 @@ public class EvaluationService implements EvaluateUseCase {
             if (window.stream().allMatch(vacancy -> room.exclude().contains(idOf(vacancy)))) {
                 return List.of();
             }
-            List<Vacancy> taken = take(
-                    groups(
-                            stage,
-                            window.stream()
-                                    .filter(vacancy -> !room.exclude().contains(idOf(vacancy)))
-                                    .toList()),
-                    room,
-                    lease);
+            List<List<Vacancy>> groups = groups(
+                    stage,
+                    window.stream()
+                            .filter(vacancy -> !room.exclude().contains(idOf(vacancy)))
+                            .toList());
+            if (groups.getFirst().size() > room.mostByMoney()) {
+                return null;
+            }
+            List<Vacancy> taken = take(groups, room, lease);
             if (!taken.isEmpty()) {
                 return taken;
             }
@@ -527,11 +536,12 @@ public class EvaluationService implements EvaluateUseCase {
     /**
      * How much a batch may hold.
      *
-     * @param size       vacancies
-     * @param characters of their texts, {@link #MAX_BATCH_TEXT} less what the spellings of places take
-     * @param exclude    ids of vacancies the batch passes over
+     * @param size        vacancies
+     * @param mostByMoney vacancies the money left of a built-in run pays for, a whole first company included
+     * @param characters  of their texts, {@link #MAX_BATCH_TEXT} less what the spellings of places take
+     * @param exclude     ids of vacancies the batch passes over
      */
-    private record Room(int size, int characters, Set<String> exclude) {}
+    private record Room(int size, int mostByMoney, int characters, Set<String> exclude) {}
 
     /** A number of verdicts and how many of them filtered their vacancy out. */
     private record Tally(int submitted, int rejected) {

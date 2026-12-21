@@ -84,7 +84,8 @@ final class BuiltInRating {
     /**
      * Rates batch after batch.
      *
-     * @return why the run must end; empty when nothing is left to rate
+     * @return why the run must end; empty when nothing is left to rate and no brief or translation was left unwritten
+     *     for want of money
      * @throws ProviderException when the provider gave no answer; the batch is put back first
      */
     Optional<StopReason> run() {
@@ -95,13 +96,18 @@ final class BuiltInRating {
             }
             Optional<Batch> next = batches.next(BATCH);
             if (next.isEmpty()) {
-                return Optional.empty();
+                return batches.whyNone().or(this::skippedForMoney);
             }
             Optional<StopReason> ended = rateOrRelease(next.get());
             if (ended.isPresent()) {
                 return ended;
             }
         }
+    }
+
+    /** A brief or translation left unwritten because the money left did not pay for it ends the run at the limit. */
+    private Optional<StopReason> skippedForMoney() {
+        return followUps.skippedForMoney() ? Optional.of(StopReason.LIMIT_COST) : Optional.empty();
     }
 
     private Optional<StopReason> rateOrRelease(Batch batch) {

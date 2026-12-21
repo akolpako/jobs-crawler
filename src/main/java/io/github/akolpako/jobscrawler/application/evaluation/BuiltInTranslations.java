@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The translations of the vacancies a rating batch rated, one call of the small model each, saved as the agent saves
@@ -28,6 +29,7 @@ final class BuiltInTranslations {
     private final BuiltInSteps steps;
     private final ModelTarget target;
     private final boolean wanted;
+    private final AtomicBoolean outOfMoney = new AtomicBoolean();
 
     /** @param wanted whether the user wants the texts translated; without, no call is made */
     BuiltInTranslations(RunMeter meter, BuiltInSteps steps, ModelTarget target, boolean wanted) {
@@ -55,7 +57,11 @@ final class BuiltInTranslations {
             if (vacancy.status() != VacancyStatus.NEW || vacancy.translation() != null || text == null) {
                 continue;
             }
-            if (meter.beforeCall().isPresent() || meter.affordable(target.model(), CostProfile::translation, 1) == 0) {
+            if (meter.beforeCall().isPresent()) {
+                break;
+            }
+            if (meter.affordable(target.model(), CostProfile::translation, 1) == 0) {
+                outOfMoney.set(true);
                 break;
             }
             translated += translated(StageBatches.idOf(vacancy), text, language) ? 1 : 0;
@@ -64,6 +70,11 @@ final class BuiltInTranslations {
         if (done > 0) {
             meter.change(run -> run.counted(BuiltInCounters.translations(done)));
         }
+    }
+
+    /** Whether a translation was not started because the money left did not pay for its estimate. */
+    boolean skippedForMoney() {
+        return outOfMoney.get();
     }
 
     private boolean translated(String vacancyId, String text, MainLanguage language) {

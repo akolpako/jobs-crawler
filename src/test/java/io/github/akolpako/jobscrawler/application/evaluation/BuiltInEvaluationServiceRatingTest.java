@@ -50,6 +50,8 @@ import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -1182,6 +1184,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         private static final TokenUsage FREE = new TokenUsage(0, 0, 0, 0, 0);
         private static final TokenUsage HALF_A_CENT_ON_HAIKU = new TokenUsage(50_000, 0, 0, 0, 0);
         private static final TokenUsage EIGHT_CENTS_ON_SONNET = new TokenUsage(40_000, 0, 0, 0, 0);
+        private static final Instant A_DAY_LATER = NOW.plus(Duration.ofDays(1));
 
         private void sonnetRatesWithin(String costUsd) {
             settings.save(ModelSettingsFixture.create()
@@ -1206,6 +1209,14 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .forEach(i -> store(
                             vacancies,
                             journeys.discovered("Senior Software Engineer", null, null, NOW)
+                                    .fetched()));
+        }
+
+        private void fetchedOfPostingsCompanyADayLater(int count) {
+            IntStream.range(0, count)
+                    .forEach(i -> store(
+                            vacancies,
+                            journeys.discovered("Senior Software Engineer", COMPANY_ID, COMPANY, A_DAY_LATER)
                                     .fetched()));
         }
 
@@ -1261,6 +1272,34 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         }
 
         @Test
+        void run_firstCompanyOfFourWithMoneyForThree_startsNoRatingAndEndsLimit() {
+            fetchedOfPostingsCompanyADayLater(3);
+            sonnetRatesWithin("0.02");
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).isEmpty();
+            RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+            assertThat(run.modelCostUsd()).isLessThan(new BigDecimal("0.02"));
+        }
+
+        @Test
+        void run_translationEstimatedAboveWhatIsLeft_isNotStartedAndEndsLimit() {
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.QUALITY)
+                    .withTranslate(true)
+                    .withLimits(100, "0.03")
+                    .build());
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            assertThat(model.translationCalls()).isEmpty();
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST);
+            assertThat(run.modelCostUsd()).isLessThan(new BigDecimal("0.03"));
+        }
+
+        @Test
         void run_briefEstimatedAboveWhatIsLeft_isNotStarted() {
             settings.save(ModelSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
@@ -1274,7 +1313,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(model.briefCalls()).isEmpty();
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
             RunAssert.assertThat(run)
-                    .hasStopReason(StopReason.DONE)
+                    .hasStopReason(StopReason.LIMIT_COST)
                     .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 2));
         }
     }

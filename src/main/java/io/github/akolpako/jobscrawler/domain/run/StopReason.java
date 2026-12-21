@@ -11,7 +11,7 @@ public enum StopReason {
     LIMIT_VACANCIES(RunStatus.OK, RunMark.LIMIT),
     /**
      * The run spent as much as its limit by money allows, or what is left of it pays for not one more vacancy of a
-     * batch.
+     * batch, not the whole company that comes next, or not a brief or translation the run needed.
      */
     LIMIT_COST(RunStatus.OK, RunMark.LIMIT),
     /** The user stopped the run. */

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInTake;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
@@ -21,13 +22,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The batches of one stage of one run: it takes them up to the limits of the run, a batch no larger than what is left
- * of the limit by money pays for, counts what it took and what was submitted, and gives up on a vacancy by putting it
+ * of the limit by money pays for, a whole company included, counts what it took and what was submitted, and gives up on a vacancy by putting it
  * back in the queue at once and passing it over from then on.
  */
 final class StageBatches {
@@ -46,6 +48,7 @@ final class StageBatches {
     private final @Nullable BigDecimal spentAtStart;
     private final Set<String> excluded;
     private final AtomicInteger taken = new AtomicInteger();
+    private final AtomicBoolean outOfMoney = new AtomicBoolean();
 
     /** @param excluded the vacancies runs gave up on with the active criteria; it grows by those given up on here */
     private int perStage() {
@@ -87,19 +90,41 @@ final class StageBatches {
 
     /**
      * The next batch of at most {@code most} vacancies, within the limit of the stage and what is left of the limit by
-     * money; empty when nothing waits.
+     * money; a whole company may take it past the limit of the stage, never past the money left.
+     *
+     * @return empty when nothing waits or the first company waiting costs more than the money left: {@link #whyNone()}
+     *     tells which
      */
     Optional<Batch> next(int most) {
-        int left = perStage() - taken.get();
+        int byMoney = affordable(Integer.MAX_VALUE);
+        if (byMoney == 0) {
+            outOfMoney.set(true);
+            return Optional.empty();
+        }
+        int size = Math.min(Math.min(most, perStage() - taken.get()), byMoney);
         try {
             Optional<Batch> batch =
-                    evaluation.nextBatch(stage, affordable(Math.min(most, left)), model, excluded, meter.runId());
+                    evaluation.nextBatch(stage, size, model, excluded, new BuiltInTake(meter.runId(), byMoney));
+            if (batch.isPresent() && isEmpty(batch.get())) {
+                outOfMoney.set(true);
+                return Optional.empty();
+            }
             batch.filter(found -> !found.vacancies().isEmpty())
                     .ifPresent(found -> took(found.vacancies().size()));
             return batch;
         } catch (CriteriaNotConfiguredException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Why {@link #next(int)} found no batch.
+     *
+     * @return the limit by money when the first company waiting costs more than what is left of it; empty when nothing
+     *     waits
+     */
+    Optional<StopReason> whyNone() {
+        return outOfMoney.get() ? Optional.of(StopReason.LIMIT_COST) : Optional.empty();
     }
 
     /** When a batch taken now must be given back. */
@@ -178,6 +203,10 @@ final class StageBatches {
         return meter.spent()
                 .map(spent -> spent.subtract(atStart).divide(BigDecimal.valueOf(vacancies), MathContext.DECIMAL64))
                 .orElse(BigDecimal.ZERO);
+    }
+
+    private static boolean isEmpty(Batch batch) {
+        return batch.vacancies().isEmpty() && batch.places().spellings().isEmpty();
     }
 
     private void took(int vacancies) {

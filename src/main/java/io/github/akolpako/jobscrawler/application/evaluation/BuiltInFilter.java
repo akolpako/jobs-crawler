@@ -94,7 +94,7 @@ final class BuiltInFilter {
             }
             Optional<Batch> next = batches.next(BATCH);
             if (next.isEmpty()) {
-                return Optional.empty();
+                return batches.whyNone();
             }
             Optional<StopReason> ended = filter(next.get());
             if (ended.isPresent()) {

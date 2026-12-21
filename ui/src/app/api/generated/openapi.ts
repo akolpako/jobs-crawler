@@ -2222,6 +2222,7 @@ export interface components {
             readonly plus?: readonly components["schemas"]["OnboardingRule"][] | null;
         };
         readonly OnboardingHardRule: {
+            readonly countries?: readonly string[] | null;
             readonly fail?: string | null;
             readonly key?: string | null;
             readonly label?: string | null;

@@ -70,7 +70,7 @@ class OnboardingServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T08:00:00Z");
     private static final CriteriaDraft CRITERIA = new CriteriaDraft(
-            List.of(new HardRuleDraft("level", "Level", "Junior only.", null, null)),
+            List.of(new HardRuleDraft("level", "Level", "Junior only.", null, null, List.of())),
             List.of(new RuleDraft(1, "Kotlin in the stack.", 3, null)),
             List.of(new RuleDraft(1, "Mostly frontend.", -2, null)),
             "");
@@ -84,6 +84,9 @@ class OnboardingServiceTest {
             CRITERIA,
             List.of(new SourceChoice("linkedin", true), new SourceChoice("jobsch", false)),
             true);
+
+    private static final HardRuleDraft COUNTRY_RULE =
+            new HardRuleDraft("country", "Country", "Outside Switzerland.", null, null, List.of("ch"));
 
     private final FakeSourceConfigRepository sources = new FakeSourceConfigRepository();
     private final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
@@ -152,6 +155,19 @@ class OnboardingServiceTest {
                 false);
     }
 
+    private static Onboarding withHardRule(HardRuleDraft rule) {
+        return new Onboarding(
+                "en",
+                "Europe/Zurich",
+                List.of("CH"),
+                List.of("java"),
+                List.of(),
+                List.of(),
+                new CriteriaDraft(List.of(rule), List.of(new RuleDraft(1, "Kotlin.", 3, null)), List.of(), ""),
+                List.of(new SourceChoice("linkedin", true)),
+                false);
+    }
+
     private static List<String> concat(List<String> defaults, String... added) {
         return Stream.concat(defaults.stream(), Stream.of(added)).toList();
     }
@@ -187,6 +203,17 @@ class OnboardingServiceTest {
 
             assertThat(onboarded.criteriaVersion()).isEqualTo(1);
             assertThat(criteria.findAll()).extracting(CriteriaVersion::version).containsExactly(1);
+        }
+
+        @Test
+        void onboard_storesTheCountriesOfAHardRule() {
+            service().onboard(withHardRule(COUNTRY_RULE));
+
+            assertThat(criteria.findAll())
+                    .singleElement()
+                    .extracting(
+                            version -> version.criteria().hardRules().getFirst().countries())
+                    .isEqualTo(List.of("CH"));
         }
 
         @Test

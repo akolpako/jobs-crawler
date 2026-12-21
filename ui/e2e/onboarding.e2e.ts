@@ -224,6 +224,10 @@ test.describe('Onboarding', () => {
     await expect(page.locator('app-digest-page')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect((await request.get(`${SERVER}/api/settings`)).status()).toBe(200);
+    const criteria = await (await request.get(`${SERVER}/api/criteria`)).json();
+    expect(criteria.hardRules).toContainEqual(
+      expect.objectContaining({ key: 'country', countries: ['CH'] }),
+    );
     expect(
       await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
@@ -320,6 +324,9 @@ test.describe('Onboarding', () => {
     await page.getByRole('button', { name: 'Open the app' }).click();
     const body = (await write).postDataJSON();
     expect(body.countries).toEqual(['ES']);
+    expect(body.criteria.hardRules).toContainEqual(
+      expect.objectContaining({ key: 'country', countries: ['ES'] }),
+    );
     const ids = body.sources.map((s: { id: string }) => s.id);
     expect(ids).toContain('linkedin');
     expect(ids).not.toContain('jobsch');

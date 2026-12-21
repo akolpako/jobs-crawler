@@ -27,7 +27,8 @@ export interface RequestParts {
 
 type Words = Catalog['onboarding'];
 
-function hardRule(rule: HardRule, words: Words['rules'], scope: RuleScope) {
+function hardRule(rule: HardRule, words: Words['rules'], parts: RequestParts) {
+  const { scope } = parts;
   const fail = failText(rule, words, scope).trim();
   const unclear = flagText(rule, words, scope).trim();
   const pass = rule.key === 'level' || rule.key === 'language' ? rule.picks.join(', ') : '';
@@ -37,6 +38,7 @@ function hardRule(rule: HardRule, words: Words['rules'], scope: RuleScope) {
     fail: fail || null,
     unclear: unclear || null,
     pass: pass || null,
+    countries: rule.key === 'country' && fail ? parts.countries : [],
   };
 }
 
@@ -70,7 +72,8 @@ function points(list: readonly Point[], sign: 1 | -1, context: PointContext) {
 
 /**
  * The body of `POST /api/onboarding`; the texts of rules and points in the language Onboarding was walked in. A
- * Languages rule with every language chosen rejects and marks nothing and is left out.
+ * Languages rule with every language chosen rejects and marks nothing and is left out. The Country rule, while it
+ * rejects, names the picked countries as the ones it allows.
  */
 export function onboardingRequest(parts: RequestParts, words: Words): OnboardingRequest {
   const context = { words: words.points, tech: parts.tech, currencies: parts.currencies };
@@ -83,7 +86,7 @@ export function onboardingRequest(parts: RequestParts, words: Words): Onboarding
     criteria: {
       hardRules: parts.rules
         .filter((r) => r.on)
-        .map((r) => hardRule(r, words.rules, parts.scope))
+        .map((r) => hardRule(r, words.rules, parts))
         .filter((r) => r.key !== 'language' || r.fail || r.unclear),
       plus: points(parts.points.plus, 1, context),
       minus: points(parts.points.minus, -1, context),

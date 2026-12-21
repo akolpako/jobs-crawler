@@ -15,5 +15,5 @@
   - text: Note
   - textbox "Note":
     - /placeholder: Who, which round, what was said
-  - button "Cancel Esc"
+  - button "Cancel"
   - button "Add event" [disabled]

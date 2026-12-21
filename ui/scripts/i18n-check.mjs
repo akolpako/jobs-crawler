@@ -1,6 +1,7 @@
 // Refuses text of the interface written into a template instead of taken from the catalogs of src/app/i18n:
 // a text node, or a static aria-label, title, placeholder or alt, with letters outside {{ }}. The words and the
 // folders not translated yet are listed in i18n-allow.json. Strings in TypeScript code are not checked here.
+// It also refuses a <kbd> inside a button or a link without aria-hidden: a key hint is not part of the accessible name.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,7 @@ import ts from 'typescript';
 import {
   parseTemplate,
   TmplAstBoundText,
+  TmplAstElement,
   TmplAstText,
   TmplAstTextAttribute,
 } from '@angular/compiler';
@@ -100,6 +102,23 @@ function literalParts(node) {
   return Array.isArray(ast?.strings) ? ast.strings.join(' ') : '';
 }
 
+const CONTROLS = new Set(['button', 'a']);
+
+/** The <kbd> elements inside a control that do not hide themselves from the accessible name. */
+function* exposedKeyHints(nodes, inControl = false) {
+  for (const node of nodes) {
+    const isElement = node instanceof TmplAstElement;
+    if (isElement && node.name === 'kbd' && inControl) {
+      if (!node.attributes.some((a) => a.name === 'aria-hidden' && a.value === 'true')) yield node;
+    }
+    const control = inControl || (isElement && CONTROLS.has(node.name));
+    for (const key of ['children', 'branches', 'cases'])
+      if (Array.isArray(node[key])) yield* exposedKeyHints(node[key], control);
+    for (const key of ['placeholder', 'loading', 'error', 'empty'])
+      if (node[key]) yield* exposedKeyHints([node[key]], control);
+  }
+}
+
 const problems = [];
 for (const path of files(join(ui, 'src', 'app'))) {
   if (allowed(path)) continue;
@@ -107,6 +126,12 @@ for (const path of files(join(ui, 'src', 'app'))) {
     const parsed = parseTemplate(template.text, template.file, { preserveWhitespaces: false });
     for (const error of parsed.errors ?? [])
       problems.push(`${relative(ui, template.file)}: ${error.msg}`);
+    for (const node of exposedKeyHints(parsed.nodes)) {
+      const line = (node.sourceSpan?.start.line ?? 0) + template.offset + 1;
+      problems.push(
+        `${relative(ui, template.file)}:${line}: <kbd> in a button or a link needs aria-hidden="true"`,
+      );
+    }
     for (const node of nodesOf(parsed.nodes)) {
       let text = null;
       if (node instanceof TmplAstText) text = node.value;
@@ -125,8 +150,8 @@ for (const path of files(join(ui, 'src', 'app'))) {
 if (problems.length > 0) {
   console.error(problems.join('\n'));
   console.error(
-    `\n${problems.length} text(s) of the interface outside the catalogs: take them from I18n (src/app/i18n), ` +
-      'or add a word that is the same in every language to scripts/i18n-allow.json.',
+    `\n${problems.length} problem(s): take texts from I18n (src/app/i18n), or add a word that is the same in every ` +
+      'language to scripts/i18n-allow.json; mark a key hint in a button or a link aria-hidden="true".',
   );
   process.exit(1);
 }

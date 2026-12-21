@@ -11,5 +11,5 @@
   - text: Salary
   - textbox "Salary":
     - /placeholder: What you asked or were offered
-  - button "Cancel Esc"
+  - button "Cancel"
   - button "Save"

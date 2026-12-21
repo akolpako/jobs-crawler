@@ -22,7 +22,7 @@ import { heldKey, WriteControl } from '../writes';
           <li>
             <button type="button" class="btn" [appWrite]="busy()" (click)="chosen.emit(reason.key)">
               @if (reason.number) {
-                <kbd>{{ reason.number }}</kbd>
+                <kbd aria-hidden="true">{{ reason.number }}</kbd>
               }
               {{ label(reason) }}
             </button>
@@ -30,7 +30,7 @@ import { heldKey, WriteControl } from '../writes';
         }
         <li>
           <button type="button" class="btn" (click)="cancelled.emit()">
-            <kbd>Esc</kbd> {{ t().shared.actions.cancel }}
+            <kbd aria-hidden="true">Esc</kbd> {{ t().shared.actions.cancel }}
           </button>
         </li>
       </ul>

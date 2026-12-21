@@ -271,6 +271,18 @@ describe('PlacesPage', () => {
       expect(townsLine()).toMatch(/^13 200 населённых пунктов Обновить$/);
     });
 
+    it.each<['ru' | 'de', string]>([
+      ['ru', 'Швейцария'],
+      ['de', 'Schweiz'],
+    ])('names the country in the interface language: %s', async (language, name) => {
+      await open();
+
+      await TestBed.inject(I18n).use(language);
+      await fixture.whenStable();
+
+      expect(words(element.querySelector('.prow .open'))).toBe(name);
+    });
+
     it('lists the places by country, flat and by name, with their kind and where they stand', async () => {
       await open();
 

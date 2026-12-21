@@ -25,6 +25,7 @@ import { PlaceQuery } from '../api/place';
 import { EditLine, EditLineTools } from '../shared/edit-line/edit-line';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
+import { inCountryNames } from '../shared/place/country-names';
 import { Usage } from '../shared/usage/usage';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StatusIcon } from '../shared/status-icon/status-icon';
@@ -132,7 +133,7 @@ export class SourcesPage implements HasUnsavedChanges {
     return error ? problemMessage(error, this.t().problem) : null;
   });
   private readonly entries = computed(() =>
-    this.places.hasValue() ? this.places.value().places : [],
+    this.places.hasValue() ? inCountryNames(this.places.value().places, this.i18n.formats()) : [],
   );
   private readonly placeNames = computed(
     () => new Map(this.entries().map((entry) => [entry.place.id, entry.place.name])),
@@ -145,6 +146,7 @@ export class SourcesPage implements HasUnsavedChanges {
   protected readonly foundValue = computed(() =>
     this.found.hasValue() ? this.found.value() : null,
   );
+  protected readonly searchFailed = computed(() => this.found.error() !== undefined);
   protected readonly dialogBusy = signal(false);
   protected readonly dialogError = signal<string | null>(null);
 

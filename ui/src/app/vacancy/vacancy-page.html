@@ -75,7 +75,7 @@
         <div class="actions">
           @if (actions().shortlist) {
             <button type="button" class="btn primary" [appWrite]="busy()" (click)="shortlist()">
-              {{ t().review.actions.shortlist }} <kbd>s</kbd>
+              {{ t().review.actions.shortlist }} <kbd aria-hidden="true">s</kbd>
             </button>
           }
           @if (actions().applied) {
@@ -85,7 +85,7 @@
           }
           @if (actions().reject) {
             <button type="button" class="btn" [appWrite]="busy()" (click)="rejecting.set(true)">
-              {{ t().review.actions.reject }} <kbd>x</kbd>
+              {{ t().review.actions.reject }} <kbd aria-hidden="true">x</kbd>
             </button>
           }
           @switch (watchAction()) {

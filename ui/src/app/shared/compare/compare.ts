@@ -76,7 +76,7 @@ export function textParts(side: ComparedSide): Part[] {
           }
         </div>
         <button type="button" class="btn" (click)="close()">
-          {{ t().shared.actions.close }} <kbd>Esc</kbd>
+          {{ t().shared.actions.close }} <kbd aria-hidden="true">Esc</kbd>
         </button>
       </div>
       @if (problem(); as text) {

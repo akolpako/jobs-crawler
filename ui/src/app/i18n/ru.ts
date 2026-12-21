@@ -61,6 +61,7 @@ export const ru: Catalog = {
     pipeline: 'Конвейер',
     collectNow: 'Собрать сейчас',
     agentIdle: 'Ничего не ждёт оценки',
+    aiBadge: 'ИИ',
     waitForYou: (count) => `${word(count, 'ждёт', 'ждут', 'ждут')} вас: ${num(count)}`,
     waiting: (total, parts) =>
       `${word(total, 'ждёт', 'ждут', 'ждут')} вас: ${num(total)} (${parts})`,
@@ -1104,6 +1105,7 @@ export const ru: Catalog = {
       endChoose: ' и выбирает его.',
       notFound: (raw) =>
         `Место «${raw}» не найдено. Небольшой город находится, когда его страна есть среди ваших мест.`,
+      searching: 'Поиск…',
       createLine: (raw) => `+ Создать «${raw}» как новое место…`,
       createSay:
         'Для места, которое не находится: вы называете его, говорите, город это или район и где он находится.',

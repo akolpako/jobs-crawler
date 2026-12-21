@@ -5,10 +5,10 @@
   - link "Helvetic Payments AG":
     - /url: /companies?id=:id
   - text: ", Bern"
-- button "1 similar r"
+- button "1 similar"
 - text: New
-- button "Shortlist s"
-- button "Reject x"
+- button "Shortlist"
+- button "Reject"
 - button "Watch"
 - term: Posted
 - definition: /\d+ Nov/

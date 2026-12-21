@@ -81,6 +81,22 @@ describe('I18n', () => {
     expect(i18n.formats().languageName('??')).toBe('??');
   });
 
+  it('names countries by their code in the language of the interface', async () => {
+    expect(i18n.formats().countryName('ES', 'Spain')).toBe('Spain');
+
+    await i18n.use('ru');
+    expect(i18n.formats().countryName('ES', 'Spain')).toBe('Испания');
+
+    await i18n.use('de');
+    expect(i18n.formats().countryName('ES', 'Spain')).toBe('Spanien');
+    expect(i18n.formats().countryName('es', 'Spain')).toBe('Spanien');
+  });
+
+  it('keeps the name it was given for a code that is no country', () => {
+    expect(i18n.formats().countryName('??', 'Nowhere')).toBe('Nowhere');
+    expect(i18n.formats().countryName('XX', 'Nowhere')).toBe('Nowhere');
+  });
+
   it('formats a moment as the app always did in English', () => {
     expect(i18n.formats().dateTime(new Date(2026, 10, 16, 6, 0))).toBe('16 Nov 2026, 06:00');
   });

@@ -52,6 +52,7 @@ export class Formats {
   private readonly numberFormat: Intl.NumberFormat;
   private readonly listFormat: Intl.ListFormat;
   private readonly languageNames: Intl.DisplayNames;
+  private readonly countryNames: Intl.DisplayNames;
   private readonly relativeDay: Intl.RelativeTimeFormat;
   private readonly tenthsFormat: Intl.NumberFormat;
 
@@ -93,6 +94,7 @@ export class Formats {
     this.numberFormat = new Intl.NumberFormat(locale);
     this.listFormat = new Intl.ListFormat(locale, { type: 'conjunction' });
     this.languageNames = new Intl.DisplayNames(locale, { type: 'language' });
+    this.countryNames = new Intl.DisplayNames(locale, { type: 'region' });
     this.relativeDay = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     this.tenthsFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   }
@@ -213,6 +215,17 @@ export class Formats {
   number(n: number): string {
     const text = this.numberFormat.format(n);
     return this.locale === 'en-GB' ? text.replace(/,/g, ' ') : text;
+  }
+
+  /** The name of a country by its ISO 3166 code: `Spanien`; `fallback` when the code is not one the locale knows. */
+  countryName(code: string, fallback: string): string {
+    let name: string | undefined;
+    try {
+      name = this.countryNames.of(code.trim().toUpperCase());
+    } catch {
+      name = undefined; // not a country code
+    }
+    return name && name !== code.trim().toUpperCase() ? name : fallback;
   }
 
   /** The name of a language by its code, capitalised: `English`, `Английский`; the code itself when unknown. */

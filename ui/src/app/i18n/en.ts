@@ -57,6 +57,7 @@ export const en = {
     pipeline: 'Pipeline',
     collectNow: 'Collect now',
     agentIdle: 'Nothing waits for evaluation',
+    aiBadge: 'AI',
     waitForYou: (n: number) =>
       `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for you`,
     /** "6 wait for you: 4 places, 2 proposals". */
@@ -1134,6 +1135,7 @@ export const en = {
       endChoose: ' and chooses it.',
       notFound: (raw: string) =>
         `No place “${raw}” found. A small town is found once its country is among your places.`,
+      searching: 'Searching…',
       createLine: (raw: string) => `+ Create “${raw}” as a new place…`,
       createSay:
         'For a place that is not found: you name it, say whether it is a city or a district and where it stands.',

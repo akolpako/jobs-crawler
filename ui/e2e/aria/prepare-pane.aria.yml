@@ -1,8 +1,8 @@
 - heading "Staff Software Engineer, Customer Data" [level=3]
 - paragraph: Aare Data AG
 - button "Mark applied"
-- button "Reject x"
-- button "Open o"
+- button "Reject"
+- button "Open"
 - heading /Why Green Score \d+ of \d+, green/ [level=4]:
   - text: Why Green
   - img /Score \d+ of \d+, green/: /\d+/

@@ -80,7 +80,7 @@ interface DetailsDraft {
       </label>
       <div class="foot">
         <button type="button" class="btn" (click)="cancelled.emit()">
-          {{ t().applied.details.cancel }} <kbd>Esc</kbd>
+          {{ t().applied.details.cancel }} <kbd aria-hidden="true">Esc</kbd>
         </button>
         <button
           type="submit"

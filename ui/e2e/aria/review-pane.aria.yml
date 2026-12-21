@@ -1,10 +1,10 @@
 - heading "Staff Software Engineer, Payments Settlement and Instant Pay" [level=3]
 - paragraph: Helvetic Payments AG
-- button "1 similar r"
-- button "Shortlist s"
-- button "Reject x"
-- button "Watch w"
-- button "Open o"
+- button "1 similar"
+- button "Shortlist"
+- button "Reject"
+- button "Watch"
+- button "Open"
 - heading /Why Green Score \d+ of \d+, green/ [level=4]:
   - text: Why Green
   - img /Score \d+ of \d+, green/: /\d+/

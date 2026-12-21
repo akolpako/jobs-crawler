@@ -46,16 +46,20 @@ public interface EvaluateUseCase {
     /**
      * Leases the next waiting vacancies as {@link #nextBatch(EvaluationStage, int, String, Set)} does for a run of
      * the built-in evaluation: a record of the stage this batch opens belongs to that run, so the journal tells its
-     * steps from the agent's and the run closes the record when it ends.
+     * steps from the agent's and the run closes the record when it ends. The first company of a rating batch is
+     * taken whole even when it is larger than {@code size}, but not when it is larger than what the money left of
+     * the run pays for.
      *
-     * @param builtInRunId {@code null} for the agent
+     * @param builtIn {@code null} for the agent
+     * @return empty when nothing waits for the stage; a batch without vacancies and spellings when the first company
+     *     waiting is larger than {@link BuiltInTake#mostByMoney()}
      */
     Optional<Batch> nextBatch(
             EvaluationStage stage,
             int size,
             @Nullable String model,
             Set<String> exclude,
-            @Nullable String builtInRunId);
+            @Nullable BuiltInTake builtIn);
 
     /**
      * Puts vacancies of a batch back in the queue without verdicts, so that a batch given up on is not left to run

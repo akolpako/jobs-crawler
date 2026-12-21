@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -15,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The translations of the vacancies a rating batch rated, one call of the small model each, saved as the agent saves
@@ -27,6 +29,7 @@ final class BuiltInTranslations {
     private final BuiltInSteps steps;
     private final ModelTarget target;
     private final boolean wanted;
+    private final AtomicBoolean outOfMoney = new AtomicBoolean();
 
     /** @param wanted whether the user wants the texts translated; without, no call is made */
     BuiltInTranslations(RunMeter meter, BuiltInSteps steps, ModelTarget target, boolean wanted) {
@@ -37,7 +40,8 @@ final class BuiltInTranslations {
     }
 
     /**
-     * Translates the rated vacancies among {@code accepted}, while the run may make another call.
+     * Translates the rated vacancies among {@code accepted}, while the run may make another call and the money left
+     * pays for the estimate of one more.
      *
      * @param accepted the vacancies as the submission of the rating stored them
      * @throws ProviderException when the provider gave no answer for another reason than a text too large
@@ -56,12 +60,21 @@ final class BuiltInTranslations {
             if (meter.beforeCall().isPresent()) {
                 break;
             }
+            if (meter.affordable(target.model(), CostProfile::translation, 1) == 0) {
+                outOfMoney.set(true);
+                break;
+            }
             translated += translated(StageBatches.idOf(vacancy), text, language) ? 1 : 0;
         }
         int done = translated;
         if (done > 0) {
             meter.change(run -> run.counted(BuiltInCounters.translations(done)));
         }
+    }
+
+    /** Whether a translation was not started because the money left did not pay for its estimate. */
+    boolean skippedForMoney() {
+        return outOfMoney.get();
     }
 
     private boolean translated(String vacancyId, String text, MainLanguage language) {

@@ -14,4 +14,9 @@ record RatingFollowUps(BuiltInBriefs briefs, BuiltInTranslations translations) {
         Objects.requireNonNull(briefs, "briefs");
         Objects.requireNonNull(translations, "translations");
     }
+
+    /** Whether a brief or a translation was not started because the money left did not pay for its estimate. */
+    boolean skippedForMoney() {
+        return briefs.skippedForMoney() || translations.skippedForMoney();
+    }
 }

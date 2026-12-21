@@ -53,14 +53,16 @@ export function shortName(choices: ModelChoices, id: string): string {
 
 /**
  * The cost of 100 new vacancies on a pair: the filter and the translation on the small model, the rating and the
- * briefs on the large one, the briefs and the translation only while their switches are on. `null` when either
- * model has no price.
+ * briefs on the large one, the briefs and the translation only while their switches are on. A first run writes a
+ * brief for every company it rates (`briefs`), a later one only for new companies (`laterBriefs`). `null` when
+ * either model has no price.
  */
 export function estimate(
   choices: ModelChoices,
   small: string,
   large: string,
   switches: EstimateSwitches,
+  run: 'briefs' | 'laterBriefs' = 'briefs',
 ): number | null {
   const smallCost = findModel(choices, small)?.cost;
   const largeCost = findModel(choices, large)?.cost;
@@ -68,7 +70,7 @@ export function estimate(
   return (
     smallCost.filter +
     largeCost.rating +
-    (switches.briefs ? largeCost.briefs : 0) +
+    (switches.briefs ? largeCost[run] : 0) +
     (switches.translate ? smallCost.translation : 0)
   );
 }

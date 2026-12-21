@@ -195,7 +195,7 @@ test.describe('Settings, AI', () => {
     await open(page);
 
     await page.getByRole('radio', { name: /^Balanced/ }).check();
-    await page.getByLabel('Stop at … $ a run (0: no limit)').fill('2');
+    await page.getByLabel('Stop at … $ a run (empty: no limit)').fill('2');
     await expect(page.getByText('a run stops at its limit of $2.00')).toBeVisible();
     await page.getByLabel('Company briefs (web search)').uncheck();
 
@@ -301,7 +301,7 @@ test.describe('Settings, AI', () => {
         await open(page);
 
         await page.getByLabel('Up to … vacancies a step').fill('1.5');
-        await page.getByLabel('Stop at … $ a run (0: no limit)').fill('-1');
+        await page.getByLabel('Stop at … $ a run (empty: no limit)').fill('-1');
 
         await expect(page.locator('#ai-cost-error')).toBeVisible();
         await expect(page.locator('app-ai-page .limits')).toHaveScreenshot(

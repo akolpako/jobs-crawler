@@ -39,11 +39,6 @@ fieldset {
   font-size: var(--t-body);
   font-weight: 500;
 }
-.sec-head small {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--t-meta);
-}
 .sec-body {
   padding: 12px 14px;
 }
@@ -128,6 +123,15 @@ fieldset {
 .est .own {
   font-size: var(--t-meta);
 }
+.est .per {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+/* Hidden with briefs off, it keeps its room: the switch below stays where it was pressed. */
+.later.off {
+  visibility: hidden;
+}
 .manualrow .tname {
   color: var(--muted);
   font-weight: 400;
@@ -198,11 +202,14 @@ fieldset {
 .limits .limit {
   align-content: start;
   display: grid;
-  flex: 0 1 220px;
+  flex: 0 1 auto;
   gap: 4px;
+  /* A longer label widens its field rather than wrap and push the input below its neighbour. */
+  min-width: min(220px, 100%);
 }
 .limit .notice-error {
   margin: 0;
+  contain: inline-size;
 }
 .foot {
   display: flex;

@@ -44,7 +44,7 @@ const EMPTY: AiDraft = {
   translate: true,
   cvAdvice: true,
   vacancies: 100,
-  cost: 2,
+  cost: null,
 };
 
 /** A model of a manual list: its id, and whether it has no price. */
@@ -118,7 +118,6 @@ export class AiPage implements HasUnsavedChanges {
     validate(path.vacancies, ({ value }) =>
       Number.isInteger(value()) ? null : { kind: 'wholeNumber' },
     );
-    required(path.cost);
     min(path.cost, 0);
     max(path.cost, 1000);
   });
@@ -169,14 +168,24 @@ export class AiPage implements HasUnsavedChanges {
     if (!choices) return null;
     return estimate(choices, draft.small.trim(), draft.large.trim(), draft);
   });
-  /** Whether a run of the chosen pair would reach the money limit before the vacancy limit of a step. */
-  protected readonly overLimit = computed(() => {
+  /** The two models of the chosen tier or of Manual; `null` while the tier has none. */
+  private readonly chosen = computed(() => {
     const draft = this.draft();
-    const per100 =
-      draft.mode === 'manual'
-        ? this.manualEstimate()
-        : (this.rows().find((row) => row.tier === draft.tier)?.estimate ?? null);
-    return per100 !== null && draft.cost > 0 && (per100 * draft.vacancies) / 100 > draft.cost;
+    if (draft.mode === 'manual') return { small: draft.small.trim(), large: draft.large.trim() };
+    const row = this.rows().find((candidate) => candidate.tier === draft.tier);
+    return row?.small && row.large ? { small: row.small.id, large: row.large.id } : null;
+  });
+  /** Per 100 new vacancies of a run after the first, with the chosen models. */
+  protected readonly laterEstimate = computed(() => this.chosenEstimate('laterBriefs'));
+  /**
+   * The money limit a first run of the chosen pair would reach before the vacancy limit of a step; `null` without a
+   * limit or with one it stays under.
+   */
+  protected readonly exceededLimit = computed(() => {
+    const { cost, vacancies } = this.draft();
+    const per100 = this.chosenEstimate('briefs');
+    if (per100 === null || cost === null) return null;
+    return cost > 0 && (per100 * vacancies) / 100 > cost ? cost : null;
   });
   protected readonly keyModelCount = computed(() => this.listed().length);
 
@@ -202,6 +211,12 @@ export class AiPage implements HasUnsavedChanges {
     const above = draft.mode === 'auto' && stepUp(draft.tier) !== draft.tier;
     return above ? `${w.cvAdviceWhy} ${w.cvAdviceAbove}` : w.cvAdviceWhy;
   });
+
+  private chosenEstimate(run: 'briefs' | 'laterBriefs'): number | null {
+    const choices = this.lastChoices();
+    const pair = this.chosen();
+    return choices && pair ? estimate(choices, pair.small, pair.large, this.draft(), run) : null;
+  }
 
   protected money(value: number): string {
     return `$${value.toFixed(2)}`;

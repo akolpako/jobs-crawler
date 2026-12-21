@@ -20,14 +20,17 @@ export function builtInQuestion(
   queues: Queues,
 ): Question {
   const vacancies = settings?.limits.vacanciesPerStage ?? DEFAULT_VACANCIES;
-  const cost = settings?.limits.costUsd ?? DEFAULT_COST;
+  const money = !settings
+    ? null
+    : settings.limits.costUsd > 0
+      ? w.stops(usd(settings.limits.costUsd))
+      : w.noLimit;
   return {
     title: w.title,
-    text: `${w.text(vacancies, cost > 0 ? usd(cost) : null)} ${w.queues(queues.filter, queues.rating)}`,
+    text: `${w.text(vacancies, money)} ${w.queues(queues.filter, queues.rating)}`,
     link: { ...w.settings, path: '/settings/ai' },
     confirm: w.confirm,
   };
 }
 
 const DEFAULT_VACANCIES = 100;
-const DEFAULT_COST = 0;

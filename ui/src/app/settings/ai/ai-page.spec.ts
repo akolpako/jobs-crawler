@@ -90,7 +90,20 @@ describe('AiPage', () => {
   }
 
   function notes(): string[] {
-    return [...element.querySelectorAll('.note.quiet')].map(text);
+    return [...element.querySelectorAll('.note.quiet:not(.later)')].map(text);
+  }
+
+  /** The line about later runs as the user sees it; empty while it is hidden. */
+  function laterRuns(): string {
+    return text(element.querySelector('.later:not(.off)'));
+  }
+
+  function costField(): HTMLInputElement {
+    return element.querySelectorAll<HTMLInputElement>('.limits input')[1];
+  }
+
+  function limited(costUsd: number): ModelSettings {
+    return { ...SETTINGS, limits: { ...SETTINGS.limits, costUsd } };
   }
 
   function radio(value: string): HTMLInputElement {
@@ -135,9 +148,9 @@ describe('AiPage', () => {
       await open(EXPECTED, NO_KEY);
 
       expect(tierRows()).toEqual([
-        'Economy Haiku 5.5 ≈ $0.71',
-        'Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70',
-        'Better Sonnet 5.5 · Opus 5.5 ≈ $3.84',
+        'Economy Haiku 5.5 ≈ $0.71 per 100, first run',
+        'Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70 per 100, first run',
+        'Better Sonnet 5.5 · Opus 5.5 ≈ $3.84 per 100, first run',
         'Manual',
       ]);
       expect(notes()).toEqual(['Expected models: the server picks them once a key is saved.']);
@@ -166,7 +179,9 @@ describe('AiPage', () => {
   it('shows the models of the check without “expected”', async () => {
     await open();
 
-    expect(tierRows()[1]).toBe('Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70');
+    expect(tierRows()[1]).toBe(
+      'Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70 per 100, first run',
+    );
     expect(tierTips()[1]).not.toContain('expected');
     expect(notes()).toEqual([]);
   });
@@ -265,6 +280,36 @@ describe('AiPage', () => {
       expect(tierRows()[2]).toContain('≈ $0.88');
     });
 
+    it('say what later runs of the chosen models cost', async () => {
+      await open();
+
+      expect(laterRuns()).toBe('Later runs ≈ $1.00 per 100: briefs are kept 3 months');
+      await pick('quality');
+      expect(laterRuns()).toBe('Later runs ≈ $2.74 per 100: briefs are kept 3 months');
+      await pick('manual');
+      expect(laterRuns()).toBe('Later runs ≈ $2.74 per 100: briefs are kept 3 months');
+    });
+
+    it('say nothing of later runs while briefs are off', async () => {
+      await open();
+
+      await toggle('Company briefs');
+      expect(laterRuns()).toBe('');
+
+      await toggle('Company briefs');
+      expect(laterRuns()).toContain('≈ $1.00');
+    });
+
+    it('compare the money limit with a first run, not with a later one', async () => {
+      await open(CHECKED, ACCEPTED_KEY, limited(3));
+
+      await pick('quality');
+
+      expect(notes()).toEqual([
+        'With this choice a run stops at its limit of $3.00 before all 100 vacancies are evaluated.',
+      ]);
+    });
+
     it('say a run stops at its limit when the choice is dearer', async () => {
       await open();
 
@@ -295,11 +340,11 @@ describe('AiPage', () => {
       ]);
     });
 
-    it('say nothing of the limit when there is none', async () => {
+    it.each(['', '0'])('say nothing of the limit when the field holds "%s"', async (value) => {
       await open();
       await pick('quality');
 
-      await type('Stop at … $', '0');
+      await type('Stop at … $', value);
 
       expect(notes()).toEqual([]);
     });
@@ -320,7 +365,12 @@ describe('AiPage', () => {
       ['Up to … vacancies a step', '0', 'Allowed: a whole number from 1 to 1000.'],
       ['Up to … vacancies a step', '1001', 'Allowed: a whole number from 1 to 1000.'],
       ['Up to … vacancies a step', '1.5', 'Allowed: a whole number from 1 to 1000.'],
-      ['Stop at … $ a run (0: no limit)', '-1', 'Allowed: from 0 to 1000, where 0 is no limit.'],
+      ['Stop at … $ a run (empty: no limit)', '-1', 'Allowed: up to 1000, or empty for no limit.'],
+      [
+        'Stop at … $ a run (empty: no limit)',
+        '1001',
+        'Allowed: up to 1000, or empty for no limit.',
+      ],
     ])('explain an invalid value of %s at the field', async (label, value, error) => {
       await open();
 
@@ -340,14 +390,42 @@ describe('AiPage', () => {
 
     it('drop the explanation once the value is valid again', async () => {
       await open();
-      await type('Stop at … $ a run (0: no limit)', '-1');
+      await type('Stop at … $', '-1');
 
-      await type('Stop at … $ a run (0: no limit)', '0');
+      await type('Stop at … $', '');
 
-      expect(limit('Stop at … $ a run (0: no limit)').hasAttribute('aria-invalid')).toBe(false);
-      expect(limit('Stop at … $ a run (0: no limit)').hasAttribute('aria-describedby')).toBe(false);
+      expect(costField().hasAttribute('aria-invalid')).toBe(false);
+      expect(costField().hasAttribute('aria-describedby')).toBe(false);
       expect(element.querySelector('.limits .notice-error')).toBeNull();
     });
+
+    it('show no money limit as an empty field with nothing to save', async () => {
+      await open(CHECKED, ACCEPTED_KEY, limited(0));
+
+      expect(costField().value).toBe('');
+      expect(costField().required).toBe(false);
+      expect(element.querySelector('.savebar .bar')).toBeNull();
+    });
+
+    it.each([
+      [2, '', 0, ''],
+      [0, '5', 5, '5'],
+    ])(
+      'save a limit of %s changed to "%s" as %s and show "%s"',
+      async (stored, typed, sent, shown) => {
+        await open(CHECKED, ACCEPTED_KEY, limited(stored));
+
+        await type('Stop at … $', typed);
+        await save();
+        const put = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
+        expect(put.request.body).toEqual(limited(sent));
+        put.flush(limited(sent));
+        await vi.waitFor(() => expect(text(element.querySelector('.notice-ok'))).toBe('Saved.'));
+
+        expect(costField().value).toBe(shown);
+        pipelineReads().forEach((read) => read.flush(PIPELINE));
+      },
+    );
   });
 
   describe('foot', () => {
@@ -533,7 +611,7 @@ describe('AiPage', () => {
 
       expect(element.querySelector<HTMLSelectElement>('#ai-small')!.value).toBe(SONNET);
       expect(element.querySelector<HTMLSelectElement>('#ai-large')!.value).toBe(OPUS);
-      expect(text(element.querySelector('.manualrow'))).toBe('Manual ≈ $3.84');
+      expect(text(element.querySelector('.manualrow'))).toBe('Manual ≈ $3.84 per 100, first run');
     });
 
     it('offers fields for the ids before a check', async () => {

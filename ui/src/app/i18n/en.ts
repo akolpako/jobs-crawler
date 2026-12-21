@@ -114,7 +114,7 @@ export const en = {
       noKey: 'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
-        `The price of ${model ?? 'the model'}, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI`,
+        `The price of ${model ?? 'the model'}, chosen under Manual, is unknown: choose another model or a tier, or clear the money limit in Settings → AI`,
       lastDone: (at: string, n: number, cost: string) =>
         `built-in run done ${at}: ${vacancies(n)} evaluated · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -143,8 +143,11 @@ export const en = {
       } as Readonly<Record<string, string>>,
       question: {
         title: 'Start the built-in evaluation?',
-        text: (vacancies: number, cost: string | null) =>
-          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}? ${cost ? `The run stops once it has spent ${cost}; the last batch may go a little over. ` : ''}The texts of the vacancies and your criteria go to Anthropic.`,
+        stops: (cost: string) =>
+          `The run stops once it has spent ${cost}; the last batch may go a little over.`,
+        noLimit: 'No money limit is set.',
+        text: (vacancies: number, money: string | null) =>
+          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}? ${money ? `${money} ` : ''}The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Waiting for the filter: ${num(filter)}, for the rating: ${num(rating)}.`,
         settings: { before: 'Limits and models are in ', text: 'Settings → AI', after: '.' },
@@ -171,7 +174,7 @@ export const en = {
         'The agent recognises each new spelling once; correct it here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
       proposals:
         'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
-      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops once it reaches either limit; the last batch may go a little over the money limit. The estimates are for 100 new vacancies and follow the switches.',
+      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at the vacancy limit of a step, and at the money limit when you set one; the last batch may go a little over it. The estimates are for 100 new vacancies and follow the switches.',
     },
     title: 'Settings',
     search: 'Search',
@@ -253,14 +256,16 @@ export const en = {
       noModel: 'no model available',
       instead: (name: string) => `instead of ${name}: not available to this key`,
       dearer: (name: string) => `${name} costs more`,
-      perHundred: 'per 100 vacancies',
+      perHundred: 'per 100 vacancies, first run',
+      perFirstRun: 'per 100, first run',
+      laterRuns: (cost: string) => `Later runs ≈ ${cost} per 100: briefs are kept 3 months`,
       priceUnknown: 'price unknown',
       manual: 'Manual',
       manualWhat: 'Choose the two models yourself; the strong one also does Prepare.',
       small: 'Fast model: filter, places, translation',
       large: 'Strong model: rating, company briefs, Prepare',
       unavailable: (id: string) => `Model ${id} is not available to this key.`,
-      manualNote: 'A model marked “price unknown” runs only with no limit on money (0).',
+      manualNote: 'A model marked “price unknown” runs only with the money limit left empty.',
       noKey: 'Expected models: the server picks them once a key is saved.',
       notChecked: 'Models not confirmed yet.',
       noTableModel:
@@ -283,11 +288,11 @@ export const en = {
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       cvAdviceAbove: 'The recommendations are written by the strong model of the tier above.',
       vacancies: 'Up to … vacancies a step',
-      cost: 'Stop at … $ a run (0: no limit)',
+      cost: 'Stop at … $ a run (empty: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
-      costInvalid: 'Allowed: from 0 to 1000, where 0 is no limit.',
+      costInvalid: 'Allowed: up to 1000, or empty for no limit.',
       limitsNote:
-        'A run stops after the batch under way once it reaches either limit. The estimates are not limits: a run of 100 new vacancies, about 40 of them rated, 20 companies with a brief.',
+        'A run stops after the batch under way at the vacancy limit, and at the money limit if set. The estimates are not limits: 100 new vacancies, about 40 rated; a first run writes a brief for every company it rates, later runs only for new ones.',
       prices: (day: string) => `At the prices of ${day}; the bill is in the Anthropic console.`,
       save: 'Save',
       saving: 'Saving…',

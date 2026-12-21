@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
@@ -17,6 +18,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The vacancy with everything stored about it.
  *
+ * @param company         the name of its stored company; the name the site gave while it is linked to none, and
+ *                        {@code null} when the posting hides the employer
+ * @param postedCompany   the name the site gave when it differs from {@code company}, case ignored; {@code null}
+ *                        otherwise
  * @param places          the places its city stands for; empty while the spelling of the city is not recognised or
  *                        means remote work
  * @param remoteSpelling  the key of the spelling of its city when it means remote work; {@code null} otherwise
@@ -45,6 +50,7 @@ import org.jspecify.annotations.Nullable;
 record VacancyDetailResponse(
         String id,
         @Nullable String company,
+        @Nullable String postedCompany,
         @Nullable String companyId,
         String role,
         @Nullable String city,
@@ -75,11 +81,12 @@ record VacancyDetailResponse(
         List<NoteBody> decisions,
         List<ChangeBody> history) {
 
-    static VacancyDetailResponse from(Vacancy vacancy, CityPlaces places) {
+    static VacancyDetailResponse from(Vacancy vacancy, CityPlaces places, ShownCompanies companies) {
         Evaluation evaluation = vacancy.evaluation();
         return new VacancyDetailResponse(
                 Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
-                vacancy.company(),
+                companies.nameOf(vacancy.companyId(), vacancy.company()),
+                companies.postedOf(vacancy.companyId(), vacancy.company()),
                 vacancy.companyId(),
                 vacancy.role(),
                 vacancy.city(),

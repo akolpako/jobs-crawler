@@ -8327,6 +8327,10 @@ components:
           - string
           - "null"
           format: date
+        postedCompany:
+          type:
+          - string
+          - "null"
         preparation:
           oneOf:
           - $ref: "#/components/schemas/PreparationBody"
@@ -8389,6 +8393,7 @@ components:
       - mergedInto
       - places
       - postedAt
+      - postedCompany
       - preparation
       - rating
       - rejectLabel

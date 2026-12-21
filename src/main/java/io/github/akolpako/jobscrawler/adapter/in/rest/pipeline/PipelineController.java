@@ -2,6 +2,10 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ClosedInPreparation;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
@@ -24,17 +28,27 @@ class PipelineController {
     private final PipelineUseCase pipeline;
     private final StatsUseCase stats;
     private final PipelineCalendar calendar;
+    private final QueryCompaniesUseCase companies;
 
-    PipelineController(PipelineUseCase pipeline, StatsUseCase stats, PipelineCalendar calendar) {
+    PipelineController(
+            PipelineUseCase pipeline, StatsUseCase stats, PipelineCalendar calendar, QueryCompaniesUseCase companies) {
         this.pipeline = pipeline;
         this.stats = stats;
         this.calendar = calendar;
+        this.companies = companies;
     }
 
     /** The five stages and what needs attention. */
     @GetMapping("/pipeline")
     PipelineResponse pipeline() {
-        return PipelineResponse.from(pipeline.pipeline());
+        Pipeline summary = pipeline.pipeline();
+        return PipelineResponse.from(
+                summary,
+                ShownCompanies.of(
+                        companies,
+                        summary.attention().stream()
+                                .filter(ClosedInPreparation.class::isInstance)
+                                .map(attention -> ((ClosedInPreparation) attention).companyId())));
     }
 
     /**

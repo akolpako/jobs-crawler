@@ -57,6 +57,7 @@ public final class ApplySummary {
                         .reversed())
                 .forEach(trace -> attention.add(new ClosedInPreparation(
                         trace.id(),
+                        trace.companyId(),
                         trace.company(),
                         trace.role(),
                         trace.history().getLast().at())));

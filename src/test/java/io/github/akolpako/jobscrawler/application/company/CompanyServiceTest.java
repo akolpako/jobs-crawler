@@ -454,7 +454,7 @@ class CompanyServiceTest {
 
             assertThat(edited)
                     .extracting(Company::name, Company::aliases)
-                    .containsExactly("Bigtech", List.of("Bigtech Cloud Inc"));
+                    .containsExactly("Bigtech", List.of("Bigtech Cloud Inc", "Bigtech Inc"));
         }
 
         @Test
@@ -486,6 +486,18 @@ class CompanyServiceTest {
             assertThat(edited)
                     .extracting(Company::aliases, Company::interviewStyle)
                     .containsExactly(List.of("Example"), InterviewStyle.PRACTICAL);
+        }
+
+        @Test
+        void edit_renamed_storesOldNameAsAlias() {
+            Company company = stored(CompanyFixture.create());
+
+            service.edit(
+                    company.id(), new CompanyEdit("Gelbe Post AG", List.of(), null, false, null), company.version());
+
+            assertThat(companies.findById(company.id()).orElseThrow())
+                    .extracting(Company::name, Company::aliases)
+                    .containsExactly("Gelbe Post AG", List.of("Example AG"));
         }
 
         @Test

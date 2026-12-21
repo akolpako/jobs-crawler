@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateAppl
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -66,7 +67,8 @@ public class ApplicationService implements TrackApplicationsUseCase {
 
     @Override
     public ApplicationPage page(ApplicationQuery query) {
-        return ApplicationPages.of(applications.findAll(), query, clock.today());
+        List<Company> known = query.search() == null ? List.of() : companies.findAll();
+        return ApplicationPages.of(applications.findAll(), known, query, clock.today());
     }
 
     @Override

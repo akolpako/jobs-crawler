@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPage;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
@@ -34,7 +35,7 @@ record ApplicationPageResponse(
         @KeysOf(ApplicationReminder.class) Map<String, Long> reminders,
         ApplicationMetricsResponse metrics) {
 
-    static ApplicationPageResponse from(ApplicationPage found, LocalDate today) {
+    static ApplicationPageResponse from(ApplicationPage found, LocalDate today, ShownCompanies companies) {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (ApplicationSegment segment : ApplicationSegment.values()) {
             counts.put(ApiKeys.of(segment), found.segments().getOrDefault(segment, 0L));
@@ -49,7 +50,7 @@ record ApplicationPageResponse(
         }
         return new ApplicationPageResponse(
                 found.page().items().stream()
-                        .map(application -> ApplicationResponse.from(application, today))
+                        .map(application -> ApplicationResponse.from(application, today, companies))
                         .toList(),
                 found.page().paging().page(),
                 found.page().paging().size(),

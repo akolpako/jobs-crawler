@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.FileBody;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
@@ -12,6 +13,7 @@ import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * @param company   the name of its stored company; the one entered or taken from the vacancy while it has none
  * @param companyId {@code null} when the company is not stored
  * @param vacancyId {@code null} for an application outside the pipeline
  * @param link      {@code null} when the posting's address is not known
@@ -46,11 +48,12 @@ record ApplicationResponse(
         @KeysOf(ApplicationReminder.class) @Nullable String reminder,
         @Nullable Integer quietDays) {
 
-    static ApplicationResponse from(Application application, LocalDate today) {
+    static ApplicationResponse from(Application application, LocalDate today, ShownCompanies companies) {
         OptionalInt quiet = application.quietDays(today);
         return new ApplicationResponse(
                 Objects.requireNonNull(application.id(), "stored application has no id"),
-                application.company(),
+                Objects.requireNonNull(
+                        companies.nameOf(application.companyId(), application.company()), "application has no company"),
                 application.companyId(),
                 application.role(),
                 application.vacancyId(),

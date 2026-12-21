@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPag
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationQuery;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
@@ -14,6 +15,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,22 +26,26 @@ final class ApplicationPages {
 
     private ApplicationPages() {}
 
-    /** {@code all} newest first, as the repository returns them. */
-    static ApplicationPage of(List<Application> all, ApplicationQuery query, LocalDate today) {
+    /**
+     * @param all newest first, as the repository returns them
+     * @param companies the stored companies, to find an application by the name or an alias of its company
+     */
+    static ApplicationPage of(List<Application> all, List<Company> companies, ApplicationQuery query, LocalDate today) {
         Optional<Application> anchor = anchorOf(all, query.around());
         ApplicationSegment segment = query.segment();
         String search = query.search();
+        Set<String> named = ApplicationQuery.companiesNamed(companies, search);
         if (anchor.isPresent() && !segment.includes(anchor.get(), today)) {
             segment = ApplicationSegment.ALL;
         }
-        if (anchor.isPresent() && !ApplicationQuery.finds(anchor.get(), search)) {
+        if (anchor.isPresent() && !ApplicationQuery.finds(anchor.get(), search, named)) {
             search = null;
         }
         ApplicationSegment shown = segment;
         String found = search;
         List<Application> listed = all.stream()
                 .filter(application -> shown.includes(application, today))
-                .filter(application -> ApplicationQuery.finds(application, found))
+                .filter(application -> ApplicationQuery.finds(application, found, named))
                 .toList();
         Paging paging = anchor.map(application ->
                         pageOf(listed, application, query.paging().size()))

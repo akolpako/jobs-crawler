@@ -6,17 +6,22 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationAnchor;
+import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPage;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationQuery;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationRegistration;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.Registration;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.TrackApplicationsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
+import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import java.util.List;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,10 +45,13 @@ class ApplicationController {
 
     private final TrackApplicationsUseCase applications;
     private final PipelineCalendar calendar;
+    private final QueryCompaniesUseCase companies;
 
-    ApplicationController(TrackApplicationsUseCase applications, PipelineCalendar calendar) {
+    ApplicationController(
+            TrackApplicationsUseCase applications, PipelineCalendar calendar, QueryCompaniesUseCase companies) {
         this.applications = applications;
         this.calendar = calendar;
+        this.companies = companies;
     }
 
     /**
@@ -62,7 +70,11 @@ class ApplicationController {
                 q,
                 Requests.paging(page, PAGE_SIZE),
                 anchor(around, aroundVacancy));
-        return ApplicationPageResponse.from(applications.page(query), calendar.today());
+        ApplicationPage found = applications.page(query);
+        return ApplicationPageResponse.from(
+                found,
+                calendar.today(),
+                ShownCompanies.of(companies, found.page().items().stream().map(Application::companyId)));
     }
 
     /**
@@ -87,7 +99,7 @@ class ApplicationController {
                         files));
         Registration result = applications.register(registration);
         HttpStatus status = result.existing() ? HttpStatus.OK : HttpStatus.CREATED;
-        return ResponseEntity.status(status).body(ApplicationResponse.from(result.application(), calendar.today()));
+        return ResponseEntity.status(status).body(response(result.application()));
     }
 
     /**
@@ -99,7 +111,7 @@ class ApplicationController {
         long version = Requests.required(request.version(), "version");
         ApplicationUpdate update = request.toUpdate();
         try {
-            return ApplicationResponse.from(applications.update(id, update, version), calendar.today());
+            return response(applications.update(id, update, version));
         } catch (UnknownVacancyException e) {
             throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }
@@ -117,5 +129,10 @@ class ApplicationController {
 
     private static @Nullable String blankToNull(@Nullable String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private ApplicationResponse response(Application application) {
+        return ApplicationResponse.from(
+                application, calendar.today(), ShownCompanies.of(companies, Stream.of(application.companyId())));
     }
 }

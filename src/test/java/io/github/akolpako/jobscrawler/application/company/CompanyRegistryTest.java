@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingCompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.company.CompanyEdit;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import java.util.List;
@@ -46,6 +47,18 @@ class CompanyRegistryTest {
         Map<String, Company> resolved = registry.resolve(List.of("Muster Post AG"), NAMES);
 
         assertThat(resolved).containsExactly(Map.entry("Muster Post AG", post));
+    }
+
+    @Test
+    void resolve_oldNameAfterRename_returnsRenamedCompany() {
+        Company post = companies.insert(
+                CompanyFixture.create().unsaved().withName("Example Post").build());
+        Company renamed = companies.update(
+                post.withUserFields(new CompanyEdit("Gelbe Post", List.of(), null, false, null), post.version()));
+
+        Map<String, Company> resolved = registry.resolve(List.of("Example Post AG"), NAMES);
+
+        assertThat(resolved).containsExactly(Map.entry("Example Post AG", renamed));
     }
 
     @Test

@@ -14,7 +14,6 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
-import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -48,19 +47,19 @@ public class EvaluationTools {
     private final EvaluateUseCase evaluate;
     private final ManageCriteriaUseCase criteria;
     private final ToolResults results;
-    private final PipelineCalendar calendar;
+    private final BatchViews batches;
     private final MainLanguageQuery language;
 
     EvaluationTools(
             EvaluateUseCase evaluate,
             ManageCriteriaUseCase criteria,
             ToolResults results,
-            PipelineCalendar calendar,
+            BatchViews batches,
             MainLanguageQuery language) {
         this.evaluate = evaluate;
         this.criteria = criteria;
         this.results = results;
-        this.calendar = calendar;
+        this.batches = batches;
         this.language = language;
     }
 
@@ -104,7 +103,7 @@ public class EvaluationTools {
         return results.call("evaluation_next_batch", () -> {
             EvaluationStage parsed = McpKeys.parse(EvaluationStage.class, stage, "stage");
             return evaluate.nextBatch(parsed, size == null ? DEFAULT_BATCH : size, model)
-                    .<Object>map(batch -> BatchView.from(batch, calendar.today(), language.mainLanguage()))
+                    .<Object>map(batches::of)
                     .orElse("No vacancy waits for the " + stage + " stage.");
         });
     }

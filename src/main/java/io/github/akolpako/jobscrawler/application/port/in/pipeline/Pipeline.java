@@ -331,10 +331,15 @@ public record Pipeline(
      * The employer closed a vacancy the user had shortlisted, was preparing or had ready, in the last
      * {@value #CLOSED_DAYS} days.
      *
-     * @param company {@code null} when the posting hides the employer
+     * @param companyId {@code null} while the vacancy is linked to no stored company
+     * @param company   the name the site gave; {@code null} when the posting hides the employer
      */
     public record ClosedInPreparation(
-            String vacancyId, @Nullable String company, String role, Instant at) implements Attention {
+            String vacancyId,
+            @Nullable String companyId,
+            @Nullable String company,
+            String role,
+            Instant at) implements Attention {
 
         /** Chosen by the user on 15.11.2026. */
         public static final int CLOSED_DAYS = 7;

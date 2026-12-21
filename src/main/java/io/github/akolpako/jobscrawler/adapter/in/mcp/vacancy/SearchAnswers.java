@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.place.CountSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
@@ -16,11 +18,14 @@ public class SearchAnswers {
 
     private final CountSpellingsUseCase spellings;
     private final MainLanguageQuery language;
+    private final QueryCompaniesUseCase companies;
     private final Clock clock;
 
-    SearchAnswers(CountSpellingsUseCase spellings, MainLanguageQuery language, Clock clock) {
+    SearchAnswers(
+            CountSpellingsUseCase spellings, MainLanguageQuery language, QueryCompaniesUseCase companies, Clock clock) {
         this.spellings = spellings;
         this.language = language;
+        this.companies = companies;
         this.clock = clock;
     }
 
@@ -31,8 +36,12 @@ public class SearchAnswers {
     SearchView answer(Supplier<ResultPage<VacancySummary>> search) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         ResultPage<VacancySummary> found = search.get();
+        ShownCompanies shown =
+                ShownCompanies.of(companies, found.items().stream().map(VacancySummary::companyId));
         return new SearchView(
-                found.items().stream().map(SummaryView::from).toList(),
+                found.items().stream()
+                        .map(vacancy -> SummaryView.from(vacancy, shown))
+                        .toList(),
                 found.paging().page(),
                 found.paging().size(),
                 found.total(),

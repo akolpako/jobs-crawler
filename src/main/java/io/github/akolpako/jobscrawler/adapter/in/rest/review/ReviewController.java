@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.review;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review;
@@ -18,10 +20,12 @@ class ReviewController {
 
     private final ReviewUseCase review;
     private final LocateVacanciesUseCase places;
+    private final QueryCompaniesUseCase companies;
 
-    ReviewController(ReviewUseCase review, LocateVacanciesUseCase places) {
+    ReviewController(ReviewUseCase review, LocateVacanciesUseCase places, QueryCompaniesUseCase companies) {
         this.review = review;
         this.places = places;
+        this.companies = companies;
     }
 
     @GetMapping("/review")
@@ -34,7 +38,8 @@ class ReviewController {
                                 Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
                                 vacancy.city(),
                                 vacancy.placeIds()))
-                        .toList()));
+                        .toList()),
+                ShownCompanies.of(companies, vacanciesOf(lists).map(Vacancy::companyId)));
     }
 
     private static Stream<Vacancy> vacanciesOf(Review review) {

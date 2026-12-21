@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.AgentQueue;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Attention;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
@@ -24,7 +25,8 @@ import org.jspecify.annotations.Nullable;
  * {@code budget_spent} have {@code source}, {@code name}, {@code runId}, {@code at}, and {@code source_blocked} also {@code blockedInARow}
  * and {@code coolingUntil}, when the cooldown after the blocks ends; {@code run_failed} has {@code runId},
  * {@code stage}, {@code source} (for {@code collect}), {@code error}, {@code at}; {@code closed_in_preparation}
- * has {@code vacancyId}, {@code company}, {@code role}, {@code at}; {@code agent_queue}, {@code duplicates_waiting}, {@code proposals_waiting} and {@code cv_missing}, vacancies to
+ * has {@code vacancyId}, {@code company} (the name of its stored company, else the one the site gave), {@code role},
+ * {@code at}; {@code agent_queue}, {@code duplicates_waiting}, {@code proposals_waiting} and {@code cv_missing}, vacancies to
  * apply to while no CV is uploaded, have {@code waiting}; {@code places_waiting} has
  * {@code unrecognisedPlaces} and {@code duplicatePlaces}; {@code evaluation_failed}, the latest run of the built-in
  * evaluation failed, has {@code runId}, {@code reason}, {@code error} and {@code at}, when it ended. Fields a kind does not have are {@code null}.
@@ -62,7 +64,7 @@ record AttentionBody(
         @Nullable Integer duplicatePlaces,
         @KeysOf(StopReason.class) @Nullable String reason) {
 
-    static AttentionBody from(Attention attention) {
+    static AttentionBody from(Attention attention, ShownCompanies companies) {
         return switch (attention) {
             case SourceBlocked blocked ->
                 new AttentionBody(
@@ -145,7 +147,7 @@ record AttentionBody(
                         null,
                         null,
                         closed.vacancyId(),
-                        closed.company(),
+                        companies.nameOf(closed.companyId(), closed.company()),
                         closed.role(),
                         null,
                         closed.at(),

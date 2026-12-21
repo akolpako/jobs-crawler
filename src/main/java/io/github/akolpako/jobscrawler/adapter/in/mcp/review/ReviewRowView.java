@@ -15,6 +15,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * @param company        the name of its stored company; the name the site gave while it is linked to none
  * @param watched        the vacancy is on the watch list
  * @param companyWatched its company is on the watch list
  */
@@ -46,7 +47,7 @@ record ReviewRowView(
         return new ReviewRowView(
                 McpViews.idOf(vacancy),
                 vacancy.role(),
-                vacancy.company(),
+                company == null ? vacancy.company() : company.name(),
                 vacancy.companyId(),
                 vacancy.city(),
                 vacancy.postedAt(),

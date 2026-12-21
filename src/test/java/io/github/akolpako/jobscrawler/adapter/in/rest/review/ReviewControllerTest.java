@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review;
@@ -22,6 +23,7 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -43,6 +45,9 @@ class ReviewControllerTest {
 
     @Autowired
     private LocateVacanciesUseCase places;
+
+    @Autowired
+    private QueryCompaniesUseCase companies;
 
     @Test
     void review_watchListRowOfWatchedCompany_hasScoreRuleTextsFlagsWithUnclearRedFlagsAndCompanyWatched() {
@@ -147,6 +152,62 @@ class ReviewControllerTest {
         assertThat(mvc.get().uri("/api/review")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"lists": [{"key": "watch", "rows": [{"id": "v1", "watched": true, "companyWatched": false}]},
                            {"key": "duplicates"}, {"key": "rejected"}]}""");
+    }
+
+    @Test
+    void review_rowOfRenamedCompany_namesTheCompanyRecord() {
+        Review.ReviewRow row = new Review.ReviewRow(
+                VacancyFixture.create().rated(Band.GREEN, 3).build(),
+                CompanyFixture.create().build(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of());
+        given(review.review())
+                .willReturn(new Review(
+                        3,
+                        List.of(new Review.ReviewList("green", "Green", "Score 80 to 100", List.of(row))),
+                        NO_DUPLICATES,
+                        NO_REJECTED,
+                        List.of(),
+                        0,
+                        0));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/review")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"lists": [{"key": "green", "rows": [{"id": "v1", "company": "Gelbe Post AG"}]},
+                           {"key": "duplicates"}, {"key": "rejected"}]}""");
+    }
+
+    @Test
+    void review_pairOfRenamedCompany_namesTheRecordInTheRowAndTheSitesNameInTheOriginal() {
+        Vacancy original = VacancyFixture.create().rated(Band.GREEN, 3).build();
+        Vacancy later = VacancyFixture.create()
+                .withId("v2")
+                .withExternalId("b1")
+                .fetched()
+                .build();
+        given(review.review())
+                .willReturn(new Review(
+                        3,
+                        List.of(),
+                        new Review.Duplicates(
+                                "Possible duplicates",
+                                "Texts differ too much",
+                                0.9,
+                                List.of(new Review.DuplicatePair(
+                                        later, original, new DuplicateLink("v1", 0.74, DuplicateLink.Kind.DOUBTFUL)))),
+                        NO_REJECTED,
+                        List.of(),
+                        0,
+                        0));
+        given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
+
+        assertThat(mvc.get().uri("/api/review")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"lists": [{"key": "duplicates",
+                            "rows": [{"id": "v2", "company": "Gelbe Post AG",
+                                      "duplicate": {"id": "v1", "company": "Example AG"}}]},
+                           {"key": "rejected"}]}""");
     }
 
     @Test

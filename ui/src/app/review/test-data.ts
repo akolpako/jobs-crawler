@@ -79,6 +79,7 @@ export function detail(overrides: Partial<VacancyDetail> = {}): VacancyDetail {
   return {
     id: 'v1',
     company: 'Halden Pay AG',
+    postedCompany: null,
     companyId: 'c1',
     role: 'Tech Lead Payments',
     city: 'Zurich',

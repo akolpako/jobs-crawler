@@ -203,7 +203,7 @@ export function batchText(
           </div>
           <div class="actions">
             <a class="btn" [routerLink]="['/vacancy', vacancy.id]"
-              >{{ t().evaluate.open }} <kbd>o</kbd></a
+              >{{ t().evaluate.open }} <kbd aria-hidden="true">o</kbd></a
             >
           </div>
           @if (skippedWhy(); as why) {

@@ -107,12 +107,12 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
               <button type="button" class="btn primary" [appWrite]="busy()" (click)="back.emit()">
                 {{ t().review.actions.undo }}
                 @if (keyed()) {
-                  <kbd>u</kbd>
+                  <kbd aria-hidden="true">u</kbd>
                 }
               </button>
             }
             <button type="button" class="btn" (click)="open.emit()">
-              {{ t().review.actions.open }} <kbd>o</kbd>
+              {{ t().review.actions.open }} <kbd aria-hidden="true">o</kbd>
             </button>
           </div>
         }
@@ -123,12 +123,12 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
               <button type="button" class="btn primary" [appWrite]="busy()" (click)="back.emit()">
                 {{ t().review.actions.backToReview }}
                 @if (keyed()) {
-                  <kbd>u</kbd>
+                  <kbd aria-hidden="true">u</kbd>
                 }
               </button>
             }
             <button type="button" class="btn" (click)="open.emit()">
-              {{ t().review.actions.open }} <kbd>o</kbd>
+              {{ t().review.actions.open }} <kbd aria-hidden="true">o</kbd>
             </button>
           </div>
         }
@@ -140,25 +140,25 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
               [appWrite]="busy()"
               (click)="shortlist.emit()"
             >
-              {{ t().review.actions.shortlist }} <kbd>s</kbd>
+              {{ t().review.actions.shortlist }} <kbd aria-hidden="true">s</kbd>
             </button>
             <button type="button" class="btn" (click)="reject.emit()">
-              {{ t().review.actions.reject }} <kbd>x</kbd>
+              {{ t().review.actions.reject }} <kbd aria-hidden="true">x</kbd>
             </button>
             @switch (watchAction()) {
               @case ('watch') {
                 <button type="button" class="btn" [appWrite]="busy()" (click)="watch.emit()">
-                  {{ t().review.actions.watch }} <kbd>w</kbd>
+                  {{ t().review.actions.watch }} <kbd aria-hidden="true">w</kbd>
                 </button>
               }
               @case ('unwatch') {
                 <button type="button" class="btn" [appWrite]="busy()" (click)="unwatch.emit()">
-                  {{ t().review.actions.unwatch }} <kbd>w</kbd>
+                  {{ t().review.actions.unwatch }} <kbd aria-hidden="true">w</kbd>
                 </button>
               }
             }
             <button type="button" class="btn" (click)="open.emit()">
-              {{ t().review.actions.open }} <kbd>o</kbd>
+              {{ t().review.actions.open }} <kbd aria-hidden="true">o</kbd>
             </button>
           </div>
         }

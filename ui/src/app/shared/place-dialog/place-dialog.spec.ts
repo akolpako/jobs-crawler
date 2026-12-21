@@ -21,6 +21,7 @@ import { expectBusy } from '../../api/write-testing';
         [add]="add()"
         [beyond]="beyond()"
         [found]="found()"
+        [searchFailed]="searchFailed()"
         [busy]="busy()"
         [error]="error()"
         [(chosen)]="chosen"
@@ -40,6 +41,7 @@ class Host {
   readonly add = signal(false);
   readonly beyond = signal(true);
   readonly found = signal<PlaceSearch | null>(null);
+  readonly searchFailed = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly chosen = signal<PlaceChoice>({ placeIds: [], remote: false });
@@ -301,7 +303,37 @@ describe('PlaceDialog', () => {
       host.found.set({ known: [], found: [MAGENWIL], more: 0 });
       await fixture.whenStable();
 
-      expect(items()).toEqual(['+ Create “Mäg” as a new place…']);
+      expect(items()).toEqual([]);
+      expect(words(element.querySelector('.none-hit'))).toBe('Searching…');
+    });
+
+    it('holds the create row and takes no Enter while the search is on its way', async () => {
+      await show();
+      await type('Spain');
+
+      await press('Enter');
+
+      expect(items()).toEqual([]);
+      expect(words(element.querySelector('.none-hit'))).toBe('Searching…');
+      expect(host.stored).toEqual([]);
+    });
+
+    it('offers the create row once the answer is in', async () => {
+      await show();
+      await type('Xyz');
+
+      host.found.set({ known: [], found: [], more: 0 });
+      await fixture.whenStable();
+
+      expect(items()).toEqual(['+ Create “Xyz” as a new place…']);
+    });
+
+    it('offers the create row when the search failed', async () => {
+      await show();
+      host.searchFailed.set(true);
+      await type('Xyz');
+
+      expect(items()).toEqual(['+ Create “Xyz” as a new place…']);
     });
   });
 

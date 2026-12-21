@@ -122,11 +122,11 @@ export type PrepareTab = 'cv' | 'vacancy';
             {{ t().review.actions.markApplied }}
           </button>
           <button type="button" class="btn" [appWrite]="busy()" (click)="reject.emit()">
-            {{ t().review.actions.reject }} <kbd>x</kbd>
+            {{ t().review.actions.reject }} <kbd aria-hidden="true">x</kbd>
           </button>
         }
         <button type="button" class="btn" (click)="open.emit()">
-          {{ t().review.actions.open }} <kbd>o</kbd>
+          {{ t().review.actions.open }} <kbd aria-hidden="true">o</kbd>
         </button>
       </div>
     }

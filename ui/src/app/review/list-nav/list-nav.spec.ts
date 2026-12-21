@@ -121,6 +121,16 @@ describe('ListNav', () => {
       expect(menuItems()[2].querySelector('.n')?.classList).toContain('quiet');
     });
 
+    it('shows a quiet zero on the open other list once nothing is left in it', () => {
+      fixture.componentRef.setInput('items', [...ITEMS.slice(0, 3), { ...ITEMS[3], count: 0 }]);
+      fixture.componentRef.setInput('selected', 'duplicates');
+      fixture.detectChanges();
+
+      expect(button().querySelector('.n')?.textContent?.trim()).toBe('0');
+      expect(button().querySelector('.n')?.classList).toContain('quiet');
+      expect(tabs()[3].querySelector('.n')?.textContent?.trim()).toBe('0');
+    });
+
     it('names the open other list with its count', () => {
       fixture.componentRef.setInput('selected', 'duplicates');
       fixture.detectChanges();

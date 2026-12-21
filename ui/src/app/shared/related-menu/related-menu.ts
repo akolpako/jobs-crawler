@@ -71,7 +71,7 @@ const SECTIONS: readonly {
         (click)="open()"
       >
         {{ t().shared.related.similar(others()) }} <span aria-hidden="true">▾</span>
-        <kbd>{{ key }}</kbd>
+        <kbd aria-hidden="true">{{ key }}</kbd>
       </button>
       <div
         #menu

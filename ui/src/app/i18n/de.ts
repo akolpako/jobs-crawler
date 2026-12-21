@@ -52,6 +52,7 @@ export const de: Catalog = {
     pipeline: 'Pipeline',
     collectNow: 'Jetzt sammeln',
     agentIdle: 'Nichts wartet auf die Bewertung',
+    aiBadge: 'KI',
     waitForYou: (n) => `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf Sie`,
     waiting: (total, parts) =>
       `${num(total)} ${total === 1 ? 'wartet' : 'warten'} auf Sie: ${parts}`,
@@ -1111,6 +1112,7 @@ export const de: Catalog = {
       endChoose: ' und wählt ihn.',
       notFound: (raw) =>
         `Kein Ort „${raw}“ gefunden. Ein kleiner Ort wird gefunden, sobald sein Land unter Ihren Orten ist.`,
+      searching: 'Suche…',
       createLine: (raw) => `+ „${raw}“ als neuen Ort anlegen…`,
       createSay:
         'Für einen Ort, der nicht gefunden wird: Sie benennen ihn, sagen, ob er eine Stadt oder ein Quartier ist und wo er liegt.',

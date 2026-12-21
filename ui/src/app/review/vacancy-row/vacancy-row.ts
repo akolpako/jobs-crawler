@@ -92,7 +92,7 @@ export interface Outcome {
             } @else {
               {{ t().review.actions.undo }}
               @if (done.key) {
-                <kbd>u</kbd>
+                <kbd aria-hidden="true">u</kbd>
               }
             }
           </button>

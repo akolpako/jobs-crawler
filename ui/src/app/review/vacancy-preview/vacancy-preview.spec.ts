@@ -65,6 +65,21 @@ describe('VacancyPreview', () => {
     expect(element.querySelector('app-vacancy-text li')?.textContent?.trim()).toBe('Java 21');
   });
 
+  it('keeps the key hints out of the names of the buttons and links', () => {
+    const element = render({ detail: detail(), company: company() });
+    const names = [...element.querySelectorAll('.actions button, .actions a')].map((control) =>
+      [...control.childNodes]
+        .filter((node) => !(node instanceof Element && node.getAttribute('aria-hidden') === 'true'))
+        .map((node) => node.textContent)
+        .join('')
+        .trim(),
+    );
+
+    expect(names).toContain('Open');
+    expect(names).toContain('Reject');
+    expect(names).not.toContainEqual(expect.stringMatching(/ [a-z]$/));
+  });
+
   it('names a rule by what the text shows in the chip and quotes the rule whole in the bubble', () => {
     const element = render(
       {},

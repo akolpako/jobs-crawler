@@ -25,7 +25,7 @@ export interface ListNavItem {
   /** The band colouring the badge: `green`, `yellow` or `red`. */
   readonly tone?: string;
   readonly icon?: ListIcon;
-  /** Rows still to decide; in a passive list, its rows. A band shows a zero, grey; another list hides it. */
+  /** Rows still to decide; in a passive list, its rows. A band shows a zero, grey; another list shows it only while it is open. */
   readonly count: number;
   /** Nothing in it waits for a decision (Rejected): its count is grey and stays out of the count of "Other". */
   readonly passive?: boolean;
@@ -92,7 +92,7 @@ const STEPS: Readonly<Record<string, number>> = {
               <span class="text">
                 <span class="name">{{ item.name }}</span>
               </span>
-              @if (item.count > 0 || item.mark) {
+              @if (item.count > 0 || item.mark || item.id === selected()) {
                 <span class="n" [class.quiet]="item.passive || item.count === 0">{{
                   item.count
                 }}</span>
@@ -123,7 +123,9 @@ const STEPS: Readonly<Record<string, number>> = {
           </span>
           <span class="name">{{ pickedOther()?.name ?? t().review.nav.other }}</span>
           @if (otherShown(); as n) {
-            <span class="n" [class.quiet]="pickedOther()?.passive">{{ n }}</span>
+            <span class="n" [class.quiet]="pickedOther()?.passive || n.count === 0">{{
+              n.count
+            }}</span>
           }
           <span class="caret" aria-hidden="true">▾</span>
         </button>
@@ -458,8 +460,13 @@ export class ListNav {
   protected readonly pickedOther = computed(
     () => this.others().find((item) => item.id === this.selected()) ?? null,
   );
-  /** The count on the "Other" button: of the open other list, or what waits in all of them; none for a zero. */
-  protected readonly otherShown = computed(() => this.pickedOther()?.count ?? this.otherCount());
+  /** The count on the "Other" button: of the open other list, a quiet zero included, or what waits in all of them; none for a zero. */
+  protected readonly otherShown = computed(() => {
+    const picked = this.pickedOther();
+    if (picked) return { count: picked.count };
+    const waiting = this.otherCount();
+    return waiting > 0 ? { count: waiting } : null;
+  });
 
   protected readonly parts = computed(() => {
     const groups = this.items().filter((item) => item.mark);

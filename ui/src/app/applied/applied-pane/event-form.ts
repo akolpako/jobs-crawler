@@ -92,7 +92,7 @@ export const NOTE_LIMIT = 500;
       </label>
       <div class="foot">
         <button type="button" class="btn" (click)="cancelled.emit()">
-          {{ t().applied.event.cancel }} <kbd>Esc</kbd>
+          {{ t().applied.event.cancel }} <kbd aria-hidden="true">Esc</kbd>
         </button>
         <button type="submit" class="btn primary" [appWrite]="busy()" [disabled]="!ready()">
           {{ name() }}

@@ -30,7 +30,8 @@ import { StageAct, stageTip, StageView } from './stage-view';
         <span class="word">{{ stage().name }}</span>
         @if (stage().waitingForAgent !== null) {
           <span class="cnt ai" [class.none]="!stage().waitingForAgent"
-            >AI{{ aiCount() }}<span class="sr-only">: {{ aiText() }}</span></span
+            >{{ t().shell.aiBadge }}{{ aiCount()
+            }}<span class="sr-only">: {{ aiText() }}</span></span
           >
         }
         @if (stage().problem; as problem) {
@@ -65,7 +66,7 @@ import { StageAct, stageTip, StageView } from './stage-view';
         }
         @if (stage().waitingForAgent !== null) {
           <span class="bdg ai" [class.has]="stage().waitingForAgent" aria-hidden="true"
-            >AI
+            >{{ t().shell.aiBadge }}
             @if (stage().waitingForAgent) {
               <b>{{ stage().waitingForAgent }}</b>
             }

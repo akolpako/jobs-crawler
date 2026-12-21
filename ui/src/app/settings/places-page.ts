@@ -23,6 +23,7 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
+import { inCountryNames } from '../shared/place/country-names';
 import { PlaceList } from './place-list/place-list';
 import {
   countryGroups,
@@ -101,7 +102,7 @@ export class PlacesPage {
   /** The page shows its sections once both reads answered, so nothing moves in after them. */
   protected readonly shown = computed(() => this.places.hasValue() && !this.waiting.isLoading());
   private readonly entries = computed(() =>
-    this.places.hasValue() ? this.places.value().places : [],
+    this.places.hasValue() ? inCountryNames(this.places.value().places, this.i18n.formats()) : [],
   );
 
   protected readonly pairs = computed(() => duplicatePairs(this.w(), this.entries()));
@@ -132,6 +133,7 @@ export class PlacesPage {
   protected readonly foundValue = computed(() =>
     this.found.hasValue() ? this.found.value() : null,
   );
+  protected readonly searchFailed = computed(() => this.found.error() !== undefined);
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly dialogTitle = computed(() => {
     const dialog = this.dialog();

@@ -33,6 +33,7 @@ import {
   townsText,
 } from './place-options';
 import { I18n } from '../../i18n/i18n';
+import { searchInCountryNames } from '../place/country-names';
 import { WriteControl } from '../writes';
 
 /** What is ticked in the dialog: places, or remote work instead of them. */
@@ -290,6 +291,8 @@ export class PlaceDialog {
   readonly beyond = input(true);
   /** What the server found for `query`; `null` while nothing is asked or the answer is on its way. */
   readonly found = input<PlaceSearch | null>(null);
+  /** The search for `query` failed: no answer is awaited, so a place of one's own can be offered. */
+  readonly searchFailed = input(false);
   /** A request of the page is on its way: Save and Create wait. */
   readonly busy = input(false);
   /** Why the last Save or store failed; `null` for none. */
@@ -327,7 +330,8 @@ export class PlaceDialog {
   private readonly answer = computed(() => {
     const found = this.found();
     const typed = this.own()?.text ?? this.text();
-    return found && fold(this.query().text) === fold(typed) && typed.trim() ? found : null;
+    if (!found || fold(this.query().text) !== fold(typed) || !typed.trim()) return null;
+    return searchInCountryNames(found, this.i18n.formats());
   });
 
   protected readonly lines = computed<Line[]>(() => {
@@ -399,6 +403,10 @@ export class PlaceDialog {
       ),
     );
     lines.push(...moreLines(words, answer));
+    if (!answer && !this.searchFailed()) {
+      lines.push(note(words.searching));
+      return lines;
+    }
     if (answer && answer.found.length === 0 && !hit) {
       lines.push(note(words.notFound(raw)));
     }

@@ -102,7 +102,7 @@ const FOLLOW_UP = 'Follow-up sent';
         </button>
         @if (app.vacancyId) {
           <button type="button" class="btn" (click)="open.emit()">
-            {{ w.openVacancy }} <kbd>o</kbd>
+            {{ w.openVacancy }} <kbd aria-hidden="true">o</kbd>
           </button>
         }
       </div>

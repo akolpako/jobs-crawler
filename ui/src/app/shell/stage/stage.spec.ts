@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
+import { Language } from '../../i18n/language';
 import { Stage } from './stage';
 import { StageAct, StageRun, StageView } from './stage-view';
 
@@ -56,6 +58,18 @@ describe('Stage', () => {
       expect(element.querySelector('.cnt.ai')?.textContent).toContain('AI 9');
       expect(element.classList).toContain('running');
       expect(element.querySelector('svg.pic')?.classList).toContain('running');
+    });
+
+    it.each<[Language, string]>([
+      ['de', 'KI 9'],
+      ['ru', 'ИИ 9'],
+    ])('names the mark of the agent in the interface language: %s', async (language, text) => {
+      const { fixture, element } = render({ running: true, waitingForAgent: 9 });
+
+      await TestBed.inject(I18n).use(language);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.cnt.ai')?.textContent).toContain(text);
     });
 
     it('shows a problem and what waits for the user in that order', () => {

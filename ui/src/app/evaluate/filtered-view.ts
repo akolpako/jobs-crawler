@@ -167,7 +167,7 @@ import { shownOnce } from '../shared/shown-once';
               </button>
             }
             <a class="btn" [routerLink]="['/vacancy', vacancy.id]"
-              >{{ t().evaluate.open }} <kbd>o</kbd></a
+              >{{ t().evaluate.open }} <kbd aria-hidden="true">o</kbd></a
             >
           </div>
           <section>

@@ -1250,8 +1250,39 @@ class EvaluationToolsTest {
     void submitRating_ratingWithoutSummary_answersError() {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_rating",
-                        Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1", "plus", List.of(1))))))
-                .isError("Stelle v1: eine Bewertung braucht summary");
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of("vacancyId", "v1", "plus", List.of(1), "minus", List.of())))))
+                .isError("Stelle v1: summary fehlt oder ist leer; eine Bewertung braucht eine Zeile dazu, was der Job"
+                        + " ist und warum er passt oder nicht");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
+    void submitRating_emptySummaryAndUnmarkedMinus_answersBothTheSummaryFirst() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        JsonMapper.shared().readValue("""
+                                {"batchId": "b2", "ratings": [{"vacancyId": "v1", "plus": [1], "minus": [],
+                                  "summary": "", "minusFound": [{"n": 3, "words": "Agentur"}]}]}""", new TypeReference<Map<String, Object>>() {})))
+                .isError("Stelle v1: Fehler der Bewertung: 2; alle in einem Aufruf korrigieren: (1) summary fehlt oder"
+                        + " ist leer; eine Bewertung braucht eine Zeile dazu, was der Job ist und warum er passt oder"
+                        + " nicht; (2) Ein Befund zu Minus 3, das die Bewertung nicht markiert: geben Sie Befunde nur"
+                        + " zu den Minuspunkten in minus");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
+    void submitRating_withoutSummaryPlusAndMinus_answersBoth() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1")))))
+                .isError("Stelle v1: Fehler der Bewertung: 2; alle in einem Aufruf korrigieren: (1) summary fehlt oder"
+                        + " ist leer; eine Bewertung braucht eine Zeile dazu, was der Job ist und warum er passt oder"
+                        + " nicht; (2) eine Bewertung braucht plus und minus, die Nummern der zutreffenden Regeln, []"
+                        + " wenn keine zutrifft");
         verify(evaluate, never()).submitRating(any(), anyList());
     }
 

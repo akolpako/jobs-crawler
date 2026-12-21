@@ -30,7 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
  * score, and a summary clearly in another language than the user's. So does a minus without an entry in
  * {@code minusQuotes}, but its rating is complete without the quote and stands when the model gives no better one; an
  * entry with an empty quote says that the text shows the minus in no words. A rating with entries of numbers it does
- * not mark is also given without them, to be taken when the model can be asked no more. A fault of form is put right:
+ * not mark is also given without them, to be taken when the model can be asked no more. A rating with several faults
+ * is refused with all of them, the summary first, so that one correction can mend them all. A fault of form is put right:
  * an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
@@ -49,24 +50,29 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         List<RatingReply.Trimmed> trimmed = new ArrayList<>();
         AnswerParts<RatingSubmission> parts = AnswerParts.read(ratings, AnswerParts.Subject.VACANCY, item -> {
             RatingJson rating = json.treeToValue(item, RatingJson.class);
+            List<String> faults = rating.faults(language);
             List<Unmarked> unmarked = rating.unmarked();
             if (!unmarked.isEmpty()) {
                 rating.trimmed(criteria, language, unmarked).ifPresent(trimmed::add);
-                throw refusal(unmarked);
+                faults.add(unmarkedFault(unmarked));
+            }
+            List<Integer> givenMinus = rating.minus();
+            List<Integer> withoutQuote = givenMinus == null ? List.of() : rating.withoutQuoteEntry(givenMinus);
+            if (!faults.isEmpty() && !withoutQuote.isEmpty()) {
+                faults.add(quoteFault(withoutQuote));
+            }
+            if (!faults.isEmpty()) {
+                throw refusal(faults);
             }
             RatingSubmission submission = rating.toSubmission(criteria, language);
             RatingVerdict verdict = submission.verdict();
             if (verdict == null) {
                 return submission;
             }
-            List<Integer> missing = rating.withoutQuoteEntry(verdict.minus());
-            if (!missing.isEmpty()) {
+            if (!withoutQuote.isEmpty()) {
                 criteria.rate(verdict);
                 unquoted.add(submission);
-                throw new MalformedReplyException("The field minusQuotes has no entry for the numbers " + missing
-                        + " of minus. Give the rating again with one entry for every number in minus: a short quote"
-                        + " copied character for character from the text, or an empty quote when the text does not show"
-                        + " the minus in words. Never make a quote up and never give a loosely related sentence");
+                throw new MalformedReplyException(quoteFault(withoutQuote));
             }
             return submission;
         });
@@ -83,15 +89,35 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         }
     }
 
-    private static MalformedReplyException refusal(List<Unmarked> unmarked) {
+    /** Every fault of a rating at once, so that a correction does not mend one and leave the next for later. */
+    private static MalformedReplyException refusal(List<String> faults) {
+        if (faults.size() == 1) {
+            return new MalformedReplyException(faults.getFirst());
+        }
+        StringBuilder text =
+                new StringBuilder("The rating has " + faults.size() + " faults; correct all of them in one answer:");
+        for (int i = 0; i < faults.size(); i++) {
+            text.append(i == 0 ? " (" : "; (").append(i + 1).append(") ").append(faults.get(i));
+        }
+        return new MalformedReplyException(text.toString());
+    }
+
+    private static String quoteFault(List<Integer> missing) {
+        return "The field minusQuotes has no entry for the numbers " + missing
+                + " of minus. Give the rating again with one entry for every number in minus: a short quote"
+                + " copied character for character from the text, or an empty quote when the text does not show"
+                + " the minus in words. Never make a quote up and never give a loosely related sentence";
+    }
+
+    private static String unmarkedFault(List<Unmarked> unmarked) {
         String faults = unmarked.stream()
                 .map(entries -> entries.field() + " names the numbers " + entries.numbers() + ", which are not in "
                         + entries.side())
                 .collect(Collectors.joining("; "));
-        return new MalformedReplyException(faults
+        return faults
                 + ". A number goes into plus or minus first; plusFound, minusFound and minusQuotes only add to it."
                 + " If the rule of a number applies, put the number into plus or minus; if it does not, remove the"
-                + " entry");
+                + " entry";
     }
 
     record RatingJson(
@@ -124,6 +150,35 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                             quotes(),
                             findings(plusFound),
                             findings(minusFound)));
+        }
+
+        /**
+         * The faults of a rating in the fields every rating gives, the summary first: its words are what the user
+         * reads. Empty for a rejection, whose faults {@link RejectJson#toDomain()} names.
+         */
+        List<String> faults(MainLanguage language) {
+            RejectJson rejection = reject;
+            List<String> faults = new ArrayList<>();
+            if (rejection != null && !rejection.isBlank()) {
+                return faults;
+            }
+            faultOf(() -> summaryLine(language)).ifPresent(faults::add);
+            if (plus == null && minus == null) {
+                faults.add(numbersMissing("fields plus and minus are"));
+                return faults;
+            }
+            faultOf(() -> marked(plus, "plus")).ifPresent(faults::add);
+            faultOf(() -> marked(minus, "minus")).ifPresent(faults::add);
+            return faults;
+        }
+
+        private static Optional<String> faultOf(Runnable check) {
+            try {
+                check.run();
+                return Optional.empty();
+            } catch (MalformedReplyException e) {
+                return Optional.of(String.valueOf(e.getMessage()));
+            }
         }
 
         /**
@@ -183,8 +238,13 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         }
 
         private String summaryLine(MainLanguage language) {
-            String line = ReplyFields.nonBlank(summary, "summary");
             String name = language.englishName();
+            String given = summary;
+            if (given == null || given.isBlank()) {
+                throw new MalformedReplyException("The field summary is " + (given == null ? "missing" : "empty")
+                        + ". A rating needs one line in " + name + " on what the job is and why it fits or not");
+            }
+            String line = given;
             if (RatingVerdict.isFillerSummary(line)) {
                 throw new MalformedReplyException("The field summary is a filler, not a summary. A rating needs one"
                         + " line in " + name + " on what the job is and why it fits or not");
@@ -199,11 +259,14 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         /** An array left out is not read as an empty one: the model may have named its numbers only elsewhere. */
         private static List<Integer> marked(@Nullable List<Integer> numbers, String field) {
             if (numbers == null) {
-                throw new MalformedReplyException(
-                        "The field " + field + " is missing. Every rating gives plus and minus:"
-                                + " the numbers of the rules that apply, [] when none does; only these numbers make the score");
+                throw new MalformedReplyException(numbersMissing("field " + field + " is"));
             }
             return numbers;
+        }
+
+        private static String numbersMissing(String fields) {
+            return "The " + fields + " missing. Every rating gives plus and minus: the numbers of the rules that apply,"
+                    + " [] when none does; only these numbers make the score";
         }
 
         /** The numbers of minus the model decided nothing about; an empty quote is a decision. */

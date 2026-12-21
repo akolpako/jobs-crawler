@@ -144,7 +144,7 @@ class ModelEvaluationTest {
                              "employmentType": null},
                            "text": "We build payment systems in Java and Spring. German is a plus."}],
                          "places": [{"key": "bern be", "raw": "Bern BE", "vacancies": 3,
-                           "example": {"id": "v2", "role": "Senior Software Engineer", "company": "Example AG",
+                           "example": {"role": "Senior Software Engineer", "company": "Example AG",
                              "source": "jobsch", "city": "Bern BE"}}],
                          "knownPlaces": [{"id": "place-zug", "kind": "city", "name": "Zug", "code": null,
                            "parentId": "place-ch-zg"}]}"""));
@@ -163,6 +163,19 @@ class ModelEvaluationTest {
                     .isEqualTo(Schemas.fieldsOf(Schemas.read("submit_filter")));
             assertThat(request.webSearches()).isNull();
             assertThat(request.maxTokens()).isEqualTo(4_000);
+        }
+
+        @Test
+        void filter_offersAsKeysOfPlaces_onlyTheSpellingsOfTheBatch() {
+            evaluation.filter(call(true, List.of()));
+
+            assertThat(client.request()
+                            .tool()
+                            .schema()
+                            .at("/properties/places/items/properties/key/enum")
+                            .valueStream()
+                            .map(JsonNode::asString))
+                    .containsExactly("bern be");
         }
 
         @Test

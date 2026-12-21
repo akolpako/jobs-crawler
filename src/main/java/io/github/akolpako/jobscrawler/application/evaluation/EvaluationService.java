@@ -128,7 +128,7 @@ public class EvaluationService implements EvaluateUseCase {
         Instant until = now.plus(LEASE);
         Lease lease = new Lease(id, stage.queue(), active.version(), until);
         SpellingBatch places = stage == EvaluationStage.FILTER
-                ? spellings.lease(new SpellingLease(id, until), SPELLINGS)
+                ? spellings.lease(new SpellingLease(id, until), SPELLINGS, exclude)
                 : SpellingBatch.NONE;
         int mostByMoney = builtIn == null ? Integer.MAX_VALUE : builtIn.mostByMoney();
         List<Vacancy> taken = takeFromQueue(

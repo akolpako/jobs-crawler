@@ -45,7 +45,7 @@
         "additionalProperties": false,
         "required": ["key"],
         "properties": {
-          "key": {"type": "string", "description": "The key of a spelling of the batch, from places[].key"},
+          "key": {"type": "string", "description": "The key of a spelling of the batch, from places[].key; never the id of a vacancy"},
           "paths": {
             "type": "array",
             "description": "One path per place the spelling names, most often one. A path is a known place alone, [{id}], or steps from the country down, or from a known place down",

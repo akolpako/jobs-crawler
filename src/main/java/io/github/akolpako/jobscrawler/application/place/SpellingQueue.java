@@ -52,9 +52,17 @@ public final class SpellingQueue implements CountSpellingsUseCase {
 
     /** Leases up to {@code limit} free spellings to the batch of {@code lease}, with the places to look among. */
     public SpellingBatch lease(SpellingLease lease, int limit) {
+        return lease(lease, limit, Set.of());
+    }
+
+    /**
+     * Leases free spellings as {@link #lease(SpellingLease, int)} does, passing over the keys of {@code exclude}: the
+     * server's own run leaves out those it gave up on.
+     */
+    public SpellingBatch lease(SpellingLease lease, int limit, Set<String> exclude) {
         Instant now = clock.instant();
         List<PlaceAlias> free = places.findAliasesByKind(Set.of(AliasKind.PENDING)).stream()
-                .filter(alias -> alias.free(now))
+                .filter(alias -> alias.free(now) && !exclude.contains(alias.key()))
                 .toList();
         Map<String, Long> counts = vacancies.countComparedByPlaceKeys(
                 free.stream().map(PlaceAlias::key).toList());

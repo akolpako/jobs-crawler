@@ -7,7 +7,8 @@ import java.util.Set;
 /**
  * What a step of a run of the built-in evaluation shares with the run.
  *
- * @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on
+ * @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on, and the
+ *     keys of the spellings of places it gives up on
  * @param passed   the vacancies the filter of the run passed
  * @param calls    the journal of the calls of the run to a model
  */

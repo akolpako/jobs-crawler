@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
@@ -32,6 +33,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -155,7 +157,8 @@ class ModelEvaluationTest {
             assertThat(request.model()).isEqualTo(ModelTableFixture.HAIKU);
             assertThat(request.tool().name()).isEqualTo("submit_filter");
             assertThat(request.tool().forced()).isFalse();
-            assertThat(request.tool().schema()).isEqualTo(Schemas.read("submit_filter"));
+            assertThat(Schemas.fieldsOf(request.tool().schema()))
+                    .isEqualTo(Schemas.fieldsOf(Schemas.read("submit_filter")));
             assertThat(request.webSearches()).isNull();
             assertThat(request.maxTokens()).isEqualTo(4_000);
         }
@@ -481,7 +484,8 @@ class ModelEvaluationTest {
             ProviderRequest request = client.request();
             assertThat(request.model()).isEqualTo(ModelTableFixture.SONNET);
             assertThat(request.tool().name()).isEqualTo("submit_rating");
-            assertThat(request.tool().schema()).isEqualTo(Schemas.read("submit_rating"));
+            assertThat(Schemas.fieldsOf(request.tool().schema()))
+                    .isEqualTo(Schemas.fieldsOf(Schemas.read("submit_rating")));
             assertThat(request.webSearches()).isNull();
             assertThat(request.maxTokens()).isEqualTo(8_000);
         }
@@ -891,6 +895,111 @@ class ModelEvaluationTest {
                             USAGE,
                             "I think they all pass.",
                             "end_turn"));
+        }
+    }
+
+    private static final CriteriaVersion NOTHING_MARKS = CriteriaFixture.create()
+            .withHardRules(new Criteria.HardRule("level", "Level", "Junior, Mid", null, null))
+            .firstVersion(Instant.parse("2026-01-01T00:00:00Z"));
+
+    private List<String> offeredMarks(String list) {
+        return client.request()
+                .tool()
+                .schema()
+                .at("/properties/" + list + "/items/properties/marks/items/enum")
+                .valueStream()
+                .map(JsonNode::asString)
+                .toList();
+    }
+
+    private static Batch withoutMarks(Batch batch) {
+        return new Batch(
+                batch.id(),
+                batch.stage(),
+                batch.leasedUntil(),
+                NOTHING_MARKS,
+                batch.vacancies(),
+                batch.companies(),
+                batch.places());
+    }
+
+    private void filterWithoutMarks() {
+        FilterCall call = call(true, List.of());
+        evaluation.filter(new FilterCall(
+                call.target(), call.guide(), call.language(), withoutMarks(call.batch()), call.corrections()));
+    }
+
+    @Nested
+    class OfferedMarks {
+
+        @Test
+        void filter_offersAsMarks_exactlyTheKeysTheServerTakes() {
+            FilterReply reply = answering("""
+                    {"verdicts": [{"vacancyId": "v1", "role": "R", "verdict": "pass",
+                      "marks": ["role", "level", "language", "office", "client"]}], "places": []}""");
+
+            assertThat(offeredMarks("verdicts")).containsExactly("language", "office", "client");
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            FilterReply.Answered.class,
+                            answered -> assertThat(answered.verdicts())
+                                    .singleElement()
+                                    .satisfies(submission -> assertThat(
+                                                    submission.verdict().marks())
+                                            .extracting(Criteria.Mark::key)
+                                            .containsExactlyElementsOf(offeredMarks("verdicts"))));
+        }
+
+        @Test
+        void filter_noRuleWithUnclear_offersNoMarks() {
+            filterWithoutMarks();
+
+            assertThat(Schemas.fieldsOf(client.request().tool().schema()))
+                    .hasSize(Schemas.fieldsOf(Schemas.read("submit_filter")).size() - 1)
+                    .doesNotContain(".verdicts[].marks");
+        }
+
+        @Test
+        void filter_afterCriteriaWithoutMarks_offersThemAgain() {
+            filterWithoutMarks();
+
+            evaluation.filter(call(true, List.of()));
+
+            assertThat(offeredMarks("verdicts")).containsExactly("language", "office", "client");
+        }
+
+        @Test
+        void rate_offersAsMarks_exactlyTheKeysTheServerTakes() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [], "summary": "Payments in Java",
+                      "marks": ["role", "level", "language", "office", "client"], "minusQuotes": []}]}""");
+
+            assertThat(offeredMarks("ratings")).containsExactly("language", "office", "client");
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Answered.class,
+                            answered -> assertThat(answered.ratings())
+                                    .singleElement()
+                                    .satisfies(submission -> assertThat(
+                                                    submission.verdict().marks())
+                                            .extracting(Criteria.Mark::key)
+                                            .containsExactlyElementsOf(offeredMarks("ratings"))));
+        }
+
+        @Test
+        void rate_noRuleWithUnclear_offersNoMarks() {
+            evaluation.rate(new RatingCall(
+                    RATING_CALL.target(),
+                    RATING_CALL.guide(),
+                    RATING_CALL.language(),
+                    withoutMarks(RATING_CALL.batch()),
+                    RATING_CALL.today(),
+                    RATING_CALL.duplicates(),
+                    RATING_CALL.corrections()));
+
+            assertThat(Schemas.fieldsOf(client.request().tool().schema()))
+                    .hasSize(Schemas.fieldsOf(Schemas.read("submit_rating")).size() - 1)
+                    .doesNotContain(".ratings[].marks");
         }
     }
 

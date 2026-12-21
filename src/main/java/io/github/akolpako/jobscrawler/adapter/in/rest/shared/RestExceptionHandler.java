@@ -22,7 +22,9 @@ import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -48,6 +50,14 @@ class RestExceptionHandler {
     @ExceptionHandler(InvalidRequestException.class)
     ProblemDetail invalidRequest(InvalidRequestException e) {
         return problem(HttpStatus.BAD_REQUEST, e);
+    }
+
+    /** The type of the answer is set, because the header that failed to parse is the one an answer is negotiated by. */
+    @ExceptionHandler(InvalidMediaTypesException.class)
+    ResponseEntity<ProblemDetail> invalidMediaTypes(InvalidMediaTypesException e) {
+        return ResponseEntity.badRequest()
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem(HttpStatus.BAD_REQUEST, e));
     }
 
     /** An archive to import that the server cannot read or that does not match its manifest. */

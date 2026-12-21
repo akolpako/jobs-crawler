@@ -12,7 +12,10 @@ export interface AiDraft {
   readonly translate: boolean;
   readonly cvAdvice: boolean;
   readonly vacancies: number;
-  /** The money limit of a run in dollars; `null` for an empty field, which is no limit. */
+  /**
+   * The money limit of a run in dollars; `null` for an empty field, which is no limit, `NaN` for text the field could
+   * not read, which the form refuses.
+   */
   readonly cost: number | null;
 }
 

@@ -8,6 +8,7 @@ import { dayMasks, expect, expectAccessible, SERVER, test, withoutBubble } from 
 const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
 const REFUSED_KEY = 'sk-ant-e2e-invented-rejected';
 const REFUSAL = 'Anthropic did not accept the key: check it or create a new one';
+const COST_LIMIT = 'Stop at … $ a run (empty: no limit)';
 
 async function open(page: Page): Promise<void> {
   await page.goto('/settings/ai');
@@ -17,6 +18,26 @@ async function open(page: Page): Promise<void> {
 async function saveKey(page: Page, key: string): Promise<void> {
   await page.getByRole('textbox', { name: 'API key', exact: true }).fill(key);
   await page.getByRole('button', { name: 'Save key' }).click();
+}
+
+async function storeCostLimit(request: APIRequestContext, costUsd: number): Promise<void> {
+  const settings = await (await request.get(`${SERVER}/api/model/settings`)).json();
+  const data = { ...settings, limits: { ...settings.limits, costUsd } };
+  expect((await request.put(`${SERVER}/api/model/settings`, { data })).ok()).toBe(true);
+}
+
+async function storedCostLimit(request: APIRequestContext): Promise<number> {
+  return (await (await request.get(`${SERVER}/api/model/settings`)).json()).limits.costUsd;
+}
+
+/** Selects what the field holds, deletes it and saves. */
+async function clearCostLimit(page: Page): Promise<void> {
+  const field = page.getByLabel(COST_LIMIT);
+  await field.selectText();
+  await field.press('Delete');
+  await expect(page.locator('#ai-cost-error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 }
 
 function tier(page: Page, name: RegExp) {
@@ -195,12 +216,49 @@ test.describe('Settings, AI', () => {
     await open(page);
 
     await page.getByRole('radio', { name: /^Balanced/ }).check();
-    await page.getByLabel('Stop at … $ a run (empty: no limit)').fill('2');
+    await page.getByLabel(COST_LIMIT).fill('2');
     await expect(page.getByText('a run stops at its limit of $2.00')).toBeVisible();
     await page.getByLabel('Company briefs (web search)').uncheck();
 
     await expect(page.getByText('a run stops at its limit')).toHaveCount(0);
   });
+
+  test('refuses a pasted text that is no amount and keeps the stored limit', async ({
+    page,
+    context,
+    request,
+  }) => {
+    await storeCostLimit(request, 5);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page);
+    await page.evaluate(() => navigator.clipboard.writeText('abc'));
+
+    await page.getByLabel(COST_LIMIT).selectText();
+    await page.getByLabel(COST_LIMIT).press('ControlOrMeta+v');
+
+    await expect(page.locator('#ai-cost-error')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    expect(await storedCostLimit(request)).toBe(5);
+    await clearCostLimit(page);
+    expect(await storedCostLimit(request)).toBe(0);
+  });
+
+  for (const typed of ['-', 'e', '1e', 'abc']) {
+    test(`refuses "${typed}" typed as the money limit`, async ({ page, request }) => {
+      await storeCostLimit(request, 5);
+      await open(page);
+      await expect(page.getByLabel(COST_LIMIT)).toHaveValue('5');
+
+      await page.getByLabel(COST_LIMIT).selectText();
+      await page.getByLabel(COST_LIMIT).pressSequentially(typed);
+      await page.getByLabel(COST_LIMIT).press('Enter');
+
+      await expect(page.locator('#ai-cost-error')).toBeVisible();
+      expect(await storedCostLimit(request)).toBe(5);
+      await clearCostLimit(page);
+      expect(await storedCostLimit(request)).toBe(0);
+    });
+  }
 
   test('says the spend of the last 30 days in the foot', async ({ page, request }) => {
     await open(page);
@@ -301,7 +359,7 @@ test.describe('Settings, AI', () => {
         await open(page);
 
         await page.getByLabel('Up to … vacancies a step').fill('1.5');
-        await page.getByLabel('Stop at … $ a run (empty: no limit)').fill('-1');
+        await page.getByLabel(COST_LIMIT).fill('-1');
 
         await expect(page.locator('#ai-cost-error')).toBeVisible();
         await expect(page.locator('app-ai-page .limits')).toHaveScreenshot(

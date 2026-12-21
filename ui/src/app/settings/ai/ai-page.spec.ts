@@ -399,6 +399,56 @@ describe('AiPage', () => {
       expect(element.querySelector('.limits .notice-error')).toBeNull();
     });
 
+    /** What Chromium makes of a pasted `abc`: the letters are dropped, the field is empty and reads as valid. */
+    async function pasteLetters(): Promise<void> {
+      costField().value = '';
+      costField().dispatchEvent(
+        new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }),
+      );
+      await fixture.whenStable();
+    }
+
+    it('refuse text that leaves the field empty instead of dropping the limit', async () => {
+      await open(CHECKED, ACCEPTED_KEY, limited(5));
+
+      await pasteLetters();
+      await save();
+
+      expect(errorOf(costField())).toBe('Allowed: up to 1000, or empty for no limit.');
+      expect(saveButton().disabled).toBe(true);
+      http.expectNone({ method: 'PUT', url: '/api/model/settings' });
+    });
+
+    it.each(['Backspace', 'Delete'])(
+      'take %s on a field emptied that way as no limit',
+      async (key) => {
+        await open(CHECKED, ACCEPTED_KEY, limited(5));
+        await pasteLetters();
+
+        costField().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        await fixture.whenStable();
+        await save();
+
+        expect(element.querySelector('.limits .notice-error')).toBeNull();
+        const put = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
+        expect(put.request.body).toEqual(limited(0));
+        put.flush(limited(0));
+        await vi.waitFor(() => expect(text(element.querySelector('.notice-ok'))).toBe('Saved.'));
+        pipelineReads().forEach((read) => read.flush(PIPELINE));
+      },
+    );
+
+    it('put the stored limit back into a field emptied that way on Discard', async () => {
+      await open(CHECKED, ACCEPTED_KEY, limited(5));
+      await pasteLetters();
+
+      button('Discard').click();
+      await fixture.whenStable();
+
+      expect(costField().value).toBe('5');
+      expect(element.querySelector('.limits .notice-error')).toBeNull();
+    });
+
     it('show no money limit as an empty field with nothing to save', async () => {
       await open(CHECKED, ACCEPTED_KEY, limited(0));
 

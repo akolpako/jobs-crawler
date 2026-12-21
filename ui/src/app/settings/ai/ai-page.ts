@@ -120,6 +120,7 @@ export class AiPage implements HasUnsavedChanges {
     );
     min(path.cost, 0);
     max(path.cost, 1000);
+    validate(path.cost, ({ value }) => (Number.isNaN(value()) ? { kind: 'unread' } : null));
   });
   readonly unsavedChanges = unsavedChanges(() =>
     this.settings.hasValue() ? draftChanges(this.draft(), this.settings.value()) : 0,
@@ -211,6 +212,27 @@ export class AiPage implements HasUnsavedChanges {
     const above = draft.mode === 'auto' && stepUp(draft.tier) !== draft.tier;
     return above ? `${w.cvAdviceWhy} ${w.cvAdviceAbove}` : w.cvAdviceWhy;
   });
+
+  /**
+   * A number field drops letters before they reach it (Chromium, WebKit): a pasted `abc` leaves it empty and without
+   * `badInput`, which the form would take for a limit taken away. So an insert that empties it is kept as unread.
+   * Heard on the box around the field, after the form has read the field.
+   */
+  protected costInserted(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const inserted = (event as InputEvent).inputType?.startsWith('insert');
+    if (inserted && field.value === '' && !field.validity.badInput) this.setCost(Number.NaN);
+  }
+
+  /** A field emptied that way has nothing to delete, so a delete key fires no input: it means no limit. */
+  protected costKey(event: KeyboardEvent): void {
+    const deletes = event.key === 'Backspace' || event.key === 'Delete';
+    if (deletes && Number.isNaN(this.draft().cost)) this.setCost(null);
+  }
+
+  private setCost(cost: number | null): void {
+    this.draft.update((draft) => ({ ...draft, cost }));
+  }
 
   private chosenEstimate(run: 'briefs' | 'laterBriefs'): number | null {
     const choices = this.lastChoices();

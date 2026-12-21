@@ -177,7 +177,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
             assertThatThrownBy(service::start)
                     .isInstanceOf(InvalidValueException.class)
-                    .hasMessage("The server knows no price of model claude-sonnet-5-7: set the limit by money to 0 "
+                    .hasMessage("The server knows no price of model claude-sonnet-5-7: leave the money limit empty "
                             + "or choose another model");
         }
 

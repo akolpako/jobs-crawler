@@ -68,6 +68,14 @@ public record ModelTable(
     }
 
     /**
+     * What one unit of a step is estimated to cost on the model with this id, as {@link #costs} counts it; empty when
+     * the table has no price of it.
+     */
+    public Optional<BigDecimal> unitCost(String model, StepTokens step) {
+        return find(model).map(known -> cost(known, 1, step));
+    }
+
+    /**
      * What one call cost: tokens of each kind at the price of the call's length of prompt, and the web searches. Not
      * rounded, so that the sum of many calls stays exact.
      */

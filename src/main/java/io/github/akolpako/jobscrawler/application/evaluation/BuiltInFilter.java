@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarge
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -72,7 +73,11 @@ final class BuiltInFilter {
         this.passedInRun = scope.passed();
         this.calls = scope.calls();
         this.batches = new StageBatches(
-                EvaluationStage.FILTER, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
+                EvaluationStage.FILTER,
+                meter,
+                steps.waiting().evaluation(),
+                new StageModel(target.model(), CostProfile::filter),
+                scope.excluded());
     }
 
     /**
@@ -89,7 +94,7 @@ final class BuiltInFilter {
             }
             Optional<Batch> next = batches.next(BATCH);
             if (next.isEmpty()) {
-                return Optional.empty();
+                return batches.whyNone();
             }
             Optional<StopReason> ended = filter(next.get());
             if (ended.isPresent()) {

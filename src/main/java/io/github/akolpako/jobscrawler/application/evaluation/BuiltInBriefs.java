@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -31,9 +32,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The short briefs of the companies of a rating batch, one call with a web search each, saved as the agent saves
  * them. A company needs one when it has no fresh short brief and the rating put one of its vacancies above the red
- * band. The call carries only what is known of the company. A brief the server does not take goes back to the model
- * to correct, without a search. Without a web search a needed brief is skipped and counted; when the provider refuses
- * the request of a brief, briefs are off for the rest of the run.
+ * band. The call carries only what is known of the company, and is not made when its estimated price is above what
+ * is left of the limit by money. A brief the server does not take goes back to the model to correct, without a search.
+ * Without a web search a needed brief is skipped and counted; when the provider refuses the request of a brief, briefs
+ * are off for the rest of the run.
  */
 final class BuiltInBriefs {
 
@@ -42,6 +44,7 @@ final class BuiltInBriefs {
     private final @Nullable ModelTarget target;
     private final boolean wanted;
     private boolean refused;
+    private boolean outOfMoney;
 
     /**
      * @param target the large model; {@code null} when the provider or the model cannot search the web, so that every
@@ -77,6 +80,10 @@ final class BuiltInBriefs {
             if (meter.beforeCall().isPresent()) {
                 break;
             }
+            if (!affordable()) {
+                outOfMoney = true;
+                break;
+            }
             tried.add(idOf(company));
             Optional<Company> written = brief(company, cityOf(batch, company));
             written.ifPresent(found -> saved.put(idOf(found), found));
@@ -91,6 +98,17 @@ final class BuiltInBriefs {
                 .filter(Objects::nonNull)
                 .anyMatch(company -> company.hasRecentRedFlag(today));
         return flagged ? Optional.of(withCompanies(batch, saved)) : Optional.empty();
+    }
+
+    /** Whether a brief was not started because the money left did not pay for its estimate. */
+    boolean skippedForMoney() {
+        return outOfMoney;
+    }
+
+    /** Whether the money left pays for the next brief; one that makes no call costs nothing. */
+    private boolean affordable() {
+        ModelTarget model = target;
+        return model == null || refused || meter.affordable(model.model(), CostProfile::brief, 1) > 0;
     }
 
     private Optional<Company> brief(Company company, @Nullable String city) {

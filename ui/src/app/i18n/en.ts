@@ -2302,6 +2302,7 @@ export const en = {
       refusedNote: `The agent evaluates them; the built-in evaluation tries again after 7 days, with new criteria or after ${EVALUATE_AGAIN}`,
       tokens: 'Tokens and cost',
       total: (cost: string, limit: string | null) => `total ${cost}${limit ? ` of ${limit}` : ''}`,
+      over: (by: string) => `over the limit by ${by}`,
       more: 'More',
       columns: {
         model: 'Model',

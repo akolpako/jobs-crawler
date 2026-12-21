@@ -32,6 +32,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.
 - With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and how many dollars a run may spend. The money limit is a point to stop at, not a hard cap: the last call can take the cost a little over it.
+- The pane of a built-in run shows its money limit and how far the run went over it.
 - A run that stops on a fault of the server gives its cause and says where the server's log is, so you have something to put into an issue.
 - An optional check lets the AI sort out new vacancies by their cards before their texts are downloaded. It is off by default, is switched on per site, needs your API key and has [its own limits](docs/ai.md#card-check-in-the-collect).
 

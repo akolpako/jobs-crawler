@@ -2246,6 +2246,7 @@ export const de: Catalog = {
       tokens: 'Tokens und Kosten',
       total: (cost: string, limit: string | null) =>
         `gesamt ${cost}${limit ? ` von ${limit}` : ''}`,
+      over: (by) => `Limit um ${by} überschritten`,
       more: 'Mehr',
       columns: {
         model: 'Modell',

@@ -1358,7 +1358,7 @@ describe('EvaluatePage', () => {
     expect(pane).toContain('Built-in evaluation, Anthropic');
     expect(pane).toContain('12 taken: 7 passed, 5 filtered');
     expect(pane).toContain('7 taken: 6 rated, 1 rejected by a red flag');
-    expect(pane).toContain('total $0.37');
+    expect(pane).toContain('total $0.37 of $2.00');
     expect(pane).not.toContain('Ended');
     expect(element.querySelector('[pane] h4 small')?.getAttribute('aria-description')).toContain(
       'At the prices of',
@@ -1374,6 +1374,40 @@ describe('EvaluatePage', () => {
         td.getAttribute('data-label'),
       ),
     ).toEqual(['Cost', 'Input', 'Output', 'Cache write', 'Cache read', 'Searches']);
+  });
+
+  const paneOfSpend = (costUsd: number | null, limit: number) =>
+    openRuns(
+      [],
+      [builtInRunOf({}, { limits: { vacanciesPerStage: 100, costUsd: limit }, costUsd })],
+    );
+  const totalText = () => element.querySelector('[pane] h4 small')?.textContent;
+  const overMark = () => element.querySelector('[pane] h4 app-pill');
+
+  it('marks how far a run that has ended went over its money limit', async () => {
+    await paneOfSpend(0.067, 0.01);
+
+    expect(totalText()).toBe('total $0.07 of $0.01');
+    expect(overMark()?.textContent?.trim()).toBe('over the limit by $0.06');
+    expect(overMark()?.querySelector('.pill')?.classList).toContain('warn');
+  });
+
+  it.each([
+    ['half a cent and more over', 0.016, 0.01, 'over the limit by $0.01'],
+    ['less than half a cent over', 0.014, 0.01, undefined],
+    ['under the limit', 0.37, 2, undefined],
+    ['of a run without a money limit', 0.37, 0, undefined],
+    ['of a run nobody can price', null, 2, undefined],
+  ])('marks the spend %s only when it would read above $0.00', async (_, cost, limit, mark) => {
+    await paneOfSpend(cost, limit);
+
+    expect(overMark()?.textContent?.trim()).toBe(mark);
+  });
+
+  it('names no limit in the total of a run without one', async () => {
+    await paneOfSpend(0.37, 0);
+
+    expect(totalText()).toBe('total $0.37');
   });
 
   it('leaves out the columns of tokens and the steps that are zero', async () => {

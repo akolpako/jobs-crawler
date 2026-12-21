@@ -94,9 +94,12 @@ interface UsageColumn {
     }
     @if (builtIn().usage.length > 0) {
       <section>
-        <h4>
+        <h4 class="cost-head">
           {{ w().tokens
           }}<small class="dotted" [appTip]="pricesNote()" tipReach>{{ total() }}</small>
+          @if (over(); as text) {
+            <app-pill class="wrap" [text]="text" tone="warn" />
+          }
         </h4>
         <app-more [label]="w().more">
           <div class="usage-wrap">
@@ -208,6 +211,17 @@ interface UsageColumn {
       .fault-log {
         padding: 0 0 0 28px;
       }
+    }
+    /* The total stays in one piece; on a narrow pane the mark takes the next line whole, from the left edge. */
+    .cost-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 6px;
+    }
+    .cost-head small {
+      margin-left: 0;
+      white-space: nowrap;
     }
     h4 app-status-icon {
       margin-left: 6px;
@@ -396,11 +410,17 @@ export class BuiltInPane {
     if (run.status !== 'failed') return null;
     return builtInFailed(this.t(), this.builtIn().stopReason ?? '', run.errors.at(-1) ?? null);
   });
-  /** `total $0.37`, and the money limit while the run goes. */
+  /** `total $0.37`, and the money limit of a run that has one. */
   protected readonly total = computed(() => {
     const limit = this.builtIn().limits.costUsd;
-    const running = this.run().status === 'running' && limit > 0;
-    return this.w().total(this.cost(), running ? usd(limit) : null);
+    return this.w().total(this.cost(), limit > 0 ? usd(limit) : null);
+  });
+  /** How far the spend went over the money limit, in words; `null` under half a cent, which would read `$0.00`. */
+  protected readonly over = computed(() => {
+    const { costUsd, limits } = this.builtIn();
+    if (costUsd === null || limits.costUsd <= 0) return null;
+    const by = costUsd - limits.costUsd;
+    return by >= 0.005 ? this.w().over(usd(by)) : null;
   });
   protected readonly pricesNote = computed(() => {
     const day = this.pricesAsOf();

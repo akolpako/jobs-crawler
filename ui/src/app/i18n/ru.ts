@@ -2223,6 +2223,7 @@ export const ru: Catalog = {
       refusedNote: `Их оценит агент; встроенная оценка попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}»`,
       tokens: 'Токены и стоимость',
       total: (cost: string, limit: string | null) => `итого ${cost}${limit ? ` из ${limit}` : ''}`,
+      over: (by) => `лимит превышен на ${by}`,
       more: 'Подробнее',
       columns: {
         model: 'Модель',

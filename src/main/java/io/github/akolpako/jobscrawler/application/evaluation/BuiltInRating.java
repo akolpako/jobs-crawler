@@ -297,7 +297,8 @@ final class BuiltInRating {
                         .filter(vacancy -> ids.contains(StageBatches.idOf(vacancy)))
                         .toList(),
                 batch.companies(),
-                batch.places());
+                batch.places(),
+                batch.located());
     }
 
     /**

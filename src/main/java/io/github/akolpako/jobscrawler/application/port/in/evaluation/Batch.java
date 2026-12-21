@@ -3,9 +3,11 @@ package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -17,6 +19,8 @@ import java.util.Objects;
  * @param companies   the stored companies of the vacancies, for the rating agent to see their briefs
  * @param places      the spellings of places a filter batch marks besides its vacancies, held under the same lease;
  *                    a filter batch may hold only these
+ * @param located     what the cities of the vacancies stand for, by vacancy id; a vacancy left out stands for
+ *                    nothing known
  */
 public record Batch(
         String id,
@@ -25,7 +29,8 @@ public record Batch(
         CriteriaVersion criteria,
         List<Vacancy> vacancies,
         List<Company> companies,
-        SpellingBatch places) {
+        SpellingBatch places,
+        Map<String, CityPlaces> located) {
 
     public Batch {
         Objects.requireNonNull(id, "id");
@@ -35,5 +40,11 @@ public record Batch(
         vacancies = List.copyOf(vacancies);
         companies = List.copyOf(companies);
         Objects.requireNonNull(places, "places");
+        located = Map.copyOf(located);
+    }
+
+    /** What the city of a vacancy of this batch stands for. */
+    public CityPlaces placesOf(Vacancy vacancy) {
+        return located.getOrDefault(vacancy.id(), CityPlaces.UNRECOGNISED);
     }
 }

@@ -1,10 +1,12 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -41,7 +43,9 @@ final class FilterPrompt {
         return "The batch to judge. Give a verdict for every vacancy and an answer for every place, then call "
                 + ModelEvaluation.SUBMIT_FILTER + ".\n"
                 + json.writeValueAsString(new BatchJson(
-                        batch.vacancies().stream().map(VacancyJson::from).toList(),
+                        batch.vacancies().stream()
+                                .map(vacancy -> VacancyJson.from(vacancy, batch.placesOf(vacancy)))
+                                .toList(),
                         batch.places().spellings().stream()
                                 .map(SpellingJson::from)
                                 .toList(),
@@ -69,16 +73,18 @@ final class FilterPrompt {
             @Nullable String company,
             String role,
             @Nullable String city,
+            @JsonUnwrapped PromptPlaces location,
             @Nullable LocalDate postedAt,
             AttrsJson attrs,
             @Nullable String text) {
 
-        static VacancyJson from(Vacancy vacancy) {
+        static VacancyJson from(Vacancy vacancy, CityPlaces cityPlaces) {
             return new VacancyJson(
                     Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
                     vacancy.company(),
                     vacancy.role(),
                     vacancy.city(),
+                    PromptPlaces.from(cityPlaces),
                     vacancy.postedAt(),
                     AttrsJson.from(vacancy.attrs()),
                     vacancy.text());

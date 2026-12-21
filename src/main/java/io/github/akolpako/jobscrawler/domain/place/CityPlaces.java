@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /** What the city of a vacancy stands for, as lists and facts show it. */
@@ -61,6 +62,13 @@ public sealed interface CityPlaces {
         public PlacePath {
             Objects.requireNonNull(place, "place");
             above = List.copyOf(above);
+        }
+
+        /** The place of this kind that this one is or stands in, such as the country of a city. */
+        public Optional<Place> ofKind(PlaceKind kind) {
+            return Stream.concat(above.stream(), Stream.of(place))
+                    .filter(part -> part.kind() == kind)
+                    .findFirst();
         }
 
         /** @param upward the place and the places it stands in, from the place up, as {@link PlaceTree#path} gives */

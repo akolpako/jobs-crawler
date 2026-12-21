@@ -46,6 +46,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.LocatedVacanciesFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
@@ -125,7 +126,8 @@ class EvaluationToolsTest {
                 CRITERIA,
                 List.of(VacancyFixture.create().fetched().build()),
                 List.of(),
-                SpellingBatch.NONE);
+                SpellingBatch.NONE,
+                Map.of());
         given(evaluate.nextBatch(EvaluationStage.FILTER, 5, null)).willReturn(Optional.of(batch));
 
         ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5)))
@@ -158,13 +160,40 @@ class EvaluationToolsTest {
                 CRITERIA,
                 List.of(VacancyFixture.create().fetched().build()),
                 List.of(),
-                SpellingBatch.NONE);
+                SpellingBatch.NONE,
+                Map.of());
         given(evaluate.nextBatch(EvaluationStage.FILTER, 5, null)).willReturn(Optional.of(batch));
         given(companies.namesOf(Set.of("company-1"))).willReturn(Map.of("company-1", "Gelbe Post AG"));
 
         ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5)))
                 .containsJson("""
                 {"vacancies": [{"id": "v1", "company": "Gelbe Post AG", "companyId": "company-1"}]}""");
+    }
+
+    @Test
+    void nextBatch_vacancyCities_carryTheRecognisedPlaces() {
+        Batch batch = new Batch(
+                "b1",
+                EvaluationStage.FILTER,
+                LEASED_UNTIL,
+                CRITERIA,
+                LocatedVacanciesFixture.vacancies(),
+                List.of(),
+                SpellingBatch.NONE,
+                LocatedVacanciesFixture.located());
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 5, null)).willReturn(Optional.of(batch));
+
+        ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5)))
+                .containsJson("""
+                {"vacancies": [
+                  {"id": "v-koeniz", "city": "Köniz",
+                   "places": [{"country": "CH", "region": "CH-BE", "city": "Köniz"}]},
+                  {"id": "v-remote", "city": "Remote", "remote": true},
+                  {"id": "v-unrecognised", "city": "Atlantis"}]}""")
+                .hasNothingAt("/vacancies/0/remote")
+                .hasNothingAt("/vacancies/1/places")
+                .hasNothingAt("/vacancies/2/places")
+                .hasNothingAt("/vacancies/2/remote");
     }
 
     @Test
@@ -202,7 +231,8 @@ class EvaluationToolsTest {
                         .withMarks(Mark.of("office"), Mark.other("Start date unclear"))
                         .build()),
                 List.of(company),
-                SpellingBatch.NONE);
+                SpellingBatch.NONE,
+                Map.of());
         given(evaluate.nextBatch(EvaluationStage.RATING, 10, null)).willReturn(Optional.of(batch));
 
         McpCalls.ToolCall call = mcp.call("evaluation_next_batch", Map.of("stage", "rating"));
@@ -248,7 +278,8 @@ class EvaluationToolsTest {
                                 .build(),
                         VacancyFixture.create().withId("v3").passed(3).build()),
                 List.of(),
-                SpellingBatch.NONE);
+                SpellingBatch.NONE,
+                Map.of());
         given(evaluate.nextBatch(EvaluationStage.RATING, 10, null)).willReturn(Optional.of(batch));
 
         McpCalls.ToolCall call = mcp.call("evaluation_next_batch", Map.of("stage", "rating"));
@@ -415,7 +446,8 @@ class EvaluationToolsTest {
                 CRITERIA,
                 List.of(),
                 List.of(),
-                new SpellingBatch(List.of(cham), List.of(switzerland)));
+                new SpellingBatch(List.of(cham), List.of(switzerland)),
+                Map.of());
         given(evaluate.nextBatch(EvaluationStage.FILTER, 10, null)).willReturn(Optional.of(batch));
 
         ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter")))

@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler.application.port.out.evaluation;
 
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -12,6 +14,7 @@ import java.util.Objects;
  * @param guide       how to judge a card
  * @param criteria    the active version; its hard rules and notes are what a card is judged by
  * @param cards       the vacancies to judge, from one to {@value #MAX_CARDS}; their texts are not sent
+ * @param located     what the cities of the cards stand for, by vacancy id; a card left out stands for nothing known
  * @param corrections the earlier answers of this call and why each was not taken, oldest first
  */
 public record CardCall(
@@ -20,6 +23,7 @@ public record CardCall(
         MainLanguage language,
         CriteriaVersion criteria,
         List<Vacancy> cards,
+        Map<String, CityPlaces> located,
         List<ModelCorrection> corrections) {
 
     /** The most cards of one call: a card is short, and a longer list makes the answer slower to repeat. */
@@ -34,6 +38,12 @@ public record CardCall(
         if (cards.isEmpty() || cards.size() > MAX_CARDS) {
             throw new IllegalArgumentException("A card call takes 1 to " + MAX_CARDS + " cards, not " + cards.size());
         }
+        located = Map.copyOf(located);
         corrections = List.copyOf(corrections);
+    }
+
+    /** What the city of a card of this call stands for. */
+    public CityPlaces placesOf(Vacancy card) {
+        return located.getOrDefault(card.id(), CityPlaces.UNRECOGNISED);
     }
 }

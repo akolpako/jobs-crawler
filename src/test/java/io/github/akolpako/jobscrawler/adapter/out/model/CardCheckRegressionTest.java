@@ -91,8 +91,8 @@ class CardCheckRegressionTest {
         for (int index = 0; index < calls; index++) {
             List<Vacancy> batch =
                     cards.subList(index * CardCall.MAX_CARDS, Math.min(cards.size(), (index + 1) * CardCall.MAX_CARDS));
-            CardReply reply =
-                    evaluation.screenCards(new CardCall(target, guide, MainLanguage.EN, criteria, batch, List.of()));
+            CardReply reply = evaluation.screenCards(
+                    new CardCall(target, guide, MainLanguage.EN, criteria, batch, Map.of(), List.of()));
             used = sum(used, reply.usage());
             if (reply instanceof CardReply.Answered answered) {
                 problems.add("batch %d: %d of %d answered, stop %s"

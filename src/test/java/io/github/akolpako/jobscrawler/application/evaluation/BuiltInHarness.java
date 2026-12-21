@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
+import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
@@ -106,6 +107,7 @@ abstract class BuiltInHarness {
                 new EvaluationStores(vacanciesOf, criteria, runs),
                 new CompanyFacts(companies, new FakeApplicationRepository(), calendar),
                 spellingsOf(vacanciesOf),
+                new CityPlacesService(places),
                 clock);
     }
 

@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,8 +22,9 @@ final class CardPrompt {
     static String cards(CardCall call, JsonMapper json) {
         return "The cards to judge. Give a verdict for every card, then call " + ModelEvaluation.SUBMIT_CARD_CHECK
                 + ".\n"
-                + json.writeValueAsString(
-                        new CardsJson(call.cards().stream().map(CardJson::from).toList()));
+                + json.writeValueAsString(new CardsJson(call.cards().stream()
+                        .map(card -> CardJson.from(card, call.placesOf(card)))
+                        .toList()));
     }
 
     private record CardsJson(List<CardJson> cards) {}
@@ -31,15 +34,17 @@ final class CardPrompt {
             String role,
             @Nullable String company,
             @Nullable String city,
+            @JsonUnwrapped PromptPlaces location,
             @Nullable LocalDate postedAt,
             FilterPrompt.AttrsJson attrs) {
 
-        static CardJson from(Vacancy card) {
+        static CardJson from(Vacancy card, CityPlaces cityPlaces) {
             return new CardJson(
                     Objects.requireNonNull(card.id(), "stored vacancy has no id"),
                     card.role(),
                     card.company(),
                     card.city(),
+                    PromptPlaces.from(cityPlaces),
                     card.postedAt(),
                     FilterPrompt.AttrsJson.from(card.attrs()));
         }

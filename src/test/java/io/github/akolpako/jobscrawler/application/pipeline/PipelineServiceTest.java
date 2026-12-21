@@ -49,6 +49,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
+import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
@@ -146,6 +147,7 @@ class PipelineServiceTest {
                     new PlaceStores(places, vacancies, sources),
                     new FakeTownRepository().downloads(places, clock),
                     clock),
+            new CityPlacesService(places),
             clock));
     private final FakeModelKeyRepository modelKeys = new FakeModelKeyRepository();
     private final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();

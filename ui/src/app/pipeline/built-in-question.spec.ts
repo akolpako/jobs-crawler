@@ -55,4 +55,27 @@ describe('builtInQuestion', () => {
       expect(textAtOne(catalog)).not.toContain('$');
     },
   );
+
+  it.each([
+    [
+      'en',
+      en,
+      'Evaluate with Claude (Anthropic), vacancies a step: up to 100? The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 1, for the rating: 1.',
+    ],
+    [
+      'de',
+      de,
+      'Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu 100? Die Stellentexte und Ihre Kriterien gehen an Anthropic. Warten auf den Filter: 1, auf das Rating: 1.',
+    ],
+    [
+      'ru',
+      ru,
+      'Оценить моделью Claude (Anthropic), вакансий на шаг: до 100? Тексты вакансий и ваши критерии уйдут в Anthropic. Ждут фильтра: 1, рейтинга: 1.',
+    ],
+  ])(
+    'says nothing of money when the settings could not be read, in %s',
+    (_language, catalog, text) => {
+      expect(builtInQuestion(catalog.pipeline.builtIn.question, null, ONE_EACH).text).toBe(text);
+    },
+  );
 });

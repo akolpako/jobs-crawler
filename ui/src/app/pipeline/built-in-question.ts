@@ -11,7 +11,8 @@ export interface Queues {
 
 /**
  * The question before a built-in run: up to how many vacancies a step and how much money, that the texts go to the
- * provider, and the queues. Without the settings (they could not be read) the server's defaults stand: 100 and $2.
+ * provider, and the queues. Without the settings (they could not be read) it names the server's default of 100
+ * vacancies and says nothing of money: the user may have set a limit, or none.
  */
 export function builtInQuestion(
   w: Catalog['pipeline']['builtIn']['question'],
@@ -29,4 +30,4 @@ export function builtInQuestion(
 }
 
 const DEFAULT_VACANCIES = 100;
-const DEFAULT_COST = 2;
+const DEFAULT_COST = 0;

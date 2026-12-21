@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
@@ -31,7 +32,8 @@ import java.util.Objects;
  * on them for the filter with the active criteria, so Evaluate lists them under Skipped until a reset. Stored on
  * request only. The run starts two days before now: the server counts the days a refusal holds from the clock, and
  * the Digest names an ended run only on the day it ended, so after a reset the Evaluate tile has no line at all.
- * {@link #seedWithJournal()} adds the journal of the calls that lost them: three attempts of one batch.
+ * {@link #seedWithJournal()} adds the journal of the calls that lost them: three attempts of one batch, the first
+ * with a place not taken, and one call about places alone whose two places were not taken either.
  */
 final class E2eSkipped {
 
@@ -40,6 +42,9 @@ final class E2eSkipped {
     static final String TOO_LONG = "the quote is longer than 300 characters";
     static final String NOT_IN_TEXT = "the quote is not in the text of the vacancy";
     private static final String BATCH = "batch-e2e";
+    private static final String PLACES_BATCH = "batch-e2e-places";
+    /** Stands for a vacancy id the model put where a place's key belongs; fixed, as the screenshots show it. */
+    private static final String FOREIGN_ID = "0123456789abcdef01234567";
 
     private final E2eFilterBatch batch;
     private final VacancyRepository vacancies;
@@ -81,7 +86,7 @@ final class E2eSkipped {
                                 new CallError(senior, CallErrorKind.SERVER_REFUSED, NOT_IN_TEXT)),
                         List.of(),
                         List.of(),
-                        PlacesOutcome.NONE))
+                        new PlacesOutcome(2, 1, List.of(notAnswered("musterlingen")))))
                 .withAnswer("{\"verdicts\":[{\"id\":\"%s\",\"level\":\"strong\"}]}".formatted(junior))
                 .build());
         journal.record(call(run, 2, CallCause.CORRECTION, at.plusSeconds(10))
@@ -100,6 +105,24 @@ final class E2eSkipped {
                 .withOutcome(new CallOutcome(both, 0, List.of(), List.of(), both, List.of(), PlacesOutcome.NONE))
                 .withCorrection(new ModelCorrection("{}", NOT_IN_TEXT))
                 .build());
+        journal.record(call(run, 1, CallCause.FIRST, at.plusSeconds(30))
+                .withBatchId(PLACES_BATCH)
+                .withOutcome(new CallOutcome(
+                        List.of(),
+                        0,
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        new PlacesOutcome(2, 0, List.of(notAnswered("beispielstadt"), notAnswered("testwil am see")))))
+                .build());
+    }
+
+    private static InvalidPart notAnswered(String key) {
+        return new InvalidPart(
+                key,
+                "Place %s: no answer under its key from places[].key; the answers under [%s] are not places of this batch"
+                        .formatted(key, FOREIGN_ID));
     }
 
     private static ModelCallFixture call(Run run, int attempt, CallCause cause, Instant at) {

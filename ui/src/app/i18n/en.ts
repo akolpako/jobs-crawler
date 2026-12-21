@@ -2351,6 +2351,7 @@ export const en = {
         taken: 'this one: taken',
         answer: 'Answer of the model',
         answerGone: 'This answer is no longer kept: answers are kept for 30 days.',
+        placesNotTaken: 'Places not taken',
         retries: 'Retries',
         retriesNote:
           'A call that asked again for several reasons counts under each of them, so the rows do not add up to the number of calls.',

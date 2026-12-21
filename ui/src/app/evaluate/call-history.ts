@@ -1,5 +1,5 @@
 import { usd } from '../api/money';
-import { ModelCall, ModelRetry } from '../api/model-calls';
+import { ModelCall, ModelRetry, WrongPlace } from '../api/model-calls';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { KvPair } from '../shared/kv/kv';
@@ -16,8 +16,17 @@ export interface Attempt {
   readonly answer: string;
   /** What this call said about the vacancy; empty when it said nothing. */
   readonly fate: string;
+  /** The places of the call whose answer was not taken. */
+  readonly places: readonly WrongPlace[];
   /** The answer of the call is still kept and can be read. */
   readonly kept: boolean;
+}
+
+/** A call with places whose answer was not taken. */
+export interface PlacesCall {
+  readonly callId: string;
+  readonly head: string;
+  readonly places: readonly WrongPlace[];
 }
 
 /** The calls of one step that asked about a vacancy, in the order they were made. */
@@ -36,8 +45,25 @@ export function vacancyAttempts(
         ? words.noAnswer(words.failures[call.failure])
         : words.returned(call.returned, call.asked.length, withErrors(call)),
       fate: call.failure ? '' : fate(words, call, vacancyId),
+      places: wrongPlaces(call),
       kept: call.answerUntil !== null,
     }));
+}
+
+/**
+ * The calls with places not taken that stand under no skipped vacancy, in the order they were made: a correction got
+ * their vacancies through, or they asked about places only.
+ *
+ * @param shown the ids of the calls already listed under a vacancy
+ */
+export function otherPlacesCalls(
+  words: Words,
+  calls: readonly ModelCall[],
+  shown: ReadonlySet<string>,
+): readonly PlacesCall[] {
+  return calls
+    .filter((call) => !shown.has(call.id) && wrongPlaces(call).length > 0)
+    .map((call) => ({ callId: call.id, head: head(words, call), places: wrongPlaces(call) }));
 }
 
 /** The retries by step and reason as rows: calls, tokens and cost of each. */
@@ -62,6 +88,10 @@ function head(words: Words, call: ModelCall): string {
   return call.cause === 'first'
     ? words.attempt(call.attempt)
     : `${words.attempt(call.attempt)}, ${words.causes[call.cause]}`;
+}
+
+function wrongPlaces(call: ModelCall): readonly WrongPlace[] {
+  return call.places?.wrong ?? [];
 }
 
 function withErrors(call: ModelCall): number {

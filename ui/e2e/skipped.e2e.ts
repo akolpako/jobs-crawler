@@ -168,6 +168,13 @@ test.describe('Calls that lost the skipped vacancies', () => {
     ]);
     await expect(attempts(pane, 'Senior Backend Engineer')).toHaveCount(3);
     await expect(pane.getByRole('heading', { name: 'Retries' })).toBeVisible();
+    await expect(
+      attempts(pane, 'Junior Java Developer').first().locator('app-wrong-places li'),
+    ).toHaveText(/^musterlingen: Place musterlingen: no answer under its key/);
+    await expect(pane.locator('.places-not-taken app-wrong-places li')).toHaveText([
+      /^beispielstadt: /,
+      /^testwil am see: /,
+    ]);
     await expectAccessible(page, 'app-evaluate-page');
 
     await attempts(pane, 'Junior Java Developer').first().getByText('Answer of the model').click();
@@ -257,6 +264,9 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await expect(attempts(pane, 'Senior Backend Engineer')).toHaveCount(3);
 
       await expect(refused).toHaveScreenshot(`skipped-attempts-${look}.png`);
+      await expect(pane.locator('.places-not-taken')).toHaveScreenshot(
+        `skipped-places-${look}.png`,
+      );
       await expectAccessible(page, 'app-evaluate-page');
     });
 

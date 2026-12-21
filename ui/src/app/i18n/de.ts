@@ -2295,6 +2295,7 @@ export const de: Catalog = {
         taken: 'diese Stelle: übernommen',
         answer: 'Antwort des Modells',
         answerGone: 'Diese Antwort wird nicht mehr aufbewahrt: Antworten bleiben 30 Tage.',
+        placesNotTaken: 'Nicht übernommene Orte',
         retries: 'Wiederholungen',
         retriesNote:
           'Ein Aufruf, der aus mehreren Gründen wiederholt wurde, zählt unter jedem davon; die Zeilen ergeben daher nicht die Zahl der Aufrufe.',

@@ -1684,6 +1684,55 @@ describe('EvaluatePage', () => {
       expect(retriesSection()).toBeUndefined();
     });
 
+    const NO_ANSWER = { key: 'musterlingen', problem: 'no answer under its key' };
+    const PLACES = { asked: 1, answered: 0, wrong: [NO_ANSWER] };
+    const PLACES_ONLY = modelCallOf({ id: 'call-4', asked: [], returned: 0, places: PLACES });
+
+    function placesSection(): Element | null {
+      return element.querySelector('[pane] .places-not-taken');
+    }
+
+    it('names a place not taken under the attempt of a skipped vacancy, and only there', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, {
+        calls: [{ ...FIRST, places: PLACES }],
+        retries: [],
+      });
+
+      expect(flatTexts('[pane] .attempts app-wrong-places li')).toEqual([
+        'musterlingen: no answer under its key',
+      ]);
+      expect(texts('[pane] .attempts .places-label')).toEqual(['Places not taken:']);
+      expect(placesSection()).toBeNull();
+    });
+
+    it('lists the places not taken of a call that stands under no skipped vacancy', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, {
+        calls: [FIRST, PLACES_ONLY],
+        retries: [],
+      });
+
+      expect(placesSection()?.querySelector('h4')?.textContent?.trim()).toBe('Places not taken');
+      expect(texts('[pane] .places-not-taken .calls .head')).toEqual(['Attempt 1']);
+      expect(flatTexts('[pane] .places-not-taken app-wrong-places li')).toEqual([
+        'musterlingen: no answer under its key',
+      ]);
+      expect(element.querySelector('[pane] .attempts app-wrong-places')).toBeNull();
+    });
+
+    it.each([
+      ['without a wrong place', { calls: [FIRST, CORRECTION], retries: [] }],
+      [
+        'without places',
+        { calls: [{ ...FIRST, places: undefined }], retries: [] } as unknown as ModelCalls,
+      ],
+    ])('says nothing about places for calls %s', async (_, journal) => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, journal);
+
+      expect(element.querySelector('[pane] .attempts')).not.toBeNull();
+      expect(element.querySelector('[pane] app-wrong-places')).toBeNull();
+      expect(placesSection()).toBeNull();
+    });
+
     it('says when the journal could not be read, and Retry reads it', async () => {
       await openRuns([], [REFUSED_RUN], PIPELINE, (request) =>
         request.flush(null, { status: 503, statusText: 'Down' }),

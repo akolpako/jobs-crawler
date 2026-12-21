@@ -2,7 +2,8 @@ import { de } from '../i18n/de';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
-import { retryPairs, vacancyAttempts } from './call-history';
+import { ModelCall } from '../api/model-calls';
+import { otherPlacesCalls, retryPairs, vacancyAttempts } from './call-history';
 import { modelCallOf } from './test-data';
 
 const QUOTE_TOO_LONG = 'quote is longer than 300 characters';
@@ -36,6 +37,22 @@ const BROKE_OFF = modelCallOf({
 });
 const RATING = modelCallOf({ id: 'call-4', stage: 'rating', asked: ['vacancy-1'] });
 const CALLS = [FIRST, CORRECTION, BROKE_OFF, RATING];
+const NO_ANSWER = { key: 'musterlingen', problem: 'no answer under its key' };
+const UNKNOWN_PLACE = { key: 'beispielstadt', problem: 'no such place' };
+const WITH_WRONG_PLACES = modelCallOf({
+  id: 'call-5',
+  places: { asked: 3, answered: 1, wrong: [NO_ANSWER, UNKNOWN_PLACE] },
+});
+const PLACES_ONLY = modelCallOf({
+  id: 'call-6',
+  attempt: 2,
+  cause: 'correction',
+  asked: [],
+  returned: 0,
+  accepted: [],
+  places: { asked: 1, answered: 0, wrong: [NO_ANSWER] },
+});
+const WITHOUT_PLACES = { ...modelCallOf(), places: undefined } as unknown as ModelCall;
 const TOKENS = { input: 12400, output: 980, cacheWrite: 0, cacheRead: 0 };
 
 describe('vacancyAttempts', () => {
@@ -46,6 +63,7 @@ describe('vacancyAttempts', () => {
         head: 'Attempt 1',
         answer: 'returned 3 of 3, 1 with errors',
         fate: `this one: wrong shape: ${QUOTE_TOO_LONG}; places: no such place`,
+        places: [],
         kept: true,
       },
       {
@@ -53,6 +71,7 @@ describe('vacancyAttempts', () => {
         head: 'Attempt 2, correction',
         answer: 'returned 0 of 1',
         fate: 'this one: not in the answer',
+        places: [],
         kept: false,
       },
       {
@@ -60,6 +79,7 @@ describe('vacancyAttempts', () => {
         head: 'Attempt 3, correction',
         answer: en.evaluate.runs.history.noAnswer(en.evaluate.runs.history.failures.rate_limited),
         fate: '',
+        places: [],
         kept: true,
       },
     ]);
@@ -71,6 +91,22 @@ describe('vacancyAttempts', () => {
         (attempt) => attempt.fate,
       ),
     ).toEqual(['this one: taken']);
+  });
+
+  it('names the places of a call whose answer was not taken', () => {
+    expect(
+      vacancyAttempts(en.evaluate.runs.history, [WITH_WRONG_PLACES], 'vacancy-1', 'filter').map(
+        (attempt) => attempt.places,
+      ),
+    ).toEqual([[NO_ANSWER, UNKNOWN_PLACE]]);
+  });
+
+  it('names no place for a call without places', () => {
+    expect(
+      vacancyAttempts(en.evaluate.runs.history, [WITHOUT_PLACES], 'vacancy-1', 'filter').map(
+        (attempt) => attempt.places,
+      ),
+    ).toEqual([[]]);
   });
 
   it('has no attempts for a vacancy no call asked about', () => {
@@ -89,7 +125,25 @@ describe('vacancyAttempts', () => {
   ])('speaks %s', (_, catalog, head, answer, fate) => {
     expect(
       vacancyAttempts(catalog.evaluate.runs.history, [CORRECTION], 'vacancy-1', 'filter'),
-    ).toEqual([{ callId: 'call-2', head, answer, fate, kept: false }]);
+    ).toEqual([{ callId: 'call-2', head, answer, fate, places: [], kept: false }]);
+  });
+});
+
+describe('otherPlacesCalls', () => {
+  it('gives the calls with places not taken that no vacancy lists', () => {
+    expect(
+      otherPlacesCalls(
+        en.evaluate.runs.history,
+        [FIRST, WITH_WRONG_PLACES, PLACES_ONLY],
+        new Set(['call-5']),
+      ),
+    ).toEqual([{ callId: 'call-6', head: 'Attempt 2, correction', places: [NO_ANSWER] }]);
+  });
+
+  it('gives nothing for calls without wrong places or without places', () => {
+    expect(otherPlacesCalls(en.evaluate.runs.history, [FIRST, WITHOUT_PLACES], new Set())).toEqual(
+      [],
+    );
   });
 });
 

@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -71,7 +72,8 @@ class CollectServiceCardsTest extends CollectHarness {
 
         private void returnedByUser(String externalId, int dayOfNovember) {
             Vacancy vacancy = waiting(externalId, dayOfNovember);
-            vacancy.rejectByCard(List.of(new RuleBreach("role", vacancy.role(), "Role")), JUDGED_WITH, NOW);
+            vacancy.rejectByCard(
+                    List.of(new RuleBreach("role", vacancy.role(), "Role")), JUDGED_WITH, CityPlaces.UNRECOGNISED, NOW);
             vacancy.returnToEvaluation(Actor.USER, NOW);
             vacancies.update(vacancy);
         }

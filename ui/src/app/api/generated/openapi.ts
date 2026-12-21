@@ -1979,6 +1979,7 @@ export interface components {
         /** @enum {string} */
         readonly FunnelStepKey: "found" | "loaded" | "rated" | "shortlisted" | "applied";
         readonly HardRuleBody: {
+            readonly countries: readonly string[];
             readonly fail: string | null;
             readonly key: string;
             readonly label: string;
@@ -1986,6 +1987,7 @@ export interface components {
             readonly unclear: string | null;
         };
         readonly HardRuleRequest: {
+            readonly countries?: readonly string[] | null;
             readonly fail?: string | null;
             readonly key?: string | null;
             readonly label?: string | null;

@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
@@ -77,7 +78,8 @@ public final class Journey {
         if (vacancy.status() == VacancyStatus.DISCOVERED) {
             fetched();
         }
-        vacancy.acceptFilter(new FilterVerdict(Verdict.PASS, List.of(), List.of()), CRITERIA, step());
+        vacancy.acceptFilter(
+                new FilterVerdict(Verdict.PASS, List.of(), List.of()), CRITERIA, CityPlaces.UNRECOGNISED, step());
         return this;
     }
 
@@ -90,6 +92,7 @@ public final class Journey {
                 new FilterVerdict(
                         Verdict.REJECT, List.of(FilterResultFixture.rule(criterion, "German is a plus")), List.of()),
                 CRITERIA,
+                CityPlaces.UNRECOGNISED,
                 step());
         return this;
     }

@@ -290,6 +290,67 @@ class CriteriaTest {
     }
 
     @Nested
+    class Countries {
+
+        private static HardRule countryRule(String fail, List<String> countries) {
+            return new HardRule("country", "Country", fail, null, null, countries);
+        }
+
+        @Test
+        void hardRule_lowerCaseCodesWithSpacesAndRepeats_keepsThemUpperCaseOnce() {
+            HardRule rule = countryRule("Office outside Switzerland", List.of(" ch", "LI", "CH"));
+
+            assertThat(rule.countries()).containsExactly("CH", "LI");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Switzerland", "CHE", "XX", ""})
+        void hardRule_notAnIsoCode_throws(String code) {
+            assertThatThrownBy(() -> countryRule("Office outside Switzerland", List.of(code)))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageStartingWith("Hard rule 'Country' names a country by its ISO 3166 code");
+        }
+
+        @Test
+        void hardRule_countriesWithoutFail_throws() {
+            assertThatThrownBy(
+                            () -> new HardRule("country", "Country", null, "Country not stated", null, List.of("CH")))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("Hard rule 'Country' names countries only with 'fail'");
+        }
+
+        @Test
+        void hardRule_withoutCountries_hasNone() {
+            HardRule rule = new HardRule("country", "Country", "Office outside Switzerland", null, null);
+
+            assertThat(rule.countries()).isEmpty();
+        }
+
+        static Stream<Arguments> placeCountries() {
+            return Stream.of(
+                    Arguments.of(Set.of("CH"), true),
+                    Arguments.of(Set.of("CH", "LI"), true),
+                    Arguments.of(Set.of("CH", "DE"), false),
+                    Arguments.of(Set.of(), false));
+        }
+
+        @ParameterizedTest
+        @MethodSource("placeCountries")
+        void allowsAll_placeCountries_onlyWhenAllAreListed(Set<String> places, boolean allowed) {
+            HardRule rule = countryRule("Office outside Switzerland", List.of("CH", "LI"));
+
+            assertThat(rule.allowsAll(places)).isEqualTo(allowed);
+        }
+
+        @Test
+        void allowsAll_ruleWithoutCountries_isFalse() {
+            HardRule rule = new HardRule("country", "Country", "Office outside Switzerland", null, null);
+
+            assertThat(rule.allowsAll(Set.of("CH"))).isFalse();
+        }
+    }
+
+    @Nested
     class Keys {
 
         @ParameterizedTest

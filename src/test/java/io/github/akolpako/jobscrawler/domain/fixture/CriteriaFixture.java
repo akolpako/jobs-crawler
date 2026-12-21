@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * The user's criteria in shape, with salary figures left out and the user's trial weights (plus 2, 3, 1, 1, 2; minus
@@ -54,6 +55,21 @@ public final class CriteriaFixture {
 
     public CriteriaFixture withHardRules(HardRule... hardRules) {
         this.hardRules = List.of(hardRules);
+        return this;
+    }
+
+    /** Adds the hard rule {@code country}, which rejects an office outside {@code countries}. */
+    public CriteriaFixture withCountryRule(String... countries) {
+        this.hardRules = Stream.concat(
+                        hardRules.stream(),
+                        Stream.of(new HardRule(
+                                "country",
+                                "Country",
+                                "Office outside the allowed countries",
+                                null,
+                                null,
+                                List.of(countries))))
+                .toList();
         return this;
     }
 

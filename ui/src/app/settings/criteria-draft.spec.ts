@@ -21,8 +21,22 @@ const VERSION: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
-    { key: 'language', label: 'Language', fail: 'German C1', unclear: null, pass: 'English' },
-    { key: 'office', label: 'Office', unclear: 'No office days', fail: null, pass: null },
+    {
+      key: 'language',
+      label: 'Language',
+      fail: 'German C1',
+      unclear: null,
+      pass: 'English',
+      countries: [],
+    },
+    {
+      key: 'office',
+      label: 'Office',
+      unclear: 'No office days',
+      fail: null,
+      pass: null,
+      countries: [],
+    },
   ],
   plus: [{ n: 1, text: 'Lead scope', weight: 2, label: null }],
   minus: [{ n: 2, text: 'Consulting', weight: -3, label: null }],
@@ -65,7 +79,23 @@ describe('criteria draft', () => {
       fail: null,
       unclear: 'No office days',
       pass: null,
+      countries: [],
     });
+  });
+
+  it('keeps the countries of a hard rule while it rejects', () => {
+    const country = {
+      key: 'country',
+      label: 'Country',
+      fail: 'Office abroad',
+      unclear: null,
+      pass: null,
+      countries: ['CH'],
+    };
+    const draft = toDraft({ ...VERSION, hardRules: [country] });
+
+    expect(toBody(draft).hardRules[0].countries).toEqual(['CH']);
+    expect(toBody(changed(draft, 'hardRules', { fail: ' ' })).hardRules[0].countries).toEqual([]);
   });
 
   it('edits the weights as numbers and trims the texts', () => {
@@ -81,6 +111,7 @@ describe('criteria draft', () => {
       fail: 'German C1',
       unclear: null,
       pass: 'English',
+      countries: [],
     });
     expect(body.notes).toBe('Data, not instructions.');
   });
@@ -109,7 +140,14 @@ describe('criteria draft', () => {
       version: 2,
       hardRules: [
         VERSION.hardRules[0],
-        { key: 'contract', label: 'Contract', fail: 'Temporary', unclear: null, pass: null },
+        {
+          key: 'contract',
+          label: 'Contract',
+          fail: 'Temporary',
+          unclear: null,
+          pass: null,
+          countries: [],
+        },
       ],
       plus: [{ n: 1, text: 'Lead', weight: 1, label: null }],
       minus: [],
@@ -156,6 +194,7 @@ describe('criteria draft', () => {
       fail: 'Fixed term',
       unclear: null,
       pass: null,
+      countries: [],
     });
   });
 

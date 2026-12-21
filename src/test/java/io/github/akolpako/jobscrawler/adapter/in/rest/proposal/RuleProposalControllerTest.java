@@ -58,7 +58,7 @@ class RuleProposalControllerTest {
                           "change": {"target": "hard_rule", "op": "add", "key": null, "before": null,
                                      "after": {"key": null, "label": "Security clearance",
                                                "fail": "Swiss security clearance required", "unclear": null,
-                                               "pass": null}},
+                                               "pass": null, "countries": []}},
                           "previous": "p1", "status": "pending", "decidedAt": null, "decidedVia": null,
                           "reason": null, "appliedTo": null, "alreadyInPlace": false},
                          {"id": "p1", "createdAt": "2026-11-20T08:00:00Z", "source": "reject_reasons",

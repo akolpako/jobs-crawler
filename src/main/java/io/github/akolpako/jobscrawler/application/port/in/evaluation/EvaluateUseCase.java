@@ -85,8 +85,8 @@ public interface EvaluateUseCase {
     }
 
     /**
-     * Records verdicts as {@link #submitFilter(String, List)} does, then the answers on spellings of the batch. An
-     * answer on a spelling not held by the batch, or with a wrong path, is dropped with the reason in
+     * Records the answers on spellings of the batch, then the verdicts as {@link #submitFilter(String, List)} does, so
+     * a reject by a city weighs the places the call gives. An answer on a spelling not held by the batch, or with a wrong path, is dropped with the reason in
      * {@link Submitted#places()}; the verdicts stand. A call may carry answers alone. When no vacancy of the batch
      * waits for a verdict after the call, the spellings it still holds and the call did not answer are freed at once
      * and named in

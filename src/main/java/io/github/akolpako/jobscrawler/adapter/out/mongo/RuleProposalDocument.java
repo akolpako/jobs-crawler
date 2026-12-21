@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.proposal.RuleProposal;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleTarget;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleValue;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.bson.Document;
@@ -150,7 +151,8 @@ public record RuleProposalDocument(
                             .append("label", rule.label())
                             .append("fail", rule.fail())
                             .append("unclear", rule.unclear())
-                            .append("pass", rule.pass()));
+                            .append("pass", rule.pass())
+                            .append("countries", rule.countries().isEmpty() ? null : rule.countries()));
                 case RuleValue.ScoredRuleValue rule ->
                     withoutNulls(new Document()
                             .append("n", rule.n())
@@ -189,7 +191,15 @@ public record RuleProposalDocument(
                     Objects.requireNonNull(rule.getString("label"), "label of a hard rule"),
                     rule.getString("fail"),
                     rule.getString("unclear"),
-                    rule.getString("pass"));
+                    rule.getString("pass"),
+                    countries(rule.get("countries")));
+        }
+
+        private static List<String> countries(@Nullable Object stored) {
+            if (stored == null) {
+                return List.of();
+            }
+            return ((List<?>) stored).stream().map(String::valueOf).toList();
         }
 
         private static RuleValue scoredRule(Document rule) {

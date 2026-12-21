@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 public abstract class CriteriaRepositoryContract {
@@ -51,6 +52,18 @@ public abstract class CriteriaRepositoryContract {
         repository().insert(labelled);
 
         assertThat(repository().findActive()).contains(labelled);
+    }
+
+    @Test
+    void insert_countriesOfHardRule_areStored() {
+        CriteriaVersion withCountries = CriteriaFixture.create()
+                .withHardRules(new HardRule(
+                        "country", "Country", "Office outside Switzerland", null, null, List.of("CH", "LI")))
+                .firstVersion(Instant.parse("2026-11-14T10:00:00Z"));
+
+        repository().insert(withCountries);
+
+        assertThat(repository().findActive()).contains(withCountries);
     }
 
     @Test

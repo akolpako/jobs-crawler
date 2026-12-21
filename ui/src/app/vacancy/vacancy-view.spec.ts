@@ -21,7 +21,14 @@ const VERSION: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
-    { key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text', pass: null },
+    {
+      key: 'language',
+      label: 'Language',
+      fail: 'German B2+',
+      unclear: 'German text',
+      pass: null,
+      countries: [],
+    },
   ],
   plus: [
     { n: 1, text: 'Lead scope', weight: 2, label: null },

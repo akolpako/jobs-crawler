@@ -5214,6 +5214,10 @@ components:
     HardRuleBody:
       type: object
       properties:
+        countries:
+          type: array
+          items:
+            type: string
         fail:
           type:
           - string
@@ -5231,6 +5235,7 @@ components:
           - string
           - "null"
       required:
+      - countries
       - fail
       - key
       - label
@@ -5239,6 +5244,12 @@ components:
     HardRuleRequest:
       type: object
       properties:
+        countries:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
         fail:
           type:
           - string

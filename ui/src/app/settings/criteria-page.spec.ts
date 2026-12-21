@@ -16,13 +16,21 @@ const ACTIVE: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
-    { key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null },
+    {
+      key: 'language',
+      label: 'Language',
+      fail: 'German C1',
+      pass: 'English',
+      unclear: null,
+      countries: [],
+    },
     {
       key: 'client',
       label: 'Client',
       unclear: 'Agency without the client',
       fail: null,
       pass: null,
+      countries: [],
     },
   ],
   plus: [

@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.HardRule;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
@@ -28,8 +29,12 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces.PlacePath;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -363,7 +368,8 @@ class VacancyTest {
         void acceptFilter_pass_isPassedByAgent() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            vacancy.acceptFilter(new FilterVerdict(Verdict.PASS, List.of(), List.of()), CRITERIA, LATER);
+            vacancy.acceptFilter(
+                    new FilterVerdict(Verdict.PASS, List.of(), List.of()), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasLastChange(LATER, VacancyStatus.FETCHED, VacancyStatus.PASSED, Actor.AGENT);
@@ -377,6 +383,7 @@ class VacancyTest {
                     new FilterVerdict(
                             Verdict.PASS, List.of(), List.of(Mark.of("office"), Mark.other("Team in Zurich or Bern?"))),
                     CRITERIA,
+                    CityPlaces.UNRECOGNISED,
                     LATER);
 
             assertThat(vacancy.evaluation())
@@ -396,6 +403,7 @@ class VacancyTest {
             vacancy.acceptFilter(
                     reject(FilterResultFixture.rule("language", "Fliessend Deutsch (C1)", "German C1")),
                     CRITERIA,
+                    CityPlaces.UNRECOGNISED,
                     LATER);
 
             VacancyAssert.assertThat(vacancy)
@@ -411,7 +419,8 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            vacancy.acceptFilter(reject("language", "fliessend  deutsch (C1)"), CRITERIA, LATER);
+            vacancy.acceptFilter(
+                    reject("language", "fliessend  deutsch (C1)"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.FILTERED)
@@ -426,7 +435,8 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            vacancy.acceptFilter(reject("language", "Fliessend Deutsch (C1)"), CRITERIA, LATER);
+            vacancy.acceptFilter(
+                    reject("language", "Fliessend Deutsch (C1)"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasLastChange(
@@ -437,7 +447,7 @@ class VacancyTest {
         void acceptFilter_rejectWithQuoteNotInText_recordsNoRuleInHistory() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            vacancy.acceptFilter(reject("language", "German C1 required"), CRITERIA, LATER);
+            vacancy.acceptFilter(reject("language", "German C1 required"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasLastChange(LATER, VacancyStatus.FETCHED, VacancyStatus.PASSED, Actor.AGENT);
@@ -447,7 +457,7 @@ class VacancyTest {
         void acceptFilter_rejectWithQuoteNotInText_passesFlaggedKeepingClaim() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            vacancy.acceptFilter(reject("language", "German C1 required"), CRITERIA, LATER);
+            vacancy.acceptFilter(reject("language", "German C1 required"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.PASSED)
@@ -463,7 +473,7 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            vacancy.acceptFilter(reject("level", "12 months contract"), CRITERIA, LATER);
+            vacancy.acceptFilter(reject("level", "12 months contract"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
         }
@@ -472,7 +482,7 @@ class VacancyTest {
         void acceptFilter_rejectQuotingCity_isFiltered() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            vacancy.acceptFilter(reject("language", "bern"), CRITERIA, LATER);
+            vacancy.acceptFilter(reject("language", "bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
         }
@@ -484,7 +494,7 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            vacancy.acceptFilter(reject("role", "Example Defence"), CRITERIA, LATER);
+            vacancy.acceptFilter(reject("role", "Example Defence"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
         }
@@ -494,7 +504,7 @@ class VacancyTest {
             Vacancy vacancy =
                     VacancyFixture.create().withText(TWO_RULES_TEXT).fetched().build();
 
-            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, LATER);
+            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.FILTERED)
@@ -508,7 +518,7 @@ class VacancyTest {
             Vacancy vacancy =
                     VacancyFixture.create().withText(TWO_RULES_TEXT).fetched().build();
 
-            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, LATER);
+            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasLastChange(
@@ -526,7 +536,7 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, LATER);
+            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.FILTERED)
@@ -539,7 +549,7 @@ class VacancyTest {
         void acceptFilter_noQuoteOfTwoInText_passesFlaggedKeepingBoth() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, LATER);
+            vacancy.acceptFilter(reject(LANGUAGE_RULE, LEVEL_RULE), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.PASSED)
@@ -556,6 +566,7 @@ class VacancyTest {
             assertThatThrownBy(() -> vacancy.acceptFilter(
                             reject(LANGUAGE_RULE, FilterResultFixture.rule("salary", "12 months contract")),
                             CRITERIA,
+                            CityPlaces.UNRECOGNISED,
                             LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageStartingWith("Unknown hard rule: salary");
@@ -566,7 +577,8 @@ class VacancyTest {
         void acceptFilter_unknownCriterion_throws() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            assertThatThrownBy(() -> vacancy.acceptFilter(reject("salary", "German"), CRITERIA, LATER))
+            assertThatThrownBy(() ->
+                            vacancy.acceptFilter(reject("salary", "German"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageStartingWith("Unknown hard rule: salary");
         }
@@ -578,7 +590,8 @@ class VacancyTest {
                     .fetched()
                     .build();
 
-            assertThatThrownBy(() -> vacancy.acceptFilter(reject("office", "Hybrid"), CRITERIA, LATER))
+            assertThatThrownBy(() ->
+                            vacancy.acceptFilter(reject("office", "Hybrid"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageStartingWith("Unknown hard rule: office");
         }
@@ -588,7 +601,7 @@ class VacancyTest {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
             FilterVerdict verdict = new FilterVerdict(Verdict.PASS, List.of(), List.of(Mark.of("already_applied")));
 
-            assertThatThrownBy(() -> vacancy.acceptFilter(verdict, CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.acceptFilter(verdict, CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageStartingWith("Unknown marks: [already_applied]");
         }
@@ -598,7 +611,7 @@ class VacancyTest {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
             FilterVerdict verdict = new FilterVerdict(Verdict.PASS, List.of(), List.of());
 
-            assertThatThrownBy(() -> vacancy.acceptFilter(verdict, CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.acceptFilter(verdict, CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
         }
     }
@@ -797,7 +810,11 @@ class VacancyTest {
                     .passed(1)
                     .build();
 
-            vacancy.rejectAtRating(new RatingRejection("role", "Stack: Python, Django, FastAPI."), CRITERIA, LATER);
+            vacancy.rejectAtRating(
+                    new RatingRejection("role", "Stack: Python, Django, FastAPI."),
+                    CRITERIA,
+                    CityPlaces.UNRECOGNISED,
+                    LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.FILTERED)
@@ -810,7 +827,8 @@ class VacancyTest {
         void rejectAtRating_withFound_keepsItInTheFilter() {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
 
-            vacancy.rejectAtRating(new RatingRejection("role", "Bern", "Office in Bern"), CRITERIA, LATER);
+            vacancy.rejectAtRating(
+                    new RatingRejection("role", "Bern", "Office in Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .evaluation()
@@ -822,7 +840,7 @@ class VacancyTest {
         void rejectAtRating_quoteInCity_isFiltered() {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
 
-            vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, LATER);
+            vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
         }
@@ -835,7 +853,8 @@ class VacancyTest {
                     .withFlags("quote_not_found")
                     .build();
 
-            vacancy.rejectAtRating(new RatingRejection("role", "payment systems in Java"), CRITERIA, LATER);
+            vacancy.rejectAtRating(
+                    new RatingRejection("role", "payment systems in Java"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             VacancyAssert.assertThat(vacancy)
                     .evaluation()
@@ -848,8 +867,8 @@ class VacancyTest {
         void rejectAtRating_quoteNotInVacancy_throws() {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
 
-            assertThatThrownBy(
-                            () -> vacancy.rejectAtRating(new RatingRejection("role", "Python only"), CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("role", "Python only"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageContaining("not in the text, role, city or company");
         }
@@ -858,7 +877,8 @@ class VacancyTest {
         void rejectAtRating_unknownCriterion_throws() {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
 
-            assertThatThrownBy(() -> vacancy.rejectAtRating(new RatingRejection("salary", "Bern"), CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("salary", "Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class);
         }
 
@@ -866,7 +886,8 @@ class VacancyTest {
         void rejectAtRating_filteredWithOtherCriteriaVersion_throws() {
             Vacancy vacancy = VacancyFixture.create().passed(2).build();
 
-            assertThatThrownBy(() -> vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("role", "Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
         }
 
@@ -874,14 +895,15 @@ class VacancyTest {
         void rejectAtRating_notPassed_throws() {
             Vacancy vacancy = VacancyFixture.create().fetched().build();
 
-            assertThatThrownBy(() -> vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("role", "Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
         }
 
         @Test
         void returnToEvaluation_rejectedAtRating_isFetchedAgain() {
             Vacancy vacancy = VacancyFixture.create().passed(1).build();
-            vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, LATER);
+            vacancy.rejectAtRating(new RatingRejection("role", "Bern"), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             vacancy.returnToEvaluation(Actor.USER, LATER);
 
@@ -1041,7 +1063,7 @@ class VacancyTest {
         void rejectByCard_quoteOnCard_isFilteredWithoutText() {
             Vacancy vacancy = VacancyFixture.create().build();
 
-            boolean rejected = vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, LATER);
+            boolean rejected = vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             assertThat(rejected).isTrue();
             VacancyAssert.assertThat(vacancy)
@@ -1054,7 +1076,7 @@ class VacancyTest {
         void rejectByCard_someQuotesOffCard_keepsThemUnconfirmed() {
             Vacancy vacancy = VacancyFixture.create().build();
 
-            vacancy.rejectByCard(List.of(OFF_THE_CARD, ON_THE_CARD), CRITERIA, LATER);
+            vacancy.rejectByCard(List.of(OFF_THE_CARD, ON_THE_CARD), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             assertThat(vacancy.evaluation().findFilter())
                     .contains(FilterResult.rejectedByCard(List.of(ON_THE_CARD), List.of(OFF_THE_CARD)));
@@ -1064,7 +1086,7 @@ class VacancyTest {
         void rejectByCard_noQuoteOnCard_waitsBehindTheOthers() {
             Vacancy vacancy = VacancyFixture.create().build();
 
-            boolean rejected = vacancy.rejectByCard(List.of(OFF_THE_CARD), CRITERIA, LATER);
+            boolean rejected = vacancy.rejectByCard(List.of(OFF_THE_CARD), CRITERIA, CityPlaces.UNRECOGNISED, LATER);
 
             assertThat(rejected).isFalse();
             VacancyAssert.assertThat(vacancy)
@@ -1078,7 +1100,7 @@ class VacancyTest {
             Vacancy vacancy = VacancyFixture.create().build();
             List<RuleBreach> rules = List.of(new RuleBreach("unknown", "Software Engineer", "Unknown"));
 
-            assertThatThrownBy(() -> vacancy.rejectByCard(rules, CRITERIA, LATER))
+            assertThatThrownBy(() -> vacancy.rejectByCard(rules, CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(InvalidValueException.class);
         }
 
@@ -1088,8 +1110,235 @@ class VacancyTest {
                     .withCardMark(new CardMark.UserReturned(DISCOVERED_AT))
                     .build();
 
-            assertThatThrownBy(() -> vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, LATER))
+            assertThatThrownBy(
+                            () -> vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, CityPlaces.UNRECOGNISED, LATER))
                     .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
+    class PlaceInAllowedCountry {
+
+        private static final String KONIZ = "Köniz";
+        private static final String MUNICH_OFFICE = "office in Munich";
+        private static final HardRule COUNTRY_IN_CH =
+                new HardRule("country", "Country", "Office outside Switzerland", null, null, List.of("CH"));
+        private static final HardRule COUNTRY_WITHOUT_COUNTRIES =
+                new HardRule("country", "Country", "Office outside Switzerland", null, null);
+        private static final HardRule ROLE = new HardRule("role", "Role", "Pure management, frontend, QA", null, null);
+        private static final CriteriaVersion COUNTRY_CRITERIA =
+                CriteriaFixture.create().withHardRules(COUNTRY_IN_CH, ROLE).firstVersion(LATER);
+        private static final CriteriaVersion FREE_TEXT_CRITERIA = CriteriaFixture.create()
+                .withHardRules(COUNTRY_WITHOUT_COUNTRIES, ROLE)
+                .firstVersion(LATER);
+        private static final Place SWITZERLAND = PlaceFixture.country().build();
+        private static final Place GERMANY = PlaceFixture.country()
+                .withId("place-de")
+                .withCode("DE")
+                .withName("Germany")
+                .build();
+        private static final PlacePath KONIZ_IN_CH = new PlacePath(
+                PlaceFixture.city()
+                        .withId("place-koniz")
+                        .withName(KONIZ)
+                        .withParentId(PlaceFixture.SWITZERLAND)
+                        .build(),
+                List.of(SWITZERLAND));
+        private static final PlacePath MUNICH_IN_DE = new PlacePath(
+                PlaceFixture.city()
+                        .withId("place-munich")
+                        .withName("Munich")
+                        .withParentId("place-de")
+                        .build(),
+                List.of(GERMANY));
+        private static final PlacePath CITY_OF_A_GONE_PARENT = new PlacePath(
+                PlaceFixture.city()
+                        .withId("place-somewhere")
+                        .withName("Somewhere")
+                        .withParentId("place-gone")
+                        .build(),
+                List.of());
+        private static final CityPlaces IN_CH = new CityPlaces.Located(List.of(KONIZ_IN_CH));
+        private static final RuleBreach COUNTRY_BY_CITY = FilterResultFixture.rule("country", KONIZ);
+        private static final RuleBreach COUNTRY_BY_TEXT = FilterResultFixture.rule("country", MUNICH_OFFICE);
+        private static final RuleBreach ROLE_BY_TEXT = FilterResultFixture.rule("role", "Team lead without code");
+
+        static Stream<CityPlaces> placesNotAllInCountries() {
+            return Stream.of(
+                    new CityPlaces.Located(List.of(MUNICH_IN_DE)),
+                    CityPlaces.UNRECOGNISED,
+                    new CityPlaces.Remote("remote"),
+                    new CityPlaces.Located(List.of(KONIZ_IN_CH, MUNICH_IN_DE)),
+                    new CityPlaces.Located(List.of(CITY_OF_A_GONE_PARENT)));
+        }
+
+        private static Vacancy fetchedInKoniz() {
+            return VacancyFixture.create()
+                    .withCity(KONIZ)
+                    .withText("Team lead without code, " + MUNICH_OFFICE + " twice a month.")
+                    .fetched()
+                    .build();
+        }
+
+        private static Vacancy passedInKoniz() {
+            return VacancyFixture.create()
+                    .withCity(KONIZ)
+                    .withText("Team lead without code, " + MUNICH_OFFICE + " twice a month.")
+                    .passed(1)
+                    .build();
+        }
+
+        private static Vacancy cardInKoniz() {
+            return VacancyFixture.create()
+                    .withCity(KONIZ)
+                    .withRole("Team lead without code, " + MUNICH_OFFICE)
+                    .build();
+        }
+
+        private static FilterVerdict reject(RuleBreach... rules) {
+            return new FilterVerdict(Verdict.REJECT, List.of(rules), List.of());
+        }
+
+        @Test
+        void acceptFilter_cityQuoteAllPlacesInCountries_passesFlagged() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_CITY), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.PASSED)
+                    .evaluation()
+                    .hasFilter(FilterResultFixture.passedUnconfirmed(COUNTRY_BY_CITY))
+                    .hasFlags("place_in_allowed_country");
+        }
+
+        @Test
+        void acceptFilter_quoteFromText_isFiltered() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_TEXT), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @ParameterizedTest
+        @MethodSource("placesNotAllInCountries")
+        void acceptFilter_cityQuotePlacesNotAllInCountries_isFiltered(CityPlaces places) {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_CITY), COUNTRY_CRITERIA, places, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
+        void acceptFilter_ruleWithoutCountries_isFiltered() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_CITY), FREE_TEXT_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
+        void acceptFilter_otherRuleConfirmed_isFilteredKeepingCountryUnconfirmed() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_CITY, ROLE_BY_TEXT), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.FILTERED)
+                    .evaluation()
+                    .hasFilter(FilterResultFixture.rejected(List.of(ROLE_BY_TEXT), List.of(COUNTRY_BY_CITY)))
+                    .hasFlags();
+        }
+
+        @Test
+        void rejectAtRating_cityQuoteAllPlacesInCountries_throws() {
+            Vacancy vacancy = passedInKoniz();
+
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("country", KONIZ), COUNTRY_CRITERIA, IN_CH, LATER))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageContaining("rate the vacancy");
+        }
+
+        @Test
+        void rejectAtRating_quoteFromText_isFiltered() {
+            Vacancy vacancy = passedInKoniz();
+
+            vacancy.rejectAtRating(new RatingRejection("country", MUNICH_OFFICE), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @ParameterizedTest
+        @MethodSource("placesNotAllInCountries")
+        void rejectAtRating_cityQuotePlacesNotAllInCountries_isFiltered(CityPlaces places) {
+            Vacancy vacancy = passedInKoniz();
+
+            vacancy.rejectAtRating(new RatingRejection("country", KONIZ), COUNTRY_CRITERIA, places, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
+        void rejectAtRating_ruleWithoutCountries_isFiltered() {
+            Vacancy vacancy = passedInKoniz();
+
+            vacancy.rejectAtRating(new RatingRejection("country", KONIZ), FREE_TEXT_CRITERIA, IN_CH, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
+        void rejectByCard_cityQuoteAllPlacesInCountries_waitsForText() {
+            Vacancy vacancy = cardInKoniz();
+
+            boolean rejected = vacancy.rejectByCard(List.of(COUNTRY_BY_CITY), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            assertThat(rejected).isFalse();
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.DISCOVERED)
+                    .hasCardMark(new CardMark.Judged(CardAdvice.LATER, 1, LATER));
+        }
+
+        @Test
+        void rejectByCard_quoteFromRole_isFiltered() {
+            Vacancy vacancy = cardInKoniz();
+
+            boolean rejected = vacancy.rejectByCard(List.of(COUNTRY_BY_TEXT), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            assertThat(rejected).isTrue();
+        }
+
+        @ParameterizedTest
+        @MethodSource("placesNotAllInCountries")
+        void rejectByCard_cityQuotePlacesNotAllInCountries_isFiltered(CityPlaces places) {
+            Vacancy vacancy = cardInKoniz();
+
+            boolean rejected = vacancy.rejectByCard(List.of(COUNTRY_BY_CITY), COUNTRY_CRITERIA, places, LATER);
+
+            assertThat(rejected).isTrue();
+        }
+
+        @Test
+        void rejectByCard_ruleWithoutCountries_isFiltered() {
+            Vacancy vacancy = cardInKoniz();
+
+            boolean rejected = vacancy.rejectByCard(List.of(COUNTRY_BY_CITY), FREE_TEXT_CRITERIA, IN_CH, LATER);
+
+            assertThat(rejected).isTrue();
+        }
+
+        @Test
+        void rejectByCard_otherRuleConfirmed_isFilteredKeepingCountryUnconfirmed() {
+            Vacancy vacancy = cardInKoniz();
+
+            vacancy.rejectByCard(List.of(COUNTRY_BY_CITY, ROLE_BY_TEXT), COUNTRY_CRITERIA, IN_CH, LATER);
+
+            assertThat(vacancy.evaluation().findFilter())
+                    .contains(FilterResult.rejectedByCard(List.of(ROLE_BY_TEXT), List.of(COUNTRY_BY_CITY)));
         }
     }
 

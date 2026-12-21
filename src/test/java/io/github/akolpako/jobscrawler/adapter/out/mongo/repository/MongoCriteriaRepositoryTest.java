@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRe
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import java.time.Instant;
+import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,5 +61,27 @@ class MongoCriteriaRepositoryTest extends CriteriaRepositoryContract {
         assertThatThrownBy(repository::findActive)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("Criteria version 1 has no hardRules");
+    }
+
+    @Test
+    void findActive_hardRuleSavedBeforeCountries_readsThemEmpty() {
+        mongo.insert(Document.parse("""
+                {"_id": 1, "createdAt": {"$date": "2026-11-14T10:00:00Z"},
+                 "hardRules": [{"key": "country", "label": "Country", "fail": "Office outside Switzerland"}],
+                 "plus": [{"n": 1, "text": "Lead scope", "weight": 1}],
+                 "minus": [{"n": 1, "text": "Consulting", "weight": -1}],
+                 "notes": ""}"""), CriteriaDocument.COLLECTION);
+
+        assertThat(repository.findActive())
+                .get()
+                .extracting(version -> version.criteria().hardRules().getFirst().countries())
+                .isEqualTo(List.of());
+    }
+
+    @Test
+    void insert_hardRuleWithoutCountries_storesNoCountries() {
+        repository.insert(VERSION);
+
+        documents.assertThat(CriteriaDocument.COLLECTION, 1).hasNoFields("hardRules[0].countries");
     }
 }

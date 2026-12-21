@@ -38,6 +38,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PairSignalsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -697,7 +698,10 @@ final class E2eData {
                 company.id(),
                 DISCOVERED_AT));
         discovered.rejectByCard(
-                List.of(rule), CriteriaFixture.create().firstVersion(DISCOVERED_AT), DISCOVERED_AT.plusSeconds(60));
+                List.of(rule),
+                CriteriaFixture.create().firstVersion(DISCOVERED_AT),
+                CityPlaces.UNRECOGNISED,
+                DISCOVERED_AT.plusSeconds(60));
         vacancies.update(discovered);
     }
 

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +31,23 @@ public sealed interface CityPlaces {
         }
         Optional<String> key = PlaceKey.of(city).filter(remoteKeys::contains);
         return key.<CityPlaces>map(Remote::new).orElse(UNRECOGNISED);
+    }
+
+    /**
+     * The ISO codes of the countries the places lie in; empty when the city names no place or one of its places lies
+     * in no country, so that nothing is known to lie inside a country.
+     */
+    default Set<String> countries() {
+        if (!(this instanceof Located located)) {
+            return Set.of();
+        }
+        List<Optional<String>> codes = located.places().stream()
+                .map(path -> path.ofKind(PlaceKind.COUNTRY).map(Place::code))
+                .toList();
+        if (codes.stream().anyMatch(Optional::isEmpty)) {
+            return Set.of();
+        }
+        return codes.stream().map(Optional::orElseThrow).collect(Collectors.toUnmodifiableSet());
     }
 
     /** The places the spelling of the city names, in its order. */

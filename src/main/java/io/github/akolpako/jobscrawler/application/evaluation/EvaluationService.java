@@ -203,24 +203,28 @@ public class EvaluationService implements EvaluateUseCase {
         if (verdicts.isEmpty() && places.isEmpty() && refusedPlaces.isEmpty()) {
             throw new InvalidValueException(EvaluationServiceRefusal.NOTHING_SUBMITTED.with());
         }
-        Submitted submitted = verdicts.isEmpty()
-                ? placesOnly(batchId)
-                : submit(
-                        batchId,
-                        by,
-                        verdicts,
-                        new Verdicts<>(
-                                EvaluationStage.FILTER,
-                                FilterSubmission::vacancyId,
-                                (vacancy, submission, active, now) -> {
-                                    vacancy.requireRole(submission.role());
-                                    vacancy.acceptFilter(submission.verdict(), active, by, now);
-                                }));
+        @Nullable Submitted checked = verdicts.isEmpty() ? placesOnly(batchId) : null;
         List<SpellingOutcome> answered = places.isEmpty() ? List.of() : spellings.answer(batchId, places);
+        Submitted submitted = checked != null ? checked : filterVerdicts(batchId, verdicts, by);
         List<String> unanswered = submitted.pending() == 0
                 ? spellings.releaseExcept(batchId, answeredKeys(places, refusedPlaces))
                 : List.of();
         return new Submitted(submitted.accepted(), submitted.skipped(), submitted.pending(), answered, unanswered);
+    }
+
+    /** Taken after the call's place answers, so a reject by a city weighs the places just given. */
+    private Submitted filterVerdicts(String batchId, List<FilterSubmission> verdicts, Actor by) {
+        return submit(
+                batchId,
+                by,
+                verdicts,
+                new Verdicts<>(
+                        EvaluationStage.FILTER,
+                        FilterSubmission::vacancyId,
+                        (vacancy, submission, active, city, now) -> {
+                            vacancy.requireRole(submission.role());
+                            vacancy.acceptFilter(submission.verdict(), active, city, by, now);
+                        }));
     }
 
     private static Set<String> answeredKeys(List<SpellingAnswer> places, Set<String> refusedPlaces) {
@@ -275,16 +279,17 @@ public class EvaluationService implements EvaluateUseCase {
                 new Verdicts<>(
                         EvaluationStage.RATING,
                         RatingSubmission::vacancyId,
-                        (vacancy, submission, active, now) -> applyRating(vacancy, submission, active, by, now)));
+                        (vacancy, submission, active, city, now) -> {
+                            RatingRejection rejection = submission.rejection();
+                            if (rejection == null) {
+                                rate(vacancy, submission, active, by, now);
+                            } else {
+                                vacancy.rejectAtRating(rejection, active, city, by, now);
+                            }
+                        }));
     }
 
-    private void applyRating(
-            Vacancy vacancy, RatingSubmission submission, CriteriaVersion active, Actor by, Instant now) {
-        RatingRejection rejection = submission.rejection();
-        if (rejection != null) {
-            vacancy.rejectAtRating(rejection, active, by, now);
-            return;
-        }
+    private void rate(Vacancy vacancy, RatingSubmission submission, CriteriaVersion active, Actor by, Instant now) {
         RatingVerdict verdict = Objects.requireNonNull(submission.verdict(), "a rating without rejection");
         Company company = companies.of(vacancy);
         vacancy.rate(verdict, active, companies.flags(company), by, now);
@@ -299,7 +304,10 @@ public class EvaluationService implements EvaluateUseCase {
         List<Vacancy> members = liveMembers(batchId, stage, now);
         CriteriaVersion active = criteriaOf(batchId, stage, members, now);
         requireInBatch(submissions.stream().map(verdicts.vacancyId()).toList(), idsOf(members));
-        Set<String> filteredOut = checkAll(submissions, verdicts, active, now);
+        Map<String, CityPlaces> places =
+                cities.placesOf(members.stream().map(VacancyCity::of).toList());
+        Judged judged = new Judged(active, places, now);
+        Set<String> filteredOut = checkAll(submissions, verdicts, judged);
 
         Tally expected = expectedToStore(submissions, verdicts, members, filteredOut);
         Run counted = expected.submitted() == 0
@@ -312,7 +320,7 @@ public class EvaluationService implements EvaluateUseCase {
         List<Vacancy> accepted = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (S submission : submissions) {
-            Vacancy stored = store(batchId, submission, verdicts, active, now);
+            Vacancy stored = store(batchId, submission, verdicts, judged);
             if (stored == null) {
                 skipped.add(verdicts.vacancyId().apply(submission));
             } else {
@@ -408,7 +416,7 @@ public class EvaluationService implements EvaluateUseCase {
      *
      * @return the ids of the vacancies whose verdict filters them out
      */
-    private <S> Set<String> checkAll(List<S> submissions, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+    private <S> Set<String> checkAll(List<S> submissions, Verdicts<S> verdicts, Judged judged) {
         Set<String> filteredOut = new HashSet<>();
         for (S submission : submissions) {
             String id = verdicts.vacancyId().apply(submission);
@@ -417,7 +425,7 @@ public class EvaluationService implements EvaluateUseCase {
                 continue;
             }
             try {
-                verdicts.verdict().apply(copy, submission, active, now);
+                judged.apply(verdicts, copy, submission);
             } catch (InvalidValueException e) {
                 throw new InvalidValueException(EvaluationServiceRefusal.VACANCY_REFUSED.with(id, e.message()), e);
             }
@@ -433,8 +441,7 @@ public class EvaluationService implements EvaluateUseCase {
      *
      * @return {@code null} when the vacancy is gone, no longer leased to the batch or left the stage's queue
      */
-    private <S> @Nullable Vacancy store(
-            String batchId, S submission, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+    private <S> @Nullable Vacancy store(String batchId, S submission, Verdicts<S> verdicts, Judged judged) {
         String id = verdicts.vacancyId().apply(submission);
         return OptimisticRetry.call(() -> {
             Vacancy vacancy = vacancies.findById(id).orElse(null);
@@ -446,7 +453,7 @@ public class EvaluationService implements EvaluateUseCase {
                 vacancies.update(vacancy);
                 return null;
             }
-            verdicts.verdict().apply(vacancy, submission, active, now);
+            judged.apply(verdicts, vacancy, submission);
             return vacancies.update(vacancy);
         });
     }
@@ -582,6 +589,15 @@ public class EvaluationService implements EvaluateUseCase {
     @FunctionalInterface
     private interface Verdict<S> {
 
-        void apply(Vacancy vacancy, S submission, CriteriaVersion active, Instant now);
+        void apply(Vacancy vacancy, S submission, CriteriaVersion active, CityPlaces city, Instant now);
+    }
+
+    /** What the verdicts of one call are applied with: the active criteria, the places of the batch and the time. */
+    private record Judged(CriteriaVersion active, Map<String, CityPlaces> places, Instant now) {
+
+        <S> void apply(Verdicts<S> verdicts, Vacancy vacancy, S submission) {
+            CityPlaces city = places.getOrDefault(idOf(vacancy), CityPlaces.UNRECOGNISED);
+            verdicts.verdict().apply(vacancy, submission, active, city, now);
+        }
     }
 }

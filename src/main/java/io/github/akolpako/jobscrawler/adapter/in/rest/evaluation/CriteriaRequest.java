@@ -56,7 +56,9 @@ record CriteriaRequest(
                 key = Criteria.HardRule.keyFor(label, taken);
                 taken.add(key);
             }
-            result.add(new Criteria.HardRule(key, label, rule.fail(), rule.unclear(), rule.pass()));
+            List<String> countries = rule.countries();
+            result.add(new Criteria.HardRule(
+                    key, label, rule.fail(), rule.unclear(), rule.pass(), countries == null ? List.of() : countries));
         }
         return result;
     }

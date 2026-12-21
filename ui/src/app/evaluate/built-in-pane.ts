@@ -17,8 +17,9 @@ import { AttentionList } from '../digest/attention/attention';
 import { builtInFailed } from '../digest/attention-view';
 import { StageAct } from '../shell/stage/stage-view';
 import { BuiltInRun, builtInFacts, builtInSteps, tokens } from './built-in-run';
-import { retryPairs, vacancyAttempts } from './call-history';
+import { otherPlacesCalls, retryPairs, vacancyAttempts } from './call-history';
 import { ModelAnswer } from './model-answer';
+import { WrongPlaces } from './wrong-places';
 
 type Usage = BuiltInRun['usage'][number];
 
@@ -34,9 +35,9 @@ interface UsageColumn {
 /**
  * The pane of a built-in run: Stop while it goes, a failure as one sentence with the button of the fix, who ran it
  * with which models and why it ended when that is not the plain end, the steps that took something, the total cost
- * with the tokens by model under More, the calls the run asked again by reason, and the vacancies it skipped (links)
- * with what each call to the model said about them. The part from the retries on waits for the journal of calls,
- * so nothing moves once it is drawn.
+ * with the tokens by model under More, the calls the run asked again by reason, the places not taken in calls that
+ * stand under no skipped vacancy, and the vacancies it skipped (links) with what each call to the model said about
+ * them. The part from the retries on waits for the journal of calls, so nothing moves once it is drawn.
  */
 @Component({
   selector: 'app-built-in-pane',
@@ -51,6 +52,7 @@ interface UsageColumn {
     WriteControl,
     LoadProblem,
     ModelAnswer,
+    WrongPlaces,
   ],
   template: `
     <div class="screen-head">
@@ -79,7 +81,9 @@ interface UsageColumn {
       <section>
         <app-attention [items]="[item]" [busy]="busy()" (acted)="acted.emit($event)" />
         @if (builtIn().stopReason === 'fault') {
-          <p class="fault-log">{{ w().faultLog }} <code>{{ logCommand }}</code></p>
+          <p class="fault-log">
+            {{ w().faultLog }} <code>{{ logCommand }}</code>
+          </p>
         }
       </section>
     }
@@ -146,6 +150,19 @@ interface UsageColumn {
           <app-kv [pairs]="retries()" />
         </section>
       }
+      @if (otherPlaces().length > 0) {
+        <section class="places-not-taken">
+          <h4>{{ h().placesNotTaken }}</h4>
+          <ul class="calls">
+            @for (call of otherPlaces(); track call.callId) {
+              <li>
+                <span class="head">{{ call.head }}</span>
+                <app-wrong-places [places]="call.places" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @if (refused().length > 0) {
         <section>
           <h4>
@@ -166,6 +183,10 @@ interface UsageColumn {
                         <span class="head">{{ attempt.head }}</span>: {{ attempt.answer }}
                         @if (attempt.fate) {
                           <span class="fate">{{ attempt.fate }}</span>
+                        }
+                        @if (attempt.places.length > 0) {
+                          <span class="places-label">{{ h().placesNotTaken }}:</span>
+                          <app-wrong-places [places]="attempt.places" />
                         }
                         @if (attempt.kept) {
                           <app-model-answer [runId]="run().id" [callId]="attempt.callId" />
@@ -227,10 +248,17 @@ interface UsageColumn {
       margin-left: 6px;
       vertical-align: -3px;
     }
-    .refused {
+    .refused,
+    .calls {
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    .calls {
+      font-size: var(--t-meta);
+    }
+    .calls li + li {
+      margin-top: 6px;
     }
     .refused li {
       padding: 8px 0;
@@ -254,8 +282,12 @@ interface UsageColumn {
     .attempts li + li {
       margin-top: 6px;
     }
-    .attempts .head {
+    .attempts .head,
+    .calls .head {
       font-weight: 500;
+    }
+    .attempts .places-label {
+      display: block;
     }
     .attempts .fate {
       display: block;
@@ -400,6 +432,10 @@ export class BuiltInPane {
       attempts: vacancyAttempts(this.h(), this.calls(), item.vacancyId, item.stage),
     })),
   );
+  protected readonly otherPlaces = computed(() => {
+    const shown = this.refused().flatMap((item) => item.attempts.map((attempt) => attempt.callId));
+    return otherPlacesCalls(this.h(), this.calls(), new Set(shown));
+  });
 
   protected readonly statusText = computed(() =>
     this.builtIn().stopRequested ? this.w().statusStopping : this.w().status.run,

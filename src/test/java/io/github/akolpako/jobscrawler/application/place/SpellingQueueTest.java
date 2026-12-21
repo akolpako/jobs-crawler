@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -194,6 +195,19 @@ class SpellingQueueTest {
             SpellingBatch batch = queue.lease(BATCH_ONE, 1);
 
             assertThat(keys(batch)).containsExactly("bern");
+        }
+
+        @Test
+        void lease_excludedKey_isLeftOutAndStaysFree() {
+            waiting("Zug");
+            waiting("Bern");
+            vacancyIn("v1", "Zug");
+            vacancyIn("v2", "Bern");
+
+            SpellingBatch batch = queue.lease(BATCH_ONE, TEN, Set.of("bern"));
+
+            assertThat(keys(batch)).containsExactly("zug");
+            assertThat(places.getAlias("bern").state()).isEqualTo(new AliasState.Pending(null));
         }
     }
 

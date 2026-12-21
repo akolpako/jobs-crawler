@@ -50,7 +50,10 @@ final class StageBatches {
     private final AtomicInteger taken = new AtomicInteger();
     private final AtomicBoolean outOfMoney = new AtomicBoolean();
 
-    /** @param excluded the vacancies runs gave up on with the active criteria; it grows by those given up on here */
+    /**
+     * @param excluded the vacancies runs gave up on with the active criteria; it grows by those given up on here, and
+     *     by the keys of the spellings of places given up on
+     */
     private int perStage() {
         return Objects.requireNonNull(meter.limits(), "a run of the evaluation has limits")
                 .vacanciesPerStage();
@@ -144,6 +147,12 @@ final class StageBatches {
     /** Puts back every vacancy of the batch still without a verdict. */
     void release(Batch batch) {
         evaluation.release(batch.id(), List.of());
+    }
+
+    /** Puts back what the batch still holds and passes the spellings of {@code keys} over from then on. */
+    void giveUpPlaces(Batch batch, Set<String> keys) {
+        release(batch);
+        excluded.addAll(keys);
     }
 
     /** Puts the vacancy back in the queue, records it in the run and passes it over from then on. */

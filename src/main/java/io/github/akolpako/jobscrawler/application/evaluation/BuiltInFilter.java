@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,8 +45,8 @@ import org.slf4j.LoggerFactory;
  * agent's would be. Every verdict the server takes is stored at once; only the vacancies and places still open go back
  * to the model with what is wrong, at most {@value #CORRECTIONS} times. Then the run gives up, each with its own
  * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
- * it over from then on. Every batch the run drops is put back the same way, and so is a batch still unsettled after
- * {@link StageBatches#BATCH_TIME}.
+ * it over from then on; so does a place still without an answer the server took. Every batch the run drops is put back
+ * the same way, and so is a batch still unsettled after {@link StageBatches#BATCH_TIME}.
  */
 final class BuiltInFilter {
 
@@ -133,7 +134,7 @@ final class BuiltInFilter {
                 return Optional.empty();
             }
             if (corrections.size() == CORRECTIONS) {
-                giveUp(batch, open);
+                giveUp(batch, open, places);
                 return Optional.empty();
             }
             corrections.add(correction(batch, reply, open, places));
@@ -180,7 +181,7 @@ final class BuiltInFilter {
             }
             case FilterReply.Answered answered -> {
                 places.take(answered);
-                submitPlaces(batch, answered.places(), places.given());
+                submitPlaces(batch, places.ofBatch(answered), places.given());
                 open.take(answered.verdicts(), answered.invalid());
             }
         }
@@ -228,14 +229,13 @@ final class BuiltInFilter {
     }
 
     /**
-     * Refuses the vacancies still open and frees the spellings without an answer the server took. A batch of places
-     * alone keeps them until its lease runs out: freed, they would be the next batch of this run again.
+     * Refuses the vacancies still open and frees the spellings without an answer the server took, so that none waits
+     * for the lease of the batch to run out; the run passes those over from then on, or they would be its next batch
+     * again.
      */
-    private void giveUp(Batch batch, OpenVacancies<FilterSubmission> open) {
+    private void giveUp(Batch batch, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
         open.giveUp();
-        if (!batch.vacancies().isEmpty()) {
-            batches.release(batch);
-        }
+        batches.giveUpPlaces(batch, places.wrong().keySet());
     }
 
     private void count(Submitted submitted) {
@@ -261,16 +261,23 @@ final class BuiltInFilter {
     /** What the answers of a batch said about its places so far. */
     private static final class OpenPlaces {
 
+        private final String batchId;
         private final Set<String> keys;
         private final Set<String> given = new HashSet<>();
         private final Map<String, String> wrong = new LinkedHashMap<>();
 
         OpenPlaces(Batch batch) {
+            this.batchId = batch.id();
             this.keys = batch.places().spellings().stream()
                     .map(task -> task.spelling().key())
                     .collect(Collectors.toUnmodifiableSet());
         }
 
+        /**
+         * Takes the answers on the places of the batch. An answer under a key that names no place of the batch is an
+         * error of the answer: it is logged, and every place of the batch still without an answer is asked for again,
+         * with that key named. The batch holds on to those places meanwhile.
+         */
         void take(FilterReply.Answered answered) {
             answered.invalidPlaces().stream()
                     .filter(part -> keys.contains(part.id()))
@@ -278,10 +285,44 @@ final class BuiltInFilter {
                         given.add(part.id());
                         wrong.put(part.id(), part.problem());
                     });
-            answered.places().forEach(answer -> {
+            ofBatch(answered).forEach(answer -> {
                 given.add(answer.key());
                 wrong.remove(answer.key());
             });
+            List<String> foreign = foreign(answered);
+            if (!foreign.isEmpty()) {
+                log.warn(
+                        "The answer of the model on batch {} names places under {}, which are not places of the batch",
+                        batchId,
+                        foreign);
+            }
+            keys.stream().filter(key -> !given.contains(key)).sorted().forEach(key -> {
+                given.add(key);
+                wrong.put(key, unanswered(key, foreign));
+            });
+        }
+
+        /** The answers on places of the batch; one under any other key is not taken. */
+        List<SpellingAnswer> ofBatch(FilterReply.Answered answered) {
+            return answered.places().stream()
+                    .filter(answer -> keys.contains(answer.key()))
+                    .toList();
+        }
+
+        private List<String> foreign(FilterReply.Answered answered) {
+            return Stream.concat(
+                            answered.places().stream().map(SpellingAnswer::key),
+                            answered.invalidPlaces().stream().map(InvalidPart::id))
+                    .filter(key -> !keys.contains(key))
+                    .distinct()
+                    .toList();
+        }
+
+        private static String unanswered(String key, List<String> foreign) {
+            String missing = "Place " + key + ": no answer under its key from places[].key";
+            return foreign.isEmpty()
+                    ? missing
+                    : missing + "; the answers under " + foreign + " are not places of this batch";
         }
 
         /** An answer that cannot be read leaves every place open in a batch that has nothing else. */
@@ -301,7 +342,7 @@ final class BuiltInFilter {
         /** What the answers so far made of the places, read right after the last one was taken. */
         PlacesOutcome outcome(FilterReply reply) {
             int answered =
-                    reply instanceof FilterReply.Answered given ? given.places().size() : 0;
+                    reply instanceof FilterReply.Answered given ? ofBatch(given).size() : 0;
             List<InvalidPart> left = wrong.entrySet().stream()
                     .map(entry -> new InvalidPart(entry.getKey(), entry.getValue()))
                     .toList();

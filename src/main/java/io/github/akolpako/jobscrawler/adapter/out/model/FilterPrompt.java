@@ -119,7 +119,6 @@ final class FilterPrompt {
                     task.spelling().raw(),
                     task.vacancies(),
                     new ExampleJson(
-                            Objects.requireNonNull(example.id(), "stored vacancy has no id"),
                             example.role(),
                             example.company(),
                             example.sources().getFirst().source(),
@@ -127,8 +126,8 @@ final class FilterPrompt {
         }
     }
 
+    // No id: the model answers a place under its key and could take a vacancy id here for one.
     private record ExampleJson(
-            String id,
             String role,
             @Nullable String company,
             String source,

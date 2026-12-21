@@ -37,7 +37,8 @@ public interface EvaluateUseCase {
 
     /**
      * Leases the next waiting vacancies as {@link #nextBatch(EvaluationStage, int, String)} does, passing over the
-     * vacancies of {@code exclude}: the server's own run leaves out those it gave up on.
+     * vacancies and the keys of spellings of places in {@code exclude}: the server's own run leaves out those it gave
+     * up on.
      */
     default Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude) {
         return nextBatch(stage, size, model, exclude, null);

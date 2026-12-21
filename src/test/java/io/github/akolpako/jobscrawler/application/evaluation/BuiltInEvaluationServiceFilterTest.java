@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterRepl
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
@@ -41,6 +42,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -62,8 +64,12 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
@@ -536,8 +542,76 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            assertThat(model.calls()).hasSize(6);
+            assertThat(model.calls()).hasSize(3);
+            assertThat(bernFree()).isTrue();
             RunAssert.assertThat(run).hasStopReason(StopReason.DONE).hasRefused();
+        }
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class PlaceUnderVacancyId {
+
+        private static final SpellingAnswer UNSURE_ON_BERN = new SpellingAnswer("bern", new PlaceAnswer.Unsure());
+
+        private String bernUnanswered() {
+            return "Place bern: no answer under its key from places[].key; the answers under [" + first.id()
+                    + "] are not places of this batch";
+        }
+
+        private FilterReply passesWithBernUnderFirst(FilterCall call) {
+            return answered(
+                    call.batch().vacancies().stream()
+                            .map(FakeEvaluationModel::pass)
+                            .toList(),
+                    List.of(new SpellingAnswer(Objects.requireNonNull(first.id()), new PlaceAnswer.Unsure())));
+        }
+
+        @BeforeEach
+        void bernWaitsForTheRun() {
+            bernWaits();
+        }
+
+        @Test
+        void run_placeAnsweredUnderVacancyId_asksForThePlaceAgainNamingThatId() {
+            model.then(this::passesWithBernUnderFirst).then(call -> answered(List.of(), List.of(UNSURE_ON_BERN)));
+
+            startedAndRun();
+
+            assertThat(model.calls().get(1).corrections())
+                    .containsExactly(new ModelCorrection("answer 1", bernUnanswered(), "the places [bern]"));
+            assertThat(places.findAlias("bern").orElseThrow().state()).isEqualTo(new AliasState.Unsure());
+        }
+
+        @Test
+        void run_placeAnsweredUnderVacancyId_isWrongInTheCallOfTheRun() {
+            model.then(this::passesWithBernUnderFirst).then(call -> answered(List.of(), List.of(UNSURE_ON_BERN)));
+
+            startedAndRun();
+
+            assertThat(modelCalls.calls().getFirst().outcome().places())
+                    .isEqualTo(new PlacesOutcome(1, 0, List.of(new InvalidPart("bern", bernUnanswered()))));
+        }
+
+        @Test
+        void run_placeAnsweredUnderVacancyId_isLogged(CapturedOutput output) {
+            model.then(this::passesWithBernUnderFirst).then(call -> answered(List.of(), List.of(UNSURE_ON_BERN)));
+
+            startedAndRun();
+
+            assertThat(output.getOut())
+                    .contains("names places under [" + first.id() + "], which are not places of the batch");
+        }
+
+        @Test
+        void run_placeAlwaysUnderVacancyId_isFreedAtOnceAndNotAskedAgain() {
+            model.always(this::passesWithBernUnderFirst);
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(3);
+            assertThat(bernFree()).isTrue();
+            RunAssert.assertThat(run).hasStopReason(StopReason.DONE);
         }
     }
 

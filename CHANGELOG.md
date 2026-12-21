@@ -29,6 +29,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 
 - Your hard rules filter vacancies out. Pluses and minuses with weights make a score from 0 to 100 and a green, yellow or red band.
 - The built-in evaluation's model is offered as marks only the hard rules with an *unclear* case, so it spends no tokens on a mark the server would drop.
+- When the built-in evaluation's model answers a place under a wrong id, such as a vacancy's, the place is asked for again, and the run's call shows it as wrong. A place still without an answer is freed at once, not after 30 minutes, and the run passes it over.
 - The evaluation sees the country the server recognised for a vacancy's city. A rejection by the Country rule that rests only on a city inside your countries is not taken.
 - In Settings → Criteria you pick the allowed countries of a hard rule that rejects, such as the Country rule. Onboarding gives its Country rule the countries you pick there.
 - A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.

@@ -274,10 +274,7 @@ class ModelEvaluation implements EvaluationModel {
                                 new ReplyTool(
                                         SUBMIT_FILTER,
                                         "Submit the verdicts on the vacancies of the batch and the answers on its places",
-                                        AnswerWords.offeringMarks(
-                                                filterSchema,
-                                                "verdicts",
-                                                call.batch().criteria().criteria()),
+                                        FilterSchema.of(filterSchema, call.batch()),
                                         target.forcedToolChoice()),
                                 null,
                                 FILTER_MAX_TOKENS,

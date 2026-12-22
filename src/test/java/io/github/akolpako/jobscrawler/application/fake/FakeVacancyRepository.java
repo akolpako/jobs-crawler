@@ -507,8 +507,17 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
 
     @Override
     public synchronized void locate(String placeKey, List<String> placeIds) {
+        setPlaces(Set.of(placeKey), placeIds);
+    }
+
+    @Override
+    public synchronized void clearPlaces(Collection<String> placeKeys) {
+        setPlaces(placeKeys, List.of());
+    }
+
+    private void setPlaces(Collection<String> placeKeys, List<String> placeIds) {
         vacancies.replaceAll((id, vacancy) -> {
-            if (!PlaceKey.of(vacancy.city()).map(placeKey::equals).orElse(false)) {
+            if (!PlaceKey.of(vacancy.city()).map(placeKeys::contains).orElse(false)) {
                 return vacancy;
             }
             Vacancy located = copy(vacancy, id, vacancy.sources(), Objects.requireNonNull(vacancy.version()) + 1);

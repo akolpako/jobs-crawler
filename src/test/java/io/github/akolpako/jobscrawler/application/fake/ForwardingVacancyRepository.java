@@ -179,6 +179,11 @@ public abstract class ForwardingVacancyRepository implements VacancyRepository {
     }
 
     @Override
+    public void clearPlaces(Collection<String> placeKeys) {
+        delegate.clearPlaces(placeKeys);
+    }
+
+    @Override
     public Map<String, Long> countBySource(VacancyStatus status) {
         return delegate.countBySource(status);
     }

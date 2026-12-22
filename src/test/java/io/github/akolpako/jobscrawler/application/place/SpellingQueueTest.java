@@ -223,7 +223,7 @@ class SpellingQueueTest {
 
             SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
 
-            assertThat(names(batch)).containsExactly("Switzerland", "Zürich");
+            assertThat(names(batch)).containsExactly("Zürich");
         }
 
         @Test
@@ -236,7 +236,7 @@ class SpellingQueueTest {
 
             SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
 
-            assertThat(names(batch)).containsExactly("Germany", "Lörrach");
+            assertThat(names(batch)).containsExactly("Lörrach");
         }
 
         @Test
@@ -251,7 +251,7 @@ class SpellingQueueTest {
 
             SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
 
-            assertThat(names(batch)).containsExactly("Switzerland", "Zürich");
+            assertThat(names(batch)).containsExactly("Zürich");
         }
 
         @Test
@@ -266,11 +266,11 @@ class SpellingQueueTest {
 
             SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
 
-            assertThat(names(batch)).containsExactly("Germany", "Lörrach");
+            assertThat(names(batch)).containsExactly("Lörrach");
         }
 
         @Test
-        void lease_noCountryFound_knowsEveryPlace() {
+        void lease_noCountryFound_knowsEveryPlaceBelowACountry() {
             countryWithCity("CH", "Switzerland", "Zürich");
             countryWithCity("DE", "Germany", "Lörrach");
             waiting("Bern");
@@ -278,7 +278,7 @@ class SpellingQueueTest {
 
             SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
 
-            assertThat(names(batch)).containsExactlyInAnyOrder("Switzerland", "Zürich", "Germany", "Lörrach");
+            assertThat(names(batch)).containsExactlyInAnyOrder("Zürich", "Lörrach");
         }
 
         @Test
@@ -327,28 +327,26 @@ class SpellingQueueTest {
         }
 
         @Test
-        void answer_spellingOfAnotherBatch_isRefusedAndKeepsWaiting() {
+        void answer_spellingOfAnotherBatch_isNotHeldAndKeepsWaiting() {
             spelling(PlaceAliasFixture.create().withRaw("Zug").leased("b2", BATCH_ONE.until()));
 
             List<SpellingOutcome> outcomes =
                     queue.answer("b1", List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
 
-            assertThat(outcomes)
-                    .containsExactly(
-                            new SpellingOutcome.Refused("zug", "Not a spelling of this batch, or its lease ran out"));
+            assertThat(outcomes).containsExactly(new SpellingOutcome.NotHeld("zug"));
             assertThat(places.getAlias("zug").state())
                     .isEqualTo(new AliasState.Pending(new SpellingLease("b2", BATCH_ONE.until())));
         }
 
         @Test
-        void answer_leaseRanOut_isRefused() {
+        void answer_leaseRanOut_isNotHeld() {
             spelling(PlaceAliasFixture.create().withRaw("Zug").leased("b1", BATCH_ONE.until()));
             clock.advance(LEASE);
 
             List<SpellingOutcome> outcomes =
                     queue.answer("b1", List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
 
-            assertThat(outcomes).singleElement().isInstanceOf(SpellingOutcome.Refused.class);
+            assertThat(outcomes).containsExactly(new SpellingOutcome.NotHeld("zug"));
         }
 
         @Test
@@ -376,6 +374,110 @@ class SpellingQueueTest {
                     .extracting(outcome -> outcome.getClass().getSimpleName())
                     .containsExactly("Marked", "Refused");
             assertThat(places.getAlias("zug").state()).isEqualTo(new AliasState.Unsure());
+        }
+    }
+
+    @Nested
+    class CountryAnswered {
+
+        private static final String BALZERS_NAMES_MORE = """
+                "Balzers" names more than a country, so the country CH alone is not its place. Answer the place \
+                itself, as a path from its own country down: [{kind: country, code}, {kind: region, code, name}, \
+                {kind: city, name}]. Its country may be another than CH. If you are not sure where it is, answer \
+                unsure: true.""";
+
+        private void held(String raw) {
+            spelling(PlaceAliasFixture.create().withRaw(raw).leased("b1", BATCH_ONE.until()));
+        }
+
+        @Test
+        void answer_countryPathForACity_isRefusedWithTheReason() {
+            held("Balzers");
+
+            List<SpellingOutcome> outcomes = queue.answer("b1", List.of(locatedIn("balzers", PlaceStep.country("CH"))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("balzers", BALZERS_NAMES_MORE));
+        }
+
+        @Test
+        void answer_countryIdForACity_isRefusedWithTheReason() {
+            Place switzerland = stored(PlaceFixture.country());
+            held("Balzers");
+
+            List<SpellingOutcome> outcomes =
+                    queue.answer("b1", List.of(locatedIn("balzers", PlaceStep.known(switzerland.id()))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("balzers", BALZERS_NAMES_MORE));
+        }
+
+        @Test
+        void answer_countryForACity_storesNothing() {
+            held("Balzers");
+            Vacancy vacancy = vacancyIn("v1", "Balzers");
+
+            queue.answer("b1", List.of(locatedIn("balzers", PlaceStep.country("CH"))));
+
+            assertThat(places.findAll()).isEmpty();
+            assertThat(places.getAlias("balzers").state()).isEqualTo(new AliasState.Pending(BATCH_ONE));
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
+        }
+
+        @Test
+        void answer_theCountryNamed_marksItWithTheCountry() {
+            Place switzerland = stored(PlaceFixture.country());
+            held("Schweiz");
+
+            queue.answer("b1", List.of(locatedIn("schweiz", PlaceStep.country("CH"))));
+
+            assertThat(places.getAlias("schweiz").state())
+                    .isEqualTo(new AliasState.Resolved(List.of(switzerland.id())));
+        }
+
+        @Test
+        void answer_anotherCountry_isRefusedNamingIt() {
+            held("Schweiz");
+
+            List<SpellingOutcome> outcomes = queue.answer("b1", List.of(locatedIn("schweiz", PlaceStep.country("DE"))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("schweiz", """
+                    "Schweiz" does not name the country DE. Answer the country it names, [{kind: country, code}], or \
+                    unsure: true."""));
+        }
+
+        @Test
+        void answer_regionNamedLikeACountry_isRefused() {
+            held("Georgia, USA");
+
+            List<SpellingOutcome> outcomes =
+                    queue.answer("b1", List.of(locatedIn("georgia usa", PlaceStep.country("US"))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("georgia usa", """
+                    "Georgia, USA" names more than the country US. When it names several countries, answer one path \
+                    for each; when one of the names is a region or a town, answer that place, as a path from its own \
+                    country down. If you are not sure, answer unsure: true."""));
+        }
+
+        @Test
+        void answer_citiesAndTheCountryNamed_marksItWithAll() {
+            held("Zürich, Genf, Deutschland");
+
+            queue.answer(
+                    "b1",
+                    List.of(new SpellingAnswer(
+                            "zurich genf deutschland",
+                            new PlaceAnswer.Located(List.of(
+                                    List.of(
+                                            PlaceStep.country("CH"),
+                                            PlaceStep.region("CH-ZH", "Zürich"),
+                                            PlaceStep.city("Zürich")),
+                                    List.of(
+                                            PlaceStep.country("CH"),
+                                            PlaceStep.region("CH-GE", "Genf"),
+                                            PlaceStep.city("Genf")),
+                                    List.of(PlaceStep.country("DE")))))));
+
+            assertThat(places.getAlias("zurich genf deutschland").state().placeIds())
+                    .hasSize(3);
         }
     }
 

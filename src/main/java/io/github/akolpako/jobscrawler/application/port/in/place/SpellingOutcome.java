@@ -33,4 +33,15 @@ public sealed interface SpellingOutcome {
             Objects.requireNonNull(reason, "reason");
         }
     }
+
+    /**
+     * The answer was dropped whatever it says: the batch does not hold the spelling, since its lease ran out or the
+     * user marked it meanwhile.
+     */
+    record NotHeld(String key) implements SpellingOutcome {
+
+        public NotHeld {
+            Objects.requireNonNull(key, "key");
+        }
+    }
 }

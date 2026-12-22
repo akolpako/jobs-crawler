@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
@@ -26,11 +27,15 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPar
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -38,11 +43,15 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
+import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -616,6 +625,182 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
     }
 
     @Nested
+    class CountryForACity {
+
+        private static final String REASON = """
+                Place balzers: "Balzers" names more than a country, so the country CH alone is not its place. Answer \
+                the place itself, as a path from its own country down: [{kind: country, code}, {kind: region, code, \
+                name}, {kind: city, name}]. Its country may be another than CH. If you are not sure where it is, \
+                answer unsure: true.""";
+        private static final SpellingAnswer BALZERS_IN_LIECHTENSTEIN = located(
+                "balzers", PlaceStep.country("LI"), PlaceStep.region("LI-01", "Balzers"), PlaceStep.city("Balzers"));
+        private static final SpellingAnswer BERN_IN_SWITZERLAND =
+                located("bern", PlaceStep.country("CH"), PlaceStep.region("CH-BE", "Bern"), PlaceStep.city("Bern"));
+
+        private Vacancy abroad;
+
+        private static SpellingAnswer located(String key, PlaceStep... path) {
+            return new SpellingAnswer(key, new PlaceAnswer.Located(List.of(List.of(path))));
+        }
+
+        private static SpellingAnswer inSwitzerland(String key) {
+            return located(key, PlaceStep.country("CH"));
+        }
+
+        private static FilterReply passing(FilterCall call, SpellingAnswer... answers) {
+            return answered(
+                    call.batch().vacancies().stream()
+                            .map(FakeEvaluationModel::pass)
+                            .toList(),
+                    List.of(answers));
+        }
+
+        private RatingReply rejectingAbroad(RatingCall call) {
+            return FakeEvaluationModel.rated(call.batch().vacancies().stream()
+                    .map(this::ratedOrRejectedAbroad)
+                    .toList());
+        }
+
+        private RatingSubmission ratedOrRejectedAbroad(Vacancy vacancy) {
+            String id = Objects.requireNonNull(vacancy.id());
+            return id.equals(abroad.id())
+                    ? new RatingSubmission(id, new RatingRejection("country", "Balzers"))
+                    : new RatingSubmission(id, new RatingVerdict(List.of(1), List.of(), List.of(), "Fits"));
+        }
+
+        private FilterReply countryAfterTheUserMarked(FilterCall call) {
+            PlaceAlias balzers = places.getAlias("balzers");
+            places.updateAlias(balzers.marked(new AliasState.Remote(), Actor.USER, NOW));
+            return passing(call, inSwitzerland("balzers"));
+        }
+
+        @BeforeEach
+        void onlySwitzerlandIsKnown() {
+            criteria.insert(Journey.CRITERIA.next(
+                    CriteriaFixture.create().withCountryRule("CH").build(), NOW));
+            places.insert(PlaceFixture.country().unsaved().build());
+            places.insertAlias(
+                    PlaceAliasFixture.create().unsaved().withRaw("Balzers").build());
+            abroad = store(
+                    vacancies,
+                    VacancyFixture.create()
+                            .withId("vacancy-balzers")
+                            .withCity("Balzers")
+                            .fetched());
+        }
+
+        @Test
+        void run_countryThenTheCity_storesTheCityAfterOneCorrection() {
+            model.then(call -> passing(call, inSwitzerland("balzers")))
+                    .then(call -> answered(List.of(), List.of(BALZERS_IN_LIECHTENSTEIN)));
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(2);
+            assertThat(model.calls().getLast().corrections())
+                    .containsExactly(new ModelCorrection("answer 2", REASON, "the places [balzers]"));
+            assertThat(places.getAlias("balzers").state().placeIds())
+                    .singleElement()
+                    .satisfies(id -> assertThat(places.findById(id))
+                            .get()
+                            .extracting(Place::name, Place::kind)
+                            .containsExactly("Balzers", PlaceKind.CITY));
+        }
+
+        @Test
+        void run_countryThenTheCity_firstCallShowsThePlaceWrong() {
+            model.then(call -> passing(call, inSwitzerland("balzers")))
+                    .then(call -> answered(List.of(), List.of(BALZERS_IN_LIECHTENSTEIN)));
+
+            startedAndRun();
+
+            assertThat(modelCalls.calls().getFirst().outcome().places())
+                    .isEqualTo(new PlacesOutcome(1, 1, List.of(new InvalidPart("balzers", REASON))));
+        }
+
+        @Test
+        @ExtendWith(OutputCaptureExtension.class)
+        void run_countryForACity_logsTheReason(CapturedOutput output) {
+            model.then(call -> passing(call, inSwitzerland("balzers")))
+                    .then(call -> answered(List.of(), List.of(BALZERS_IN_LIECHTENSTEIN)));
+
+            startedAndRun();
+
+            assertThat(output.getOut())
+                    .contains("The server refused places of the model's answer on batch")
+                    .contains("so the country CH alone is not its place");
+        }
+
+        @Test
+        void run_alwaysTheCountry_storesTheVerdictsAndLeavesTheSpellingWaiting() {
+            model.always(call -> passing(call, inSwitzerland("balzers")));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(3);
+            assertThat(places.getAlias("balzers"))
+                    .extracting(PlaceAlias::state, alias -> alias.free(clock.instant()))
+                    .containsExactly(new AliasState.Pending(), true);
+            VacancyAssert.assertThat(vacancies.get(abroad))
+                    .hasStatus(VacancyStatus.NEW)
+                    .hasPlaces();
+            RunAssert.assertThat(run).hasStopReason(StopReason.DONE);
+        }
+
+        @Test
+        void run_alwaysTheCountry_nextRunAsksAgain() {
+            model.always(call -> passing(call, inSwitzerland("balzers")));
+            startedAndRun();
+            fetched();
+
+            startedAndRun();
+
+            assertThat(model.calls().get(3).batch().places().spellings())
+                    .singleElement()
+                    .extracting(task -> task.spelling().key())
+                    .isEqualTo("balzers");
+        }
+
+        @Test
+        void run_storedPlaceGivenItsCountryInTheCorrection_keepsTheFirstAnswer() {
+            bernWaits();
+            model.then(call -> passing(call, BERN_IN_SWITZERLAND, inSwitzerland("balzers")))
+                    .then(call -> answered(List.of(), List.of(inSwitzerland("bern"), BALZERS_IN_LIECHTENSTEIN)));
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(2);
+            assertThat(places.getAlias("bern").state().placeIds())
+                    .singleElement()
+                    .satisfies(id -> assertThat(places.findById(id))
+                            .get()
+                            .extracting(Place::kind)
+                            .isEqualTo(PlaceKind.CITY));
+        }
+
+        @Test
+        void run_userMarksTheSpellingMeanwhile_isNotAskedAgain() {
+            model.then(this::countryAfterTheUserMarked);
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(1);
+            assertThat(places.getAlias("balzers").by()).isEqualTo(Actor.USER);
+        }
+
+        @Test
+        void run_cityAbroadRejectedByCountryAtTheRating_isFiltered() {
+            model.then(call -> passing(call, inSwitzerland("balzers")))
+                    .then(call -> answered(List.of(), List.of(BALZERS_IN_LIECHTENSTEIN)))
+                    .thenRates(this::rejectingAbroad);
+
+            startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(abroad)).hasStatus(VacancyStatus.FILTERED);
+        }
+    }
+
+    @Nested
     class Hopeless {
 
         private Run hopelessRun() {
@@ -654,7 +839,8 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         }
 
         @Test
-        void run_placeAnswerRefusedOneByOne_freesSpellingForNextBatch() {
+        void run_placeAnswerAlwaysRefused_isPassedOverUntilTheNextRun() {
+            fetched(10);
             bernWaits();
             model.always(BuiltInEvaluationServiceFilterTest::wrongRolesWithUnknownPlace);
 
@@ -662,9 +848,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             assertThat(model.calls())
                     .extracting(call -> call.batch().places().spellings().size())
-                    .containsExactly(1, 1, 1, 1);
-            assertThat(model.calls().getLast().batch().id())
-                    .isNotEqualTo(model.calls().getFirst().batch().id());
+                    .containsExactly(1, 1, 1, 0, 0, 0);
         }
 
         @Test

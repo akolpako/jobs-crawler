@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.place.CountryNames;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,7 +20,9 @@ import java.util.stream.Stream;
 /**
  * The stored places the agent looks among before it makes a new one: those of the countries the spellings name at
  * their end ({@code Rüti, Zurich, Switzerland}), and of the countries of the sources' locations when a spelling names
- * none: of the place a location is linked to, or else the country its query names. Every stored place when this leads to no stored country.
+ * none: of the place a location is linked to, or else the country its query names. Every
+ * stored place when this leads to no stored country. The countries themselves are left out: a country is answered by
+ * its code, and an agent given its id takes it for a town in it.
  */
 final class KnownPlaces {
 
@@ -51,9 +54,12 @@ final class KnownPlaces {
         Set<Place> countries = new LinkedHashSet<>();
         codes.forEach(code -> tree.countryByCode(code).ifPresent(countries::add));
         if (countries.isEmpty()) {
-            return tree.places();
+            return tree.places().stream()
+                    .filter(place -> place.kind() != PlaceKind.COUNTRY)
+                    .toList();
         }
         return tree.places().stream()
+                .filter(place -> place.kind() != PlaceKind.COUNTRY)
                 .filter(place -> countries.contains(tree.path(place).getLast()))
                 .toList();
     }

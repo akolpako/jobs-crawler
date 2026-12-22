@@ -542,8 +542,17 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
 
     @Override
     public void locate(String placeKey, List<String> placeIds) {
+        setPlaces(where(VacancyDocument.PLACE_KEY).is(placeKey), placeIds);
+    }
+
+    @Override
+    public void clearPlaces(Collection<String> placeKeys) {
+        setPlaces(where(VacancyDocument.PLACE_KEY).in(placeKeys), List.of());
+    }
+
+    private void setPlaces(Criteria vacancies, List<String> placeIds) {
         mongo.updateMulti(
-                query(where(VacancyDocument.PLACE_KEY).is(placeKey)),
+                query(vacancies),
                 new Update().set(VacancyDocument.PLACE_IDS, placeIds).inc(Versioned.FIELD, 1),
                 VacancyDocument.class);
     }

@@ -53,7 +53,7 @@
     "claude-fable-5": "an expensive line: $10 / $50 per million tokens"
   },
   "profile": {
-    "vacancies": 100, "rated": 40, "briefs": 24, "laterBriefs": 10, "translated": 40,
+    "vacancies": 100, "rated": 90, "briefs": 46, "laterBriefs": 15, "translated": 80,
     "filter": {"input": 1000, "output": 200, "searches": 0},
     "rating": {"input": 6000, "output": 1000, "searches": 0},
     "brief": {"input": 30000, "output": 2500, "searches": 3},

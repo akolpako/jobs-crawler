@@ -216,8 +216,8 @@ test.describe('Settings, AI', () => {
     await open(page);
 
     await page.getByRole('radio', { name: /^Balanced/ }).check();
-    await page.getByLabel(COST_LIMIT).fill('2');
-    await expect(page.getByText('a run stops at its limit of $2.00')).toBeVisible();
+    await page.getByLabel(COST_LIMIT).fill('3');
+    await expect(page.getByText('a run stops at its limit of $3.00')).toBeVisible();
     await page.getByLabel('Company briefs (web search)').uncheck();
 
     await expect(page.getByText('a run stops at its limit')).toHaveCount(0);

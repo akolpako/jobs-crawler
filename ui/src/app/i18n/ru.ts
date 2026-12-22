@@ -2690,7 +2690,7 @@ export const ru: Catalog = {
           ? `работодатель или офис вне страны ${list[0]}`
           : `работодатель или офис вне стран ${new Intl.ListFormat('ru', { type: 'conjunction' }).format(list)}`,
       fails: {
-        employment: 'временная работа, фриланс, контракт',
+        employment: 'временная работа, фриланс, срочный контракт',
         office: 'явно требуется 4–5 дней в офисе',
       },
       flags: {

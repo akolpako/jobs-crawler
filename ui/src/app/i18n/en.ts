@@ -2783,7 +2783,7 @@ export const en = {
       countryFail: (list: readonly string[]) =>
         `the employer or the office is outside ${new Intl.ListFormat('en', { type: 'conjunction' }).format(list)}`,
       fails: {
-        employment: 'temporary work, freelance, a contract',
+        employment: 'temporary work, freelance, a fixed-term contract',
         office: '4–5 days in the office are required explicitly',
       },
       flags: {

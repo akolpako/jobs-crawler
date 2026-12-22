@@ -29,6 +29,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **Evaluating**
 
 - Your hard rules filter vacancies out. Pluses and minuses with weights make a score from 0 to 100 and a green, yellow or red band.
+- The filter is told that a hard rule rejects only on the case its *fail* names: *pass* lists examples, a required number of years is not a level, and naming the subject of a rule does not break it. The Employment rule of onboarding names a fixed-term contract in English and Russian, not any contract.
 - The built-in evaluation's model is offered as marks only the hard rules with an *unclear* case, so it spends no tokens on a mark the server would drop.
 - When the built-in evaluation's model answers a place under a wrong id, such as a vacancy's, the place is asked for again, and the run's call shows it as wrong. A place still without an answer is freed at once, not after 30 minutes, and the run passes it over.
 - A city is no longer stored as its country. When the AI answers a place such as a town with the country alone, the server refuses it. The built-in evaluation asks again and shows the reason in the run's call; a place still wrong waits for the next run.
@@ -85,3 +86,4 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - A vacancy that an earlier version rated red although its summary tells a rejection stays as it is: nothing changes it by itself. Reject it in Review, or have it judged again with **Save and evaluate again** in Settings → Criteria after a change of the criteria; that sends every evaluated vacancy without a decision of yours back, as far as it was posted within the days set for it. A single rated vacancy cannot be sent back.
 - `evaluation_submit_rating` needs the new field `verdict`. A copy of the /jobs skill made earlier goes on working: the guide comes from the server, and a call without the field is refused with what to add.
 - If you copied the /jobs skill and its agents rather than linked them, make the copy again after an update: [the /jobs skill](docs/skill.md).
+- If your Employment rule says "a contract" (in Russian "контракт"), as onboarding used to write it, change it to "a fixed-term contract" ("срочный контракт") in Settings → Criteria: saved rules are not changed for you, and the old words can reject a permanent job. The change of the filter guide needs no new copy of the /jobs skill: the guide comes from the server.

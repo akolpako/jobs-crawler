@@ -22,7 +22,7 @@ record RuleInput(
 
         @JsonPropertyDescription(
                 "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. "
-                        + "German required; product and tech names as written")
+                        + "Office 5 days; product and tech names as written")
         @Nullable
         String found) {
 

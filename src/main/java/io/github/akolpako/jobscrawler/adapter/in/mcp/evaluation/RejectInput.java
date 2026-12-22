@@ -27,14 +27,15 @@ record RejectInput(
         @Nullable
         String found) {
 
-    /** Blank strings in every field stand for a rating, as if {@code reject} were left out. */
+    /** Blank strings in every field are read as if {@code reject} were left out. */
     boolean isBlank() {
         return Stream.of(criterion, quote, found).allMatch(value -> Texts.blankToNull(value) == null);
     }
 
     RatingRejection toDomain(String vacancyId) {
         if (Texts.blankToNull(criterion) == null || Texts.blankToNull(quote) == null) {
-            throw new InvalidValueException(McpRefusal.REJECT_INCOMPLETE.with(vacancyId));
+            throw new InvalidValueException(
+                    McpRefusal.REJECT_INCOMPLETE.with(vacancyId, McpRefusal.VERDICT_WHAT_TO_SEND.with()));
         }
         return new RatingRejection(criterion, quote, found);
     }

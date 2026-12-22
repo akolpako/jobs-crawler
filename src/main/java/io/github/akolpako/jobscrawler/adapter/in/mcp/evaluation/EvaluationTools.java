@@ -208,7 +208,9 @@ public class EvaluationTools {
     @McpTool(
             name = "evaluation_submit_rating",
             description = """
-            Submits ratings of a rating batch: the numbers of the pluses and minuses of the criteria the text \
+            Submits ratings of a rating batch. Every vacancy gives its verdict first: rate or reject; a rejection \
+            told only in the summary rejects nothing. A rating gives the numbers of the pluses and minuses of the \
+            criteria the text \
             shows, marks for unclear points (keys of hard rules with unclear, or your own words of at most 30 \
             characters in other when no rule fits; marks do not change the score) and a one-line summary. The \
             summary is in the user's language (the batch's language field); one clearly in another language refuses \
@@ -221,7 +223,7 @@ public class EvaluationTools {
             marks it in the text. A minus the text does not show in words (no salary given, a company's red flag) gets \
             an empty quote, never a made-up or loosely related sentence. A quote \
             that is not in the text is dropped and listed in quotesNotFound; the rating is stored anyway. A vacancy that plainly fails a hard rule of the criteria after all (another \
-            country, a required language) is rejected instead of rated: give reject with the \
+            country, a required language) is rejected instead of rated: verdict reject, and reject with the \
             hard rule key and a word-for-word quote from the text, role, city or company, plus and minus empty \
             and no summary; it is filtered out. A rejection whose quote is not in the vacancy stores nothing of the \
             call, and so does one by a rule with countries whose quote is in the city when every place of the \
@@ -236,7 +238,8 @@ public class EvaluationTools {
                             openWorldHint = false))
     CallToolResult submitRating(
             @McpToolParam(description = "The batch id from evaluation_next_batch") String batchId,
-            @McpToolParam(description = "One rating per vacancy of the batch") List<RatingInput> ratings) {
+            @McpToolParam(description = "One rating or rejection per vacancy of the batch, each with its verdict")
+                    List<RatingInput> ratings) {
         return results.call("evaluation_submit_rating", () -> {
             List<RatingSubmission> submissions =
                     ratings.stream().map(RatingInput::toSubmission).toList();

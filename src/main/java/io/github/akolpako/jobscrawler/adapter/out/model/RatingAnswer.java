@@ -25,13 +25,15 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
- * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus} or
+ * the batch id. The field {@code verdict} alone says whether a vacancy is rated or rejected; an answer without it, or
+ * one whose {@code reject} contradicts it, is neither, however its summary reads. A fault of content goes back to the
+ * model to correct: such a verdict, a rating without {@code plus} or {@code minus} or
  * with a filler for its summary, a finding or a quote of a number they do not have, since only these numbers make the
  * score, and a summary clearly in another language than the user's. So does a minus without an entry in
  * {@code minusQuotes}, but its rating is complete without the quote and stands when the model gives no better one; an
  * entry with an empty quote says that the text shows the minus in no words. A rating with entries of numbers it does
  * not mark is also given without them, to be taken when the model can be asked no more. A rating with several faults
- * is refused with all of them, the summary first, so that one correction can mend them all. A fault of form is put right:
+ * is refused with all of them, the verdict first, so that one correction can mend them all. A fault of form is put right:
  * an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
@@ -56,8 +58,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                 rating.trimmed(criteria, language, unmarked).ifPresent(trimmed::add);
                 faults.add(unmarkedFault(unmarked));
             }
-            List<Integer> givenMinus = rating.minus();
-            List<Integer> withoutQuote = givenMinus == null ? List.of() : rating.withoutQuoteEntry(givenMinus);
+            List<Integer> withoutQuote = rating.withoutQuoteEntry();
             if (!faults.isEmpty() && !withoutQuote.isEmpty()) {
                 faults.add(quoteFault(withoutQuote));
             }
@@ -122,6 +123,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
     record RatingJson(
             @Nullable String vacancyId,
+            @Nullable String verdict,
             @Nullable List<Integer> plus,
             @Nullable List<Integer> minus,
             @Nullable List<String> marks,
@@ -132,10 +134,17 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             @Nullable List<FindingJson> plusFound,
             @Nullable List<FindingJson> minusFound) {
 
+        private static final String RATE = "rate";
+        private static final String REJECT = "reject";
+
         RatingSubmission toSubmission(Criteria criteria, MainLanguage language) {
             String id = ReplyFields.required(vacancyId, "vacancyId");
-            RejectJson rejection = reject;
-            if (rejection != null && !rejection.isBlank()) {
+            Optional<String> verdictFault = verdictFault();
+            if (verdictFault.isPresent()) {
+                throw new MalformedReplyException(verdictFault.get());
+            }
+            RejectJson rejection = filledReject();
+            if (rejection != null) {
                 return new RatingSubmission(id, rejection.toDomain());
             }
             List<Integer> markedPlus = marked(plus, "plus");
@@ -153,13 +162,17 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         }
 
         /**
-         * The faults of a rating in the fields every rating gives, the summary first: its words are what the user
-         * reads. Empty for a rejection, whose faults {@link RejectJson#toDomain()} names.
+         * The faults of the verdict and of the fields that go with it: {@code reject} for a rejection, for a rating
+         * the fields every rating gives, the summary first, since its words are what the user reads.
          */
         List<String> faults(MainLanguage language) {
-            RejectJson rejection = reject;
             List<String> faults = new ArrayList<>();
-            if (rejection != null && !rejection.isBlank()) {
+            verdictFault().ifPresent(faults::add);
+            if (!meansRating()) {
+                RejectJson rejection = filledReject();
+                if (rejection != null) {
+                    faultOf(rejection::toDomain).ifPresent(faults::add);
+                }
                 return faults;
             }
             faultOf(() -> summaryLine(language)).ifPresent(faults::add);
@@ -170,6 +183,29 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             faultOf(() -> marked(plus, "plus")).ifPresent(faults::add);
             faultOf(() -> marked(minus, "minus")).ifPresent(faults::add);
             return faults;
+        }
+
+        private Optional<String> verdictFault() {
+            boolean rejectFilled = filledReject() != null;
+            String given = verdict == null || verdict.isBlank() ? null : verdict;
+            String fault = switch (given) {
+                case null -> "The field verdict is missing";
+                case RATE -> rejectFilled ? "The verdict is rate, but reject is filled" : null;
+                case REJECT -> rejectFilled ? null : "The verdict is reject, but reject is missing or blank";
+                default -> "The verdict " + given + " is unknown";
+            };
+            return Optional.ofNullable(fault).map(text -> text + ". " + RejectJson.WHAT_TO_DO);
+        }
+
+        /** Whether the fields of a rating are to be checked: without a usable verdict, unless reject is filled. */
+        private boolean meansRating() {
+            return RATE.equals(verdict) || !REJECT.equals(verdict) && filledReject() == null;
+        }
+
+        /** {@code null} when the model left it out or sent it with nothing but blank fields. */
+        private @Nullable RejectJson filledReject() {
+            RejectJson rejection = reject;
+            return rejection == null || rejection.isBlank() ? null : rejection;
         }
 
         private static Optional<String> faultOf(Runnable check) {
@@ -186,10 +222,9 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
          * minus, which has a fault of its own.
          */
         List<Unmarked> unmarked() {
-            RejectJson rejection = reject;
             List<Integer> markedPlus = plus;
             List<Integer> markedMinus = minus;
-            if (rejection != null && !rejection.isBlank() || markedPlus == null || markedMinus == null) {
+            if (!meansRating() || markedPlus == null || markedMinus == null) {
                 return List.of();
             }
             return Stream.of(
@@ -208,6 +243,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             List<Integer> markedMinus = orEmpty(minus);
             RatingJson marked = new RatingJson(
                     vacancyId,
+                    verdict,
                     plus,
                     minus,
                     marks,
@@ -269,15 +305,18 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                     + " [] when none does; only these numbers make the score";
         }
 
-        /** The numbers of minus the model decided nothing about; an empty quote is a decision. */
-        private List<Integer> withoutQuoteEntry(List<Integer> markedMinus) {
+        /** The numbers of minus of a rating the model decided nothing about; an empty quote is a decision. */
+        List<Integer> withoutQuoteEntry() {
+            if (!meansRating()) {
+                return List.of();
+            }
             Set<Integer> decided = new HashSet<>();
             for (QuoteJson given : orEmpty(minusQuotes)) {
                 if (given.n() != null && given.quote() != null) {
                     decided.add(given.n());
                 }
             }
-            return markedMinus.stream()
+            return orEmpty(minus).stream()
                     .filter(n -> !decided.contains(n))
                     .distinct()
                     .sorted()
@@ -314,8 +353,11 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             @Nullable String quote,
             @Nullable String found) {
 
-        private static final String WHAT_TO_DO = ". To rate the vacancy, leave reject out; to reject it, give the key"
-                + " of one of the hard rules as criterion and a quote";
+        private static final String WHAT_TO_DO =
+                "To reject the vacancy, send verdict \"reject\" with a complete reject:"
+                        + " the key of the hard rule that fails as criterion and a quote copied from the vacancy, with plus and"
+                        + " minus [] and an empty summary. To rate it, send verdict \"rate\" without reject, with plus, minus"
+                        + " and a summary. The summary never tells a rejection";
 
         boolean isBlank() {
             return ReplyFields.allBlank(criterion, quote, found);
@@ -329,7 +371,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                         ReplyFields.nonBlank(quote, "reject.quote"),
                         AnswerWords.found(found));
             } catch (MalformedReplyException e) {
-                throw new MalformedReplyException(e.getMessage() + WHAT_TO_DO);
+                throw new MalformedReplyException(e.getMessage() + ". " + WHAT_TO_DO);
             }
         }
     }

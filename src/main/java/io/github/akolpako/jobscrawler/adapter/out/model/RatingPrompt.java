@@ -50,8 +50,10 @@ final class RatingPrompt {
     static String batch(RatingCall call, JsonMapper json) {
         LocalDate today = call.today();
         return "Today is " + today
-                + ". The batch to rate. Give a rating or a rejection for every vacancy (no reject field "
-                + "in a rating). In every rating put the numbers of the pluses and minuses that apply into plus and "
+                + ". The batch to rate. Decide for every vacancy first and say it in verdict: "
+                + "\"reject\" when it plainly fails a hard rule, with the rule and the quote in reject, else \"rate\" "
+                + "without reject. A rejection told only in the summary does not count. In every rating put "
+                + "the numbers of the pluses and minuses that apply into plus and "
                 + "minus, [] when none does: only these make the score. A number goes there first: plusFound, "
                 + "minusFound and minusQuotes only add to it, and a rule that does not apply gets no entry. Give "
                 + "minusQuotes one entry for every number in minus: a quote copied from the text, or an empty quote "

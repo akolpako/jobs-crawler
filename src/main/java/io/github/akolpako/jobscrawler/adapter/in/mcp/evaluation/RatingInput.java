@@ -11,10 +11,13 @@ import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * @param verdict {@code rate} or {@code reject}. The schema does not require it, so that a call without it, as an older
+ *                agent sends it, gets a refusal that says what to add instead of a bare validation error
  * @param plus    numbers of the pluses the text shows
  * @param minus   numbers of the minuses the text shows
  * @param marks   keys of hard rules the text leaves unclear about
@@ -28,6 +31,13 @@ import org.jspecify.annotations.Nullable;
  */
 record RatingInput(
         @JsonPropertyDescription("A vacancy of the batch") String vacancyId,
+
+        @JsonPropertyDescription(
+                "Always required, decide it first. reject: the vacancy plainly fails a hard rule; it is "
+                        + "filtered out, and reject names the rule and the quote. rate: every other vacancy, also one with "
+                        + "nothing to mark; reject is left out")
+        @Nullable
+        String verdict,
 
         @JsonPropertyDescription("Numbers of the pluses the text shows; required for a rating, [] when it shows none. "
                 + "Only the numbers in plus and minus make the score")
@@ -49,12 +59,13 @@ record RatingInput(
 
         @JsonPropertyDescription(
                 "One line in the user's language (the batch's language field), not in that of the vacancy: what the job "
-                        + "is and why it fits or not; required for a rating, left out with reject")
+                        + "is and why it fits or not; required with verdict rate, left out with verdict "
+                        + "reject: a rejection is told only in reject")
         @Nullable
         String summary,
 
-        @JsonPropertyDescription(
-                "Only when the vacancy plainly fails a hard rule: then it is filtered out " + "instead of rated")
+        @JsonPropertyDescription("Required with verdict reject: the hard rule that fails and the quote that shows it. "
+                + "Left out with verdict rate")
         @Nullable
         RejectInput reject,
 
@@ -79,13 +90,21 @@ record RatingInput(
         @Nullable
         List<MinusFoundInput> minusFound) {
 
+    private static final String RATE = "rate";
+    private static final String REJECT = "reject";
+
     RatingSubmission toSubmission() {
         String id = Objects.requireNonNull(vacancyId, "vacancyId");
-        RejectInput rejection = reject;
-        if (rejection != null && !rejection.isBlank()) {
+        Optional<Message> verdictFault = verdictFault();
+        RejectInput rejection = filledReject();
+        if (rejection != null && verdictFault.isEmpty()) {
             return new RatingSubmission(id, rejection.toDomain(id));
         }
-        List<Message> faults = faults();
+        List<Message> faults = new ArrayList<>();
+        verdictFault.ifPresent(faults::add);
+        if (meansRating()) {
+            addRatingFaults(faults);
+        }
         if (faults.size() == 1) {
             throw new InvalidValueException(McpRefusal.RATING_FAULT.with(id, faults.getFirst()));
         }
@@ -113,13 +132,36 @@ record RatingInput(
                         findings(minusFound, MinusFoundInput::toDomain)));
     }
 
+    private Optional<Message> verdictFault() {
+        boolean rejectFilled = filledReject() != null;
+        String given = verdict == null || verdict.isBlank() ? null : verdict;
+        Message whatToSend = McpRefusal.VERDICT_WHAT_TO_SEND.with();
+        return Optional.ofNullable(
+                switch (given) {
+                    case null -> McpRefusal.VERDICT_MISSING.with(whatToSend);
+                    case RATE -> rejectFilled ? McpRefusal.VERDICT_RATE_WITH_REJECT.with(whatToSend) : null;
+                    case REJECT -> rejectFilled ? null : McpRefusal.VERDICT_REJECT_WITHOUT_REJECT.with(whatToSend);
+                    default -> McpRefusal.VERDICT_UNKNOWN.with(given, whatToSend);
+                });
+    }
+
+    /** Whether the fields of a rating are to be checked: without a usable verdict, unless reject is filled. */
+    private boolean meansRating() {
+        return RATE.equals(verdict) || !REJECT.equals(verdict) && filledReject() == null;
+    }
+
+    /** {@code null} when it was left out or sent with nothing but blank fields. */
+    private @Nullable RejectInput filledReject() {
+        RejectInput rejection = reject;
+        return rejection == null || rejection.isBlank() ? null : rejection;
+    }
+
     /**
-     * Every reason the rating cannot be taken, the summary first, so that one correction can mend them all. Entries
+     * Adds every reason the rating cannot be taken, the summary first, so that one correction can mend them all. Entries
      * of numbers the rating does not mark are named here only beside another reason: alone they are refused when the
      * rating is checked against the criteria.
      */
-    private List<Message> faults() {
-        List<Message> faults = new ArrayList<>();
+    private void addRatingFaults(List<Message> faults) {
         String line = summary;
         if (line == null || line.isBlank()) {
             faults.add(McpRefusal.SUMMARY_NEEDED.with());
@@ -130,10 +172,10 @@ record RatingInput(
         List<Integer> givenMinus = minus;
         if (givenPlus == null || givenMinus == null) {
             faults.add(McpRefusal.PLUS_AND_MINUS_NEEDED.with());
-            return faults;
+            return;
         }
         if (faults.isEmpty()) {
-            return faults;
+            return;
         }
         unmarked(plusFound, PlusFoundInput::n, givenPlus, EvaluationRefusal.FOUND_OF_UNMARKED_PLUS, faults);
         unmarked(minusFound, MinusFoundInput::n, givenMinus, EvaluationRefusal.FOUND_OF_UNMARKED_MINUS, faults);
@@ -141,7 +183,6 @@ record RatingInput(
                 ? List.of()
                 : minusQuotes.stream().filter(given -> !given.isEmpty()).toList();
         unmarked(quoted, MinusQuoteInput::n, givenMinus, EvaluationRefusal.QUOTE_OF_UNMARKED_MINUS, faults);
-        return faults;
     }
 
     private static <T> void unmarked(

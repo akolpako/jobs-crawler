@@ -209,7 +209,7 @@ public class EvaluationTools {
             name = "evaluation_submit_rating",
             description = """
             Submits ratings of a rating batch. Every vacancy gives its verdict first: rate or reject; a rejection \
-            told only in the summary is refused. A rating gives the numbers of the pluses and minuses of the \
+            told only in the summary rejects nothing. A rating gives the numbers of the pluses and minuses of the \
             criteria the text \
             shows, marks for unclear points (keys of hard rules with unclear, or your own words of at most 30 \
             characters in other when no rule fits; marks do not change the score) and a one-line summary. The \

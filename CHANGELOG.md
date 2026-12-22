@@ -6,6 +6,10 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.0 - 2026-12-23
+
 The first version. jobs-crawler collects vacancies from job sites, has an AI evaluate them by your criteria, and keeps track of your applications, all on your own machine.
 
 **Before you start**

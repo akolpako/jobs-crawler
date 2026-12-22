@@ -39,7 +39,7 @@ The scenes are in [`ui/readme/tour.mjs`](../../ui/readme/tour.mjs). A film is a 
 
 Two things in the pictures differ from an installation:
 
-- in the onboarding film the address in `.mcp.json` is written over with an installation's (`localhost:8731`), and the made-up site of the test server is hidden on the Sites page;
+- in the onboarding film the address in `.mcp.json` is written over with an installation's (`localhost:8731`), and the made-up site of the test server is hidden on the Sources page;
 - the dates the server stamps during a film (a shortlisting, an application) are the day the script ran; the browser's clock stands on a day of the test data.
 
 When a scene fails after a change of the UI, its step names the element it did not find: update the scene as a test would be updated.

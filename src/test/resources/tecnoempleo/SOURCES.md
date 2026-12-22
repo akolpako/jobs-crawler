@@ -14,16 +14,17 @@ cards); every title, company, place, text, number, amount, link and image addres
 | `vacancy-open.html` | a posting page answered 200: `link[rel=canonical]` and `og:url` with the whole path, the title `h1[itemprop=title]`, the company, the badges, `[itemprop=description]` with a heading and the text with `<br/>`, the side list `div.col-lg-4 ul.list-unstyled` whose rows `li.list-item` hold a value `span.float-end` and a label `span.d-inline-block` (and a last row of technology buttons without label), the footer contact list, and one top-level JSON-LD `JobPosting` with `title`, `description` (one line), `identifier` (a `PropertyValue`), `datePosted`, `directApply`, `employmentType`, `hiringOrganization{name, logo}`, `jobLocation.address`, `jobLocationType` `TELECOMMUTE`, `applicantLocationRequirements` and `baseSalary` (`MonetaryAmount` in `EUR` with `minValue`, `maxValue` and `unitText` `YEAR`) | a remote Java posting with a salary row; its text has a hidden span and the word "captcha" |
 | `vacancy-other.html` | the same page whose canonical address is of another posting, JSON-LD without `jobLocationType` and `baseSalary` | another posting number |
 | `vacancy-without-description.html` | the same page without `[itemprop=description]`, JSON-LD without `jobLocationType` and `baseSalary` | the text only in the JSON-LD `description` |
+| `vacancy-foreign-logo.html` | the posting page of `vacancy-open.html` with the company's logo on another host | an invented logo address |
 | `not-a-result.html` | a page of the site that is neither a search nor a posting: no search form, no JSON-LD | an invented home page |
 | `check.html` | a check page as Cloudflare answers it instead of a page: `cf-chl` and `cf-turnstile` markers, the `chl_page` script | an invented check |
 
-What the board's saved pages showed and the adapter follows:
+What the adapter relies on:
 
 - an empty search keeps the search form `form#pre` with `select#pr` and has no card, so the form is what tells a
   search page from another page;
 - the last page of a search has no `link[rel=next]`; `pagina` works without cookies;
 - `pr=<number>` of `select#pr` limits the search to a province; the 52 numbers are those of that select;
-- a posting taken down long ago answers 404 with an ordinary page and no `link[rel=canonical]`; no redirect was seen,
-  so 404 and 410 are the only signs of a taken down posting;
+- a posting taken down long ago answers 404 with an ordinary page and no `link[rel=canonical]`; 404 and 410 are
+  the only signs of a taken down posting;
 - the JSON-LD of a remote posting with a salary has `jobLocationType` `TELECOMMUTE` and `baseSalary` per `YEAR`,
   which the adapter reads; a posting without them has neither field.

@@ -21,7 +21,7 @@ record AnswerParts<T>(List<T> valid, List<Slip> invalid, List<JsonNode> unnamed)
     }
 
     /**
-     * @param id      of the vacancy or the key of the spelling the item is about
+     * @param id      of the vacancy or the claim, or the key of the spelling the item is about
      * @param problem names it
      */
     record Slip(String id, String problem, JsonNode item) {}
@@ -29,7 +29,8 @@ record AnswerParts<T>(List<T> valid, List<Slip> invalid, List<JsonNode> unnamed)
     /** What the items of a list are about: the word for it and the field that names it. */
     enum Subject {
         VACANCY("Vacancy", "vacancyId"),
-        PLACE("Place", "key");
+        PLACE("Place", "key"),
+        CLAIM("Claim", "claim");
 
         private final String word;
         private final String field;

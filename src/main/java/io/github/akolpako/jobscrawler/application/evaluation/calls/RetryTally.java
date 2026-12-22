@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.evaluation.calls;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Retries;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallCause;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
@@ -19,22 +20,22 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The calls that asked again, summed by stage and reason. A correction is made for what the server did not take of the
- * call before it on the same batch; where the journal lacks that call, the correction has no reason and is not counted.
+ * call before it on the same batch, a check of its rejections in between passed over; where the journal lacks that call,
+ * the correction has no reason and is not counted.
  */
 final class RetryTally {
 
     private RetryTally() {}
 
     static List<Retries> of(List<RecordedCall> recorded) {
-        Map<Attempt, CallOutcome> outcomes = new HashMap<>();
+        Map<Attempt, ModelCall> calls = new HashMap<>();
         recorded.stream()
                 .map(RecordedCall::call)
-                .forEach(call ->
-                        outcomes.put(new Attempt(call.batchId(), call.stage(), call.attempt()), call.outcome()));
+                .forEach(call -> calls.put(new Attempt(call.batchId(), call.stage(), call.attempt()), call));
         Map<Group, Retries> sums = new LinkedHashMap<>();
         recorded.stream()
                 .map(RecordedCall::call)
-                .forEach(call -> reasons(call, outcomes)
+                .forEach(call -> reasons(call, calls)
                         .forEach(reason ->
                                 sums.merge(new Group(call.stage(), reason), one(call, reason), RetryTally::sum)));
         return sums.values().stream()
@@ -42,15 +43,28 @@ final class RetryTally {
                 .toList();
     }
 
-    private static Set<CallErrorKind> reasons(ModelCall call, Map<Attempt, CallOutcome> outcomes) {
+    private static Set<CallErrorKind> reasons(ModelCall call, Map<Attempt, ModelCall> calls) {
         return switch (call.cause()) {
             case FIRST -> Set.of();
             case RED_FLAG -> Set.of(CallErrorKind.RED_FLAG);
             case CORRECTION -> {
-                CallOutcome before = outcomes.get(new Attempt(call.batchId(), call.stage(), call.attempt() - 1));
-                yield before == null ? Set.of() : refused(before);
+                ModelCall before = before(call, calls);
+                while (before != null && before.cause() == CallCause.REJECTION_CHECK) {
+                    before = before(before, calls);
+                }
+                yield before == null ? Set.of() : refused(before.outcome());
+            }
+            case REJECTION_CHECK -> {
+                ModelCall before = before(call, calls);
+                yield before == null || before.cause() != CallCause.REJECTION_CHECK
+                        ? Set.of()
+                        : refused(before.outcome());
             }
         };
+    }
+
+    private static @Nullable ModelCall before(ModelCall call, Map<Attempt, ModelCall> calls) {
+        return calls.get(new Attempt(call.batchId(), call.stage(), call.attempt() - 1));
     }
 
     private static Set<CallErrorKind> refused(CallOutcome outcome) {

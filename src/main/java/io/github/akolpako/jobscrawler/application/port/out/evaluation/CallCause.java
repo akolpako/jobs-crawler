@@ -6,6 +6,8 @@ public enum CallCause {
     FIRST,
     /** The server asked the model to fix its last answer. */
     CORRECTION,
+    /** The rejections of the filter's last answer are checked, or such a check is asked to be fixed. */
+    REJECTION_CHECK,
     /** A brief found a recent red flag of a company, so the vacancies are rated again. */
     RED_FLAG
 }

@@ -14,6 +14,13 @@ public interface EvaluationModel {
     FilterReply filter(FilterCall call);
 
     /**
+     * Asks whether the vacancies a filter answer rejects break the rules it names.
+     *
+     * @throws ProviderException when the provider gave no answer
+     */
+    RejectionCheckReply checkRejections(RejectionCheckCall call);
+
+    /**
      * Asks for the verdicts on cards of vacancies whose text is not downloaded: whether the card itself shows a hard
      * rule failing, hints at one, or neither.
      *

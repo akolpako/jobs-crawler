@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -21,18 +22,34 @@ public final class BatchCalls {
 
     private final ModelCallRecorder recorder;
     private final CallOrigin origin;
+    private final AtomicInteger attempts;
     private int attempt;
-    private CallCause cause = CallCause.FIRST;
-    private CallCause next = CallCause.FIRST;
+    private CallCause cause;
+    private CallCause next;
     private @Nullable ModelCorrection correction;
     private List<String> asked = List.of();
     private Instant started;
     private @Nullable CallReply reply;
 
     BatchCalls(ModelCallRecorder recorder, CallOrigin origin) {
+        this(recorder, origin, new AtomicInteger(), CallCause.FIRST);
+    }
+
+    private BatchCalls(ModelCallRecorder recorder, CallOrigin origin, AtomicInteger attempts, CallCause first) {
         this.recorder = recorder;
         this.origin = origin;
+        this.attempts = attempts;
+        this.cause = first;
+        this.next = first;
         this.started = recorder.now();
+    }
+
+    /**
+     * The calls that check the rejections of the call just answered. They are numbered on with those of the batch and
+     * leave the answered call open, so what the server took of it can follow the check.
+     */
+    public BatchCalls rejectionCheck() {
+        return new BatchCalls(recorder, origin, attempts, CallCause.REJECTION_CHECK);
     }
 
     /**
@@ -42,7 +59,7 @@ public final class BatchCalls {
      * @param asked       the vacancies still open
      */
     public void asking(List<ModelCorrection> corrections, List<String> asked) {
-        attempt++;
+        attempt = attempts.incrementAndGet();
         this.cause = next;
         this.correction = corrections.isEmpty() ? null : corrections.getLast();
         this.asked = List.copyOf(asked);
@@ -61,6 +78,11 @@ public final class BatchCalls {
      */
     public void taken(Function<List<String>, CallOutcome> outcome) {
         record(outcome, CallCause.CORRECTION);
+    }
+
+    /** What a check of rejections took of the answer, as {@link #taken}; a next call checks the rest again. */
+    public void checked(Function<List<String>, CallOutcome> outcome) {
+        record(outcome, CallCause.REJECTION_CHECK);
     }
 
     /** The answer was set aside because a brief found a red flag; the next call rates again. */

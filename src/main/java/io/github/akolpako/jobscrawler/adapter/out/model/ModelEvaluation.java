@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ClaimAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
@@ -17,6 +18,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorre
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
@@ -47,6 +50,7 @@ class ModelEvaluation implements EvaluationModel {
     private static final Logger log = LoggerFactory.getLogger(ModelEvaluation.class);
 
     static final String SUBMIT_FILTER = "submit_filter";
+    static final String SUBMIT_FILTER_CHECK = "submit_filter_check";
     static final String SUBMIT_CARD_CHECK = "submit_card_check";
     static final String SUBMIT_RATING = "submit_rating";
     static final String SAVE_BRIEF = "save_brief";
@@ -54,6 +58,9 @@ class ModelEvaluation implements EvaluationModel {
 
     /** The most tokens of a filter answer; ten verdicts with quotes and ten places come to about a thousand. */
     static final int FILTER_MAX_TOKENS = 4_000;
+
+    /** Of the check of a whole batch of rejections by several rules each. */
+    static final int FILTER_CHECK_MAX_TOKENS = 4_000;
 
     /** The most tokens of a card answer; forty verdicts, a few of them with quotes, come to about three thousand. */
     static final int CARD_MAX_TOKENS = 8_000;
@@ -73,6 +80,7 @@ class ModelEvaluation implements EvaluationModel {
     private final ProviderClients clients;
     private final JsonMapper json;
     private final JsonNode filterSchema;
+    private final JsonNode filterCheckSchema;
     private final JsonNode cardSchema;
     private final JsonNode ratingSchema;
     private final JsonNode briefSchema;
@@ -82,6 +90,7 @@ class ModelEvaluation implements EvaluationModel {
         this.clients = clients;
         this.json = json;
         this.filterSchema = schema(json, SUBMIT_FILTER);
+        this.filterCheckSchema = schema(json, SUBMIT_FILTER_CHECK);
         this.cardSchema = schema(json, SUBMIT_CARD_CHECK);
         this.ratingSchema = schema(json, SUBMIT_RATING);
         this.briefSchema = schema(json, SAVE_BRIEF);
@@ -280,6 +289,46 @@ class ModelEvaluation implements EvaluationModel {
                                 FILTER_MAX_TOKENS,
                                 target.cancel()));
         return read(reply, call.batch().criteria().criteria());
+    }
+
+    @Override
+    public RejectionCheckReply checkRejections(RejectionCheckCall call) {
+        ModelTarget target = call.target();
+        ProviderReply reply = clients.client(target.provider())
+                .send(
+                        target.key(),
+                        new ProviderRequest(
+                                target.model(),
+                                List.of(
+                                        new SystemBlock(call.guide(), false),
+                                        new SystemBlock(FilterCheckPrompt.notes(call, json), true)),
+                                turns(FilterCheckPrompt.claims(call, json), call.corrections()),
+                                new ReplyTool(
+                                        SUBMIT_FILTER_CHECK,
+                                        "Submit the answer on every claim",
+                                        filterCheckSchema,
+                                        target.forcedToolChoice()),
+                                null,
+                                FILTER_CHECK_MAX_TOKENS,
+                                target.cancel()));
+        JsonNode input = reply.toolInput();
+        if (input == null) {
+            return malformedCheck(notCalled(reply, SUBMIT_FILTER_CHECK), reply, reply.text());
+        }
+        String answer = json.writeValueAsString(input);
+        try {
+            AnswerParts<ClaimAnswer> parts =
+                    json.treeToValue(input, FilterCheckAnswer.class).answers(json);
+            return new RejectionCheckReply.Answered(
+                    parts.valid(), reply.usage(), answer, invalid(SUBMIT_FILTER_CHECK, parts), reply.stopReason());
+        } catch (JacksonException e) {
+            return malformedCheck(notInSchema(SUBMIT_FILTER_CHECK, e), reply, answer);
+        }
+    }
+
+    private static RejectionCheckReply malformedCheck(String problem, ProviderReply reply, String answer) {
+        warnMalformed(SUBMIT_FILTER_CHECK, problem, answer);
+        return new RejectionCheckReply.Malformed(problem, reply.usage(), answer, reply.stopReason());
     }
 
     @Override

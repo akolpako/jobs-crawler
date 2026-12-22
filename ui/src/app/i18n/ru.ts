@@ -2251,7 +2251,7 @@ export const ru: Catalog = {
       stopFailed: 'Запуск не удалось остановить:',
       history: {
         attempt: (n: number) => `Попытка ${num(n)}`,
-        causes: { correction: 'исправление', red_flag: 'проверка красного флага' },
+        causes: { correction: 'исправление', red_flag: 'проверка красного флага', rejection_check: 'проверка отказа' },
         returned: (returned: number, asked: number, errors: number) =>
           `вернула: ${num(returned)} из ${num(asked)}${errors > 0 ? `, с ошибками: ${num(errors)}` : ''}`,
         noAnswer: (why: string) => `нет ответа: ${why}`,

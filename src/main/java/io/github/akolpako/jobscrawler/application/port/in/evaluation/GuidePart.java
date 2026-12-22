@@ -6,6 +6,8 @@ import java.util.List;
 public enum GuidePart {
     /** The verdicts on the hard rules. */
     FILTER,
+    /** The check of a rejection by the hard rules; only the server's own run asks for it, no agent reads it. */
+    FILTER_CHECK,
     /** The verdicts on the cards of vacancies before their texts are downloaded. */
     CARD_CHECK,
     /** The answers on the sites' spellings of places. */

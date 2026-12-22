@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["claims"],
+  "properties": {
+    "claims": {
+      "type": "array",
+      "description": "One answer per claim of the list",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "states", "failCase", "breaks"],
+        "properties": {
+          "claim": {"type": "string", "description": "The claim answered, copied from the list"},
+          "states": {"type": "string", "description": "In up to fifteen words, what the vacancy itself says on the subject of the rule"},
+          "failCase": {"type": "string", "description": "The one case of the rule's fail that this is, copied from fail character for character; empty when it is none of them"},
+          "breaks": {"type": "string", "enum": ["yes", "no", "unsure"], "description": "yes only when what the vacancy says is plainly the case in failCase; no when it is not; unsure when in doubt"}
+        }
+      }
+    }
+  }
+}

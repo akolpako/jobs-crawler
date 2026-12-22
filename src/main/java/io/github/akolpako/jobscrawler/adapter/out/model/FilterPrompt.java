@@ -68,7 +68,8 @@ final class FilterPrompt {
 
     private record BatchJson(List<VacancyJson> vacancies, List<SpellingJson> places, List<PlaceJson> knownPlaces) {}
 
-    private record VacancyJson(
+    /** A vacancy as the filter reads it. */
+    record VacancyJson(
             String id,
             @Nullable String company,
             String role,

@@ -71,6 +71,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,6 +82,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 @McpSliceTest
 class EvaluationToolsTest {
+
+    private static final String WHAT_TO_SEND =
+            "Zum Ablehnen verdict \"reject\" senden und reject mit dem Schlüssel der verletzten harten Regel als"
+                    + " criterion und einem wörtlichen quote, plus und minus [] und ohne summary. Zum Bewerten verdict"
+                    + " \"rate\" ohne reject senden, mit plus, minus und summary. Eine Ablehnung steht nie in summary";
 
     private static final CriteriaVersion CRITERIA = new CriteriaVersion(
             3, Instant.parse("2026-11-10T08:00:00Z"), CriteriaFixture.create().build());
@@ -111,6 +117,12 @@ class EvaluationToolsTest {
     private static final RuleBreach LANGUAGE = FilterResultFixture.rule("language", "German C1");
 
     private McpCalls mcp;
+
+    private McpCalls.ToolCall submitRating(String json) {
+        return mcp.call(
+                "evaluation_submit_rating",
+                JsonMapper.shared().readValue(json, new TypeReference<Map<String, ?>>() {}));
+    }
 
     @BeforeEach
     void setUp() {
@@ -1005,6 +1017,8 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "verdict",
+                                        "rate",
                                         "plus",
                                         List.of(1, 2),
                                         "minus",
@@ -1049,6 +1063,8 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "verdict",
+                                        "rate",
                                         "plus",
                                         List.of(1),
                                         "minus",
@@ -1090,7 +1106,7 @@ class EvaluationToolsTest {
         mcp.call(
                 "evaluation_submit_rating",
                 JsonMapper.shared().readValue("""
-                        {"batchId": "b2", "ratings": [{"vacancyId": "v1", "plus": [1], "minus": [2, 3],
+                        {"batchId": "b2", "ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [2, 3],
                           "summary": "Consultancy."%s}]}""".formatted(quotes), new TypeReference<Map<String, Object>>() {}));
 
         verify(evaluate)
@@ -1116,6 +1132,8 @@ class EvaluationToolsTest {
                         List.of(Map.of(
                                 "vacancyId",
                                 "v1",
+                                "verdict",
+                                "rate",
                                 "plus",
                                 List.of(1),
                                 "minus",
@@ -1161,6 +1179,8 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "verdict",
+                                        "reject",
                                         "reject",
                                         Map.of("criterion", "role", "quote", "Stack: Django."))))))
                 .containsJson("""
@@ -1189,6 +1209,8 @@ class EvaluationToolsTest {
                         List.of(Map.of(
                                 "vacancyId",
                                 "v1",
+                                "verdict",
+                                "reject",
                                 "reject",
                                 Map.of("criterion", "role", "quote", "Stack: Django.", "found", "Python, Django")))));
 
@@ -1212,6 +1234,8 @@ class EvaluationToolsTest {
                         List.of(Map.of(
                                 "vacancyId",
                                 "v1",
+                                "verdict",
+                                "rate",
                                 "plus",
                                 List.of(1),
                                 "minus",
@@ -1239,11 +1263,59 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "verdict",
+                                        "reject",
                                         "reject",
                                         Map.of("criterion", "", "quote", "Stack: Django."))))))
-                .isError("Stelle v1: reject braucht in criterion den Schlüssel einer harten Regel und ein quote; "
-                        + "zum Bewerten reject weglassen");
+                .isError("Stelle v1: reject braucht in criterion den Schlüssel einer harten Regel und ein quote. "
+                        + WHAT_TO_SEND);
         verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = ';',
+            value = {
+                "\"summary\": \"Abgelehnt: Level fails\"; verdict fehlt",
+                "\"verdict\": \" \", \"summary\": \"Passt\"; verdict fehlt",
+                "\"verdict\": \"maybe\", \"summary\": \"Passt\"; verdict \"maybe\" ist unbekannt",
+                "\"verdict\": \"reject\"; verdict ist reject, aber reject fehlt oder ist leer",
+                "\"verdict\": \"reject\", \"reject\": {\"criterion\": \"\", \"quote\": \"\"}; verdict ist reject, aber reject fehlt oder ist leer",
+                "\"verdict\": \"rate\", \"summary\": \"Passt\", \"reject\": {\"criterion\": \"role\", \"quote\": \"Stack: Django.\"}; verdict ist rate, aber reject ist ausgefüllt",
+                "\"reject\": {\"criterion\": \"role\", \"quote\": \"Stack: Django.\"}; verdict fehlt"
+            })
+    void submitRating_verdictMissingOrAgainstReject_storesNothingAndSaysWhatToSend(String fields, String problem) {
+        ToolCallAssert.assertThat(submitRating(
+                        "{\"batchId\": \"b2\", \"ratings\": [{\"vacancyId\": \"v0\", \"verdict\": \"rate\", \"plus\": [1],"
+                                + " \"minus\": [], \"summary\": \"Passt\"}, {\"vacancyId\": \"v1\", \"plus\": [],"
+                                + " \"minus\": [], " + fields + "}]}"))
+                .isError("Stelle v1: " + problem + ". " + WHAT_TO_SEND);
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
+    void submitRating_withoutVerdictAndSummary_answersBothTheVerdictFirst() {
+        ToolCallAssert.assertThat(submitRating("""
+                                {"batchId": "b2", "ratings": [{"vacancyId": "v1", "plus": [], "minus": []}]}"""))
+                .isError("Stelle v1: Fehler der Bewertung: 2; alle in einem Aufruf korrigieren: (1) verdict fehlt. "
+                        + WHAT_TO_SEND + "; (2) summary fehlt oder ist leer; eine Bewertung braucht eine Zeile dazu,"
+                        + " was der Job ist und warum er passt oder nicht");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
+    void submitRating_ratingWithNothingMarked_isSubmittedAsRating() {
+        given(evaluate.submitRating(eq("b2"), anyList())).willReturn(new Submitted(List.of(), List.of(), 0));
+
+        submitRating("""
+                {"batchId": "b2", "ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [], "minus": [],
+                  "summary": "Nichts trifft zu"}]}""");
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(), List.of(), List.of(), "Nichts trifft zu"))));
     }
 
     @Test
@@ -1254,7 +1326,15 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b2",
                                 "ratings",
-                                List.of(Map.of("vacancyId", "v1", "plus", List.of(1), "minus", List.of())))))
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "verdict",
+                                        "rate",
+                                        "plus",
+                                        List.of(1),
+                                        "minus",
+                                        List.of())))))
                 .isError("Stelle v1: summary fehlt oder ist leer; eine Bewertung braucht eine Zeile dazu, was der Job"
                         + " ist und warum er passt oder nicht");
         verify(evaluate, never()).submitRating(any(), anyList());
@@ -1265,7 +1345,7 @@ class EvaluationToolsTest {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_rating",
                         JsonMapper.shared().readValue("""
-                                {"batchId": "b2", "ratings": [{"vacancyId": "v1", "plus": [1], "minus": [],
+                                {"batchId": "b2", "ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [],
                                   "summary": "", "minusFound": [{"n": 3, "words": "Agentur"}]}]}""", new TypeReference<Map<String, Object>>() {})))
                 .isError("Stelle v1: Fehler der Bewertung: 2; alle in einem Aufruf korrigieren: (1) summary fehlt oder"
                         + " ist leer; eine Bewertung braucht eine Zeile dazu, was der Job ist und warum er passt oder"
@@ -1278,7 +1358,7 @@ class EvaluationToolsTest {
     void submitRating_withoutSummaryPlusAndMinus_answersBoth() {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_rating",
-                        Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1")))))
+                        Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1", "verdict", "rate")))))
                 .isError("Stelle v1: Fehler der Bewertung: 2; alle in einem Aufruf korrigieren: (1) summary fehlt oder"
                         + " ist leer; eine Bewertung braucht eine Zeile dazu, was der Job ist und warum er passt oder"
                         + " nicht; (2) eine Bewertung braucht plus und minus, die Nummern der zutreffenden Regeln, []"
@@ -1298,6 +1378,8 @@ class EvaluationToolsTest {
                                         Map.of(
                                                 "vacancyId",
                                                 "v1",
+                                                "verdict",
+                                                "rate",
                                                 "plus",
                                                 List.of(1),
                                                 "minus",
@@ -1307,6 +1389,8 @@ class EvaluationToolsTest {
                                         Map.of(
                                                 "vacancyId",
                                                 "v2",
+                                                "verdict",
+                                                "rate",
                                                 "plus",
                                                 List.of(1),
                                                 "minus",
@@ -1331,6 +1415,8 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "verdict",
+                                        "rate",
                                         "plus",
                                         List.of(1),
                                         "minus",
@@ -1351,7 +1437,8 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b2",
                                 "ratings",
-                                List.of(Map.of("vacancyId", "v1", "summary", "Fits", given, List.of(1))))))
+                                List.of(Map.of(
+                                        "vacancyId", "v1", "verdict", "rate", "summary", "Fits", given, List.of(1))))))
                 .isError(
                         "Stelle v1: eine Bewertung braucht plus und minus, die Nummern der zutreffenden Regeln, [] wenn "
                                 + "keine zutrifft");

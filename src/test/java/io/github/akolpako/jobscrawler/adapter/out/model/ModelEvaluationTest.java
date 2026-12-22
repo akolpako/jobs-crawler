@@ -67,6 +67,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ModelEvaluationTest {
 
+    private static final String WHAT_TO_SEND =
+            "To reject the vacancy, send verdict \"reject\" with a complete reject: the key of the hard rule that fails"
+                    + " as criterion and a quote copied from the vacancy, with plus and minus [] and an empty summary."
+                    + " To rate it, send verdict \"rate\" without reject, with plus, minus and a summary. The summary"
+                    + " never tells a rejection";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TokenUsage USAGE = RecordingClient.USAGE;
     private static final String GUIDE = "Judge the hard rules.";
@@ -513,9 +519,9 @@ class ModelEvaluationTest {
         void rate_ratingAndRejection_readAsSubmissions() {
             RatingReply reply = rating("""
                     {"ratings": [
-                      {"vacancyId": "v1", "plus": [1, 2], "minus": [3], "marks": ["office"], "other": "Agency post",
+                      {"vacancyId": "v1", "verdict": "rate", "plus": [1, 2], "minus": [3], "marks": ["office"], "other": "Agency post",
                        "summary": "Payments in Java", "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
-                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+                      {"vacancyId": "v2", "verdict": "reject", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
 
             assertThat(reply)
                     .isEqualTo(new RatingReply.Answered(
@@ -534,10 +540,10 @@ class ModelEvaluationTest {
                             USAGE,
                             JSON.writeValueAsString(JSON.readTree("""
                                     {"ratings": [
-                                      {"vacancyId": "v1", "plus": [1, 2], "minus": [3], "marks": ["office"],
+                                      {"vacancyId": "v1", "verdict": "rate", "plus": [1, 2], "minus": [3], "marks": ["office"],
                                        "other": "Agency post", "summary": "Payments in Java",
                                        "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
-                                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""")),
+                                      {"vacancyId": "v2", "verdict": "reject", "reject": {"criterion": "level", "quote": "Junior role"}}]}""")),
                             List.of(),
                             List.of(),
                             List.of(),
@@ -553,8 +559,9 @@ class ModelEvaluationTest {
                     "{\"criterion\": \" \", \"quote\": \" \", \"found\": \"\"}"
                 })
         void rate_blankReject_readsTheRating(String reject) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [],"
-                    + " \"summary\": \"Fits\", \"reject\": " + reject + "}]}");
+            RatingReply reply =
+                    rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [],"
+                            + " \"summary\": \"Fits\", \"reject\": " + reject + "}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.invalid()).isEmpty();
@@ -574,24 +581,22 @@ class ModelEvaluationTest {
                     "{\"found\": \"Junior level\"}; reject.criterion is missing"
                 })
         void rate_partlyFilledReject_isNotTakenAndSaysWhatToDo(String reject, String problem) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"summary\": \"Fits\","
-                    + " \"reject\": " + reject + "}]}");
+            RatingReply reply = rating(
+                    "{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"reject\", \"plus\": [1], \"summary\": \"Fits\","
+                            + " \"reject\": " + reject + "}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings()).isEmpty();
                 assertThat(answered.invalid())
-                        .containsExactly(new InvalidPart(
-                                "v1",
-                                "Vacancy v1: The field " + problem + ". To rate the vacancy, leave reject"
-                                        + " out; to reject it, give the key of one of the hard rules as"
-                                        + " criterion and a quote"));
+                        .containsExactly(
+                                new InvalidPart("v1", "Vacancy v1: The field " + problem + ". " + WHAT_TO_SEND));
             });
         }
 
         @Test
         void rate_findings_readIntoTheVerdict() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [3], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [3], "summary": "Payments in Java",
                       "plusFound": [{"n": 1, "words": "Staff scope"}],
                       "minusFound": [{"n": 3, "words": "German required"}],
                       "minusQuotes": [{"n": 3, "quote": ""}]}]}""");
@@ -615,7 +620,7 @@ class ModelEvaluationTest {
         @Test
         void rate_rejectWithFound_readsItIntoTheRejection() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v2",
+                    {"ratings": [{"vacancyId": "v2", "verdict": "reject",
                       "reject": {"criterion": "level", "quote": "Junior role", "found": "Junior level"}}]}""");
 
             assertThat(reply)
@@ -629,7 +634,7 @@ class ModelEvaluationTest {
         @Test
         void rate_findingsAndQuotesNotInForm_areLeftOutOrKeptWhole() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1, 2], "minus": [3], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1, 2], "minus": [3], "summary": "Payments in Java",
                       "marks": ["level"],
                       "plusFound": [{"n": 1}, {"n": 2, "words": "Java and Spring, some Go"},
                         {"n": 2, "words": "Java"}, {"n": 4, "words": " "}, {"words": "Own product"}],
@@ -656,9 +661,10 @@ class ModelEvaluationTest {
         @ParameterizedTest
         @ValueSource(strings = {"", " "})
         void rate_minusWithEmptyQuote_isTakenWithoutAQuote(String quote) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [3],"
-                    + " \"summary\": \"Payments in Java\", \"minusQuotes\": [{\"n\": 3, \"quote\": \"" + quote
-                    + "\"}]}]}");
+            RatingReply reply = rating(
+                    "{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [3],"
+                            + " \"summary\": \"Payments in Java\", \"minusQuotes\": [{\"n\": 3, \"quote\": \"" + quote
+                            + "\"}]}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.invalid()).isEmpty();
@@ -680,8 +686,9 @@ class ModelEvaluationTest {
                     "\"minusQuotes\": [{\"n\": 2, \"quote\": \"\"}, {\"n\": 3}]; [3]"
                 })
         void rate_minusWithoutQuoteEntry_namesItsNumberAndGivesTheRatingAsUnquoted(String quotes, String numbers) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [3, 2],"
-                    + " \"summary\": \"Consulting\", " + quotes + "}]}");
+            RatingReply reply = rating(
+                    "{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [3, 2],"
+                            + " \"summary\": \"Consulting\", " + quotes + "}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings()).isEmpty();
@@ -702,7 +709,7 @@ class ModelEvaluationTest {
         @Test
         void rate_unknownMinusWithoutQuoteEntry_isNoUnquotedRating() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [99], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [99], "summary": "Payments in Java",
                       "minusQuotes": []}]}""");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
@@ -720,8 +727,8 @@ class ModelEvaluationTest {
         @Test
         void rate_summaryMissingInOneRating_keepsOthersAndNamesIt() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": []},
-                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": []},
+                      {"vacancyId": "v2", "verdict": "reject", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings())
@@ -737,7 +744,7 @@ class ModelEvaluationTest {
         @Test
         void rate_emptySummaryAndUnmarkedMinus_namesBothTheSummaryFirst() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [], "summary": "",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [], "summary": "",
                       "minusFound": [{"n": 3, "words": "Agency"}]}]}""");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
@@ -755,7 +762,7 @@ class ModelEvaluationTest {
         @Test
         void rate_unmarkedFindingsBesideAGivenSummary_giveTheRatingWithoutThem() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [], "minus": [], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [], "minus": [], "summary": "Payments in Java",
                       "plusFound": [{"n": 2, "words": "Java"}], "minusFound": [{"n": 3, "words": "Agency"}]}]}""");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
@@ -779,9 +786,9 @@ class ModelEvaluationTest {
         @Test
         void rate_summaryInAnotherLanguageThanTheUsers_keepsOthersAndSendsItBack() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [],
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [],
                         "summary": "Gute Stelle mit Verantwortung für die Architektur und das Team."},
-                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+                      {"vacancyId": "v2", "verdict": "reject", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings())
@@ -805,7 +812,8 @@ class ModelEvaluationTest {
                 })
         void rate_ratingWithoutPlusOrMinus_isNotTakenAndSaysWhatToSend(String fields, String missing) {
             RatingReply reply =
-                    rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"summary\": \"Fits\", " + fields + "}]}");
+                    rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"summary\": \"Fits\", "
+                            + fields + "}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings()).isEmpty();
@@ -830,8 +838,9 @@ class ModelEvaluationTest {
                             + " not in minus"
                 })
         void rate_findingOrQuoteOfNumberNotGiven_isNotTakenAndNamesIt(String entry, String fault) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [],"
-                    + " \"summary\": \"Fits\", " + entry + "}]}");
+            RatingReply reply =
+                    rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [],"
+                            + " \"summary\": \"Fits\", " + entry + "}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
                 assertThat(answered.ratings()).isEmpty();
@@ -847,7 +856,7 @@ class ModelEvaluationTest {
         @Test
         void rate_numbersMissingFromBothArrays_namesEveryFieldAtOnce() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [], "minus": [], "summary": "Fits",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [], "minus": [], "summary": "Fits",
                       "plusFound": [{"n": 2, "words": "Java"}, {"n": 1, "words": "Staff scope"}],
                       "minusQuotes": [{"n": 3, "quote": "German is a plus."}]}]}""");
 
@@ -865,7 +874,7 @@ class ModelEvaluationTest {
         @Test
         void rate_entriesOfNumbersNotMarked_alsoGivesTheRatingWithoutThem() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [3], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [3], "summary": "Payments in Java",
                       "plusFound": [{"n": 1, "words": "Staff scope"}, {"n": 2, "words": "Java"}],
                       "minusFound": [{"n": 99, "words": "Agency"}, {"n": 3, "words": "German required"}],
                       "minusQuotes": [{"n": 3, "quote": "German is a plus."}, {"n": 4, "quote": "Agency."}]}]}""");
@@ -898,7 +907,7 @@ class ModelEvaluationTest {
                     "\"plus\": [1], \"summary\": \"Fits\""
                 })
         void rate_anotherFaultBesideAnUnmarkedNumber_givesNoTrimmedRating(String fields) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", " + fields
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", " + fields
                     + ", \"minusFound\": [{\"n\": 3, \"words\": \"Agency\"}]}]}");
 
             assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
@@ -907,10 +916,70 @@ class ModelEvaluationTest {
             });
         }
 
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = ';',
+                value = {
+                    "\"summary\": \"Rejected: Level fails\"; The field verdict is missing",
+                    "\"verdict\": null, \"summary\": \"Fits\"; The field verdict is missing",
+                    "\"verdict\": \"maybe\", \"summary\": \"Fits\"; The verdict maybe is unknown",
+                    "\"verdict\": \"\", \"summary\": \"Fits\"; The field verdict is missing",
+                    "\"verdict\": \"reject\", \"summary\": \"\"; The verdict is reject, but reject is missing or blank",
+                    "\"verdict\": \"reject\", \"reject\": {\"criterion\": \"\", \"quote\": \"\"}; The verdict is reject, but reject is missing or blank",
+                    "\"verdict\": \"rate\", \"summary\": \"Fits\", \"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}; The verdict is rate, but reject is filled",
+                    "\"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}; The field verdict is missing"
+                })
+        void rate_verdictMissingOrAgainstReject_isNotTakenAndSaysWhatToSend(String fields, String problem) {
+            RatingReply reply =
+                    rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [], \"minus\": [], " + fields + "}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings()).isEmpty();
+                assertThat(answered.trimmed()).isEmpty();
+                assertThat(answered.unquoted()).isEmpty();
+                assertThat(answered.invalid())
+                        .containsExactly(new InvalidPart("v1", "Vacancy v1: " + problem + ". " + WHAT_TO_SEND));
+            });
+        }
+
+        @Test
+        void rate_verdictMissingBesideOtherFaults_namesAllTheVerdictFirst() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [], "summary": "",
+                      "minusFound": [{"n": 3, "words": "Agency"}]}]}""");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.trimmed()).isEmpty();
+                assertThat(answered.invalid())
+                        .singleElement()
+                        .extracting(InvalidPart::problem)
+                        .asString()
+                        .containsSubsequence(
+                                "3 faults",
+                                "(1) The field verdict is missing",
+                                "(2) The field summary is empty",
+                                "(3) minusFound names the numbers [3]");
+            });
+        }
+
+        @Test
+        void rate_rejectionWithNumbersOfARating_isTakenAsRejection() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "verdict": "reject", "plus": [], "minus": [3], "summary": "",
+                      "minusFound": [{"n": 4, "words": "Agency"}],
+                      "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission("v1", new RatingRejection("level", "Junior role")));
+            });
+        }
+
         @Test
         void rate_emptyArraysWithoutFindings_readsARatingOfNoRule() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [], "minus": [], "summary": "Nothing applies"}]}""");
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [], "minus": [], "summary": "Nothing applies"}]}""");
 
             assertThat(reply)
                     .isInstanceOfSatisfying(
@@ -924,7 +993,7 @@ class ModelEvaluationTest {
         @ParameterizedTest
         @ValueSource(strings = {"", "\"plus\": [], \"minus\": [], "})
         void rate_rejection_isTakenWithAndWithoutArrays(String arrays) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v2\", " + arrays
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v2\", \"verdict\": \"reject\", " + arrays
                     + "\"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}}]}");
 
             assertThat(reply)
@@ -938,8 +1007,8 @@ class ModelEvaluationTest {
         @ParameterizedTest
         @ValueSource(strings = {"", "placeholder", "n/a"})
         void rate_rejectionWithFillerSummary_isTaken(String summary) {
-            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v2\", \"summary\": \"" + summary
-                    + "\", \"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}}]}");
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v2\", \"verdict\": \"reject\", \"summary\": \""
+                    + summary + "\", \"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}}]}");
 
             assertThat(reply)
                     .isInstanceOfSatisfying(
@@ -1036,7 +1105,7 @@ class ModelEvaluationTest {
         @Test
         void rate_offersAsMarks_exactlyTheKeysTheServerTakes() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [], "summary": "Payments in Java",
+                    {"ratings": [{"vacancyId": "v1", "verdict": "rate", "plus": [1], "minus": [], "summary": "Payments in Java",
                       "marks": ["role", "level", "language", "office", "client"], "minusQuotes": []}]}""");
 
             assertThat(offeredMarks("ratings")).containsExactly("language", "office", "client");

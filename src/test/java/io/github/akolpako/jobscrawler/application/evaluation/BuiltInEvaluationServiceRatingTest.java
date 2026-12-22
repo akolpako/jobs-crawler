@@ -16,6 +16,8 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationS
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
@@ -33,6 +35,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -135,11 +138,12 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                 .toList());
     }
 
-    private static RatingReply rejectingWith(String reject, RatingCall call) {
+    private static RatingReply judging(String verdict, String reject, RatingCall call) {
         return ReadRatings.read(
                 call,
                 call.batch().vacancies().stream()
                         .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
+                                + "\", \"verdict\": \"" + verdict
                                 + "\", \"plus\": [1], \"minus\": [], \"summary\": \"Fits\", \"reject\": " + reject
                                 + "}")
                         .collect(Collectors.joining(", ", "{\"ratings\": [", "]}")));
@@ -150,6 +154,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     + " \"minusFound\": []";
     private static final String FOUND_WITH_NUMBERS = "\"plus\": [1], \"minus\": [], " + FOUND_WITHOUT_NUMBERS;
     private static final String NOTHING_APPLIES = "\"plus\": [], \"minus\": [], \"summary\": \"Nothing applies\"";
+
+    private static final String REJECTED_IN_WORDS =
+            "\"plus\": [], \"minus\": [], \"summary\": \"Rejected: Level fails\", \"minusQuotes\": []";
 
     private static final String FILLER = "\"plus\": [1], \"minus\": [], \"summary\": \"placeholder\"";
     private static final String FITS = "\"plus\": [1], \"minus\": [], \"summary\": \"Staff role that fits\"";
@@ -207,7 +214,24 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     }
 
     private static String ratingJson(String vacancyId, String fields) {
-        return "{\"vacancyId\": \"" + vacancyId + "\", " + fields + "}";
+        return "{\"vacancyId\": \"" + vacancyId + "\", \"verdict\": \"rate\", " + fields + "}";
+    }
+
+    private static String withoutVerdict(Vacancy vacancy, String fields) {
+        return "{\"vacancyId\": \"" + vacancy.id() + "\", " + fields + "}";
+    }
+
+    private static String rejectionJson(Vacancy vacancy) {
+        return "{\"vacancyId\": \"" + vacancy.id() + "\", \"verdict\": \"reject\", \"plus\": [], \"minus\": [],"
+                + " \"summary\": \"\", \"minusQuotes\": [],"
+                + " \"reject\": {\"criterion\": \"level\", \"quote\": \"German is a plus.\"}}";
+    }
+
+    private static String verdictMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The field verdict is missing. To reject the vacancy, send verdict"
+                + " \"reject\" with a complete reject: the key of the hard rule that fails as criterion and a quote"
+                + " copied from the vacancy, with plus and minus [] and an empty summary. To rate it, send verdict"
+                + " \"rate\" without reject, with plus, minus and a summary. The summary never tells a rejection";
     }
 
     private static RatingReply answering(RatingCall call, String... ratings) {
@@ -686,6 +710,79 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     }
 
     @Nested
+    class RejectionsInWords {
+
+        @Test
+        void run_rejectionOnlyInSummary_asksAgainAndFiltersWithRuleAndQuote() {
+            model.thenRates(call ->
+                            answering(call, withoutVerdict(posting, REJECTED_IN_WORDS), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, rejectionJson(posting)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem, ModelCorrection::only)
+                    .containsExactly(verdictMissing(posting), "the vacancies [" + posting.id() + "]");
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.FILTERED)
+                    .evaluation()
+                    .hasNoRating()
+                    .hasFilter(FilterResultFixture.rejectedAtRating("level", "German is a plus."));
+            assertThat(storedSummary(first)).isEqualTo("Staff role that fits");
+            RunAssert.assertThat(run)
+                    .hasRefused()
+                    .hasErrors()
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 1, 1, 0, 0, 1, 2));
+        }
+
+        @Test
+        void run_rejectionOnlyInSummaryEveryTime_leavesItWaitingAndKeepsTheOthers() {
+            model.thenRates(call ->
+                            answering(call, withoutVerdict(posting, REJECTED_IN_WORDS), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, withoutVerdict(posting, REJECTED_IN_WORDS)))
+                    .thenRates(call -> answering(call, withoutVerdict(posting, REJECTED_IN_WORDS)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.PASSED)
+                    .evaluation()
+                    .hasNoRating();
+            assertThat(storedSummary(first)).isEqualTo("Staff role that fits");
+            assertThat(modelCalls.calls())
+                    .filteredOn(call -> call.stage() == EvaluationStage.RATING)
+                    .hasSize(3)
+                    .extracting(call -> call.outcome().errors())
+                    .containsOnly(
+                            List.of(new CallError(posting.id(), CallErrorKind.PART_SHAPE, verdictMissing(posting))));
+            RunAssert.assertThat(run)
+                    .hasRefused(new RefusedVacancy(
+                            posting.id(),
+                            RunStage.RATING,
+                            Journey.CRITERIA.version(),
+                            verdictMissing(posting),
+                            posting.role(),
+                            posting.company()));
+        }
+
+        @Test
+        void run_ratingWithNothingMarked_isStoredAtOnce() {
+            model.thenRates(call -> answering(call, ratingJson(posting, NOTHING_APPLIES), ratingJson(first, FITS)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::plus, Rating::minus)
+                    .containsExactly("Nothing applies", List.of(), List.of());
+        }
+    }
+
+    @Nested
     class Rates {
 
         @Test
@@ -779,7 +876,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_blankReject_ratesWithoutCorrectionOrRefusal() {
-            model.thenRates(call -> rejectingWith("{\"criterion\": \"\", \"quote\": \"\"}", call));
+            model.thenRates(call -> judging("rate", "{\"criterion\": \"\", \"quote\": \"\"}", call));
 
             Run run = startedAndRun();
 
@@ -794,9 +891,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         @Test
         void run_rejectAlwaysWithoutCriterion_neitherRatesNorRejects() {
             String reject = "{\"criterion\": \"\", \"quote\": \"Junior role\"}";
-            model.thenRates(call -> rejectingWith(reject, call))
-                    .thenRates(call -> rejectingWith(reject, call))
-                    .thenRates(call -> rejectingWith(reject, call));
+            model.thenRates(call -> judging("reject", reject, call))
+                    .thenRates(call -> judging("reject", reject, call))
+                    .thenRates(call -> judging("reject", reject, call));
 
             startedAndRun();
 
@@ -804,7 +901,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .extracting(ModelCorrection::problem)
                     .singleElement()
                     .asString()
-                    .contains("leave reject out");
+                    .contains("The field reject.criterion is blank. To reject the vacancy, send verdict \"reject\"");
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
             assertThat(service.status().skipped()).isEqualTo(2);
         }
@@ -898,7 +995,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     call,
                     call.batch().vacancies().stream()
                             .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
-                                    + "\", \"plus\": [1], \"minus\": [], \"summary\": \"Fits\", \"marks\": [\"level\"],"
+                                    + "\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [], \"summary\": \"Fits\", \"marks\": [\"level\"],"
                                     + " \"plusFound\": [{\"n\": 1, \"words\": \"OT engineering, not Java\"}]}")
                             .collect(Collectors.joining(", ", "{\"ratings\": [", "]}"))));
 

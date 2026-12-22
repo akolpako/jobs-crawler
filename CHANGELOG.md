@@ -35,6 +35,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - The evaluation sees the country the server recognised for a vacancy's city. A rejection by the Country rule that rests only on a city inside your countries is not taken.
 - In Settings → Criteria you pick the allowed countries of a hard rule that rejects, such as the Country rule. Onboarding gives its Country rule the countries you pick there.
 - A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.
+- A rejection at the rating step filters the vacancy out with its rule and quote. The model and the agent now say `rate` or `reject` for every vacancy; an answer that only tells a rejection in its summary is asked again instead of being stored as a red rating.
 - A rating that is sent back names every reason at once, an empty summary first, in the built-in evaluation and over MCP, so that one correction mends it.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.
@@ -81,4 +82,6 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - If you set `jobs.linkedin.curl.target` (`JOBS_LINKEDIN_CURL_TARGET`) by hand, set it to `chrome154` or remove it, so that the profile and the headers name the same Chrome.
 - A company renamed before this version does not know its old name: add it as an alias, or merge the second record.
 - Criteria written before this version get the country check only once the countries are picked on the Country rule, in Settings → Criteria (over MCP or REST: `countries` of the hard rule).
+- A vacancy that an earlier version rated red although its summary tells a rejection stays as it is: nothing changes it by itself. Reject it in Review, or have it judged again with **Save and evaluate again** in Settings → Criteria after a change of the criteria; that sends every evaluated vacancy without a decision of yours back, as far as it was posted within the days set for it. A single rated vacancy cannot be sent back.
+- `evaluation_submit_rating` needs the new field `verdict`. A copy of the /jobs skill made earlier goes on working: the guide comes from the server, and a call without the field is refused with what to add.
 - If you copied the /jobs skill and its agents rather than linked them, make the copy again after an update: [the /jobs skill](docs/skill.md).

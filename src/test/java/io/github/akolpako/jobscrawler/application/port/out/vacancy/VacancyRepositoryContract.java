@@ -693,6 +693,33 @@ public abstract class VacancyRepositoryContract {
     }
 
     @Test
+    void clearPlaces_vacanciesOfTheKeys_loseTheirPlaces() {
+        Vacancy zurich = storedIn("a1", "Zürich");
+        Vacancy zug = storedIn("a2", "Zug");
+        Vacancy bern = storedIn("a3", "Bern");
+        repository().locate("zurich", List.of("p1"));
+        repository().locate("zug", List.of("p1"));
+        repository().locate("bern", List.of("p1"));
+
+        repository().clearPlaces(List.of("zurich", "zug"));
+
+        assertThat(repository().findById(zurich.id()))
+                .get(VacancyAssert.VACANCY)
+                .hasPlaces();
+        assertThat(repository().findById(zug.id())).get(VacancyAssert.VACANCY).hasPlaces();
+        assertThat(repository().findById(bern.id())).get(VacancyAssert.VACANCY).hasPlaces("p1");
+    }
+
+    @Test
+    void clearPlaces_vacancyReadBefore_cannotBeWrittenOver() {
+        Vacancy stored = storedIn("a1", "Zug");
+        repository().clearPlaces(List.of("zug"));
+        stored.attachText("Java.", Attrs.NONE, LATER);
+
+        assertThatThrownBy(() -> repository().update(stored)).isInstanceOf(ConcurrentUpdateException.class);
+    }
+
+    @Test
     void locate_vacancyReadBefore_cannotBeWrittenOver() {
         Vacancy stored = storedIn("a1", "Zug");
         repository().locate("zug", List.of("p1"));

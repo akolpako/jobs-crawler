@@ -11,7 +11,11 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpda
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
+import io.github.akolpako.jobscrawler.domain.place.CountrySpelling;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -22,9 +26,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The spellings waiting for the filter agent, handed out in its batches. A spelling is leased like a vacancy, with
@@ -33,6 +40,22 @@ import java.util.Set;
  * first.
  */
 public final class SpellingQueue implements CountSpellingsUseCase {
+
+    private static final Set<String> ISO_COUNTRIES = Set.of(Locale.getISOCountries());
+
+    private static final String NAMES_MORE = """
+            "%s" names more than a country, so the country %s alone is not its place. Answer the place itself, as a \
+            path from its own country down: [{kind: country, code}, {kind: region, code, name}, {kind: city, name}]. \
+            Its country may be another than %s. If you are not sure where it is, answer unsure: true.""";
+
+    private static final String OTHER_COUNTRY = """
+            "%s" does not name the country %s. Answer the country it names, [{kind: country, code}], or \
+            unsure: true.""";
+
+    private static final String COUNTRY_LEFT_OUT = """
+            "%s" names more than the country %s. When it names several countries, answer one path for each; when one \
+            of the names is a region or a town, answer that place, as a path from its own country down. If you are \
+            not sure, answer unsure: true.""";
 
     private final PlaceRepository places;
     private final VacancyRepository vacancies;
@@ -127,7 +150,10 @@ public final class SpellingQueue implements CountSpellingsUseCase {
         return freed;
     }
 
-    /** Marks the spellings the batch holds as answered; an answer that cannot be taken is refused with its reason. */
+    /**
+     * Marks the spellings the batch holds as answered; an answer that cannot be taken is refused with its reason. A
+     * country is taken only for a spelling that names it and nothing else; the user may choose it for any spelling.
+     */
     public List<SpellingOutcome> answer(String batchId, List<SpellingAnswer> answers) {
         Set<String> seen = new HashSet<>();
         List<SpellingOutcome> outcomes = new ArrayList<>();
@@ -153,11 +179,15 @@ public final class SpellingQueue implements CountSpellingsUseCase {
 
     private SpellingOutcome take(String batchId, SpellingAnswer answer) {
         String key = answer.key();
-        boolean held = places.findAlias(key)
-                .map(alias -> alias.leasedTo(batchId, clock.instant()))
-                .orElse(false);
-        if (!held) {
-            return notHeld(key);
+        PlaceAlias held = places.findAlias(key)
+                .filter(alias -> alias.leasedTo(batchId, clock.instant()))
+                .orElse(null);
+        if (held == null) {
+            return new SpellingOutcome.NotHeld(key);
+        }
+        Optional<String> wrongCountry = wrongCountry(held.raw(), answer.answer());
+        if (wrongCountry.isPresent()) {
+            return new SpellingOutcome.Refused(key, wrongCountry.get());
         }
         AliasState state;
         try {
@@ -167,7 +197,7 @@ public final class SpellingQueue implements CountSpellingsUseCase {
         }
         return marks.markHeld(key, state, batchId)
                 .<SpellingOutcome>map(SpellingOutcome.Marked::new)
-                .orElseGet(() -> notHeld(key));
+                .orElseGet(() -> new SpellingOutcome.NotHeld(key));
     }
 
     private AliasState stateOf(PlaceAnswer answer) {
@@ -179,7 +209,38 @@ public final class SpellingQueue implements CountSpellingsUseCase {
         };
     }
 
-    private static SpellingOutcome notHeld(String key) {
-        return new SpellingOutcome.Refused(key, "Not a spelling of this batch, or its lease ran out");
+    /** Why the countries of the answer are not the place of the spelling; checked before a missing place is made. */
+    private Optional<String> wrongCountry(String raw, PlaceAnswer answer) {
+        if (!(answer instanceof PlaceAnswer.Located located)) {
+            return Optional.empty();
+        }
+        List<String> ends = located.paths().stream()
+                .flatMap(path -> countryAt(path.getLast()).stream())
+                .toList();
+        Set<String> countries = new TreeSet<>(ends);
+        if (countries.isEmpty()) {
+            return Optional.empty();
+        }
+        String codes = String.join(", ", countries);
+        return switch (CountrySpelling.fit(
+                raw, countries, ends.size() == located.paths().size())) {
+            case NAMED -> Optional.empty();
+            case NAMES_MORE -> Optional.of(NAMES_MORE.formatted(raw, codes, codes));
+            case OTHER_COUNTRY -> Optional.of(OTHER_COUNTRY.formatted(raw, codes));
+            case COUNTRY_LEFT_OUT -> Optional.of(COUNTRY_LEFT_OUT.formatted(raw, codes));
+        };
+    }
+
+    /** The code of the country the step names; empty for any other place and for one that {@link PlacePaths} refuses. */
+    private Optional<String> countryAt(PlaceStep step) {
+        String id = step.id();
+        if (id != null) {
+            return places.findById(id)
+                    .filter(place -> place.kind() == PlaceKind.COUNTRY)
+                    .map(Place::code);
+        }
+        return Optional.ofNullable(step.code())
+                .map(code -> code.strip().toUpperCase(Locale.ROOT))
+                .filter(code -> step.kind() == PlaceKind.COUNTRY && ISO_COUNTRIES.contains(code));
     }
 }

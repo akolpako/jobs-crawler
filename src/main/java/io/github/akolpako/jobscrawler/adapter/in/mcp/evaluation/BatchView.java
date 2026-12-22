@@ -17,7 +17,7 @@ import java.util.List;
  * @param criteria  the parts of the criteria the stage needs
  * @param companies   the stored companies of a rating batch; empty for the filter stage
  * @param places      spellings of places a filter batch marks besides its vacancies
- * @param knownPlaces the stored places to look among before making a new one; empty without places
+ * @param knownPlaces the stored regions and cities to look among before making a new one; empty without places
  * @param language    the user's main language the agent writes its own texts in
  */
 record BatchView(

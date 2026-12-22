@@ -7,17 +7,24 @@ import static org.assertj.core.api.Assertions.entry;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingPlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicateAliasException;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -105,6 +112,120 @@ class PlaceLocatorTest {
         locator.recordSpellings();
 
         VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces("p1");
+    }
+
+    @Nested
+    class ReturnWrongCountries {
+
+        private String switzerlandId;
+        private String bernId;
+
+        @BeforeEach
+        void storePlaces() {
+            switzerlandId = Objects.requireNonNull(
+                    places.insert(PlaceFixture.country().unsaved().build()).id());
+            bernId = Objects.requireNonNull(places.insert(PlaceFixture.city()
+                            .unsaved()
+                            .withParentId(switzerlandId)
+                            .build())
+                    .id());
+        }
+
+        private void marked(PlaceAliasFixture fixture) {
+            places.insertAlias(fixture.unsaved().build());
+        }
+
+        private Vacancy vacancyIn(String id, String city, String... placeIds) {
+            return store(
+                    vacancies,
+                    VacancyFixture.create().withIdAndSource(id).withCity(city).withPlaceIds(placeIds));
+        }
+
+        @Test
+        void returnWrongCountries_agentsCountryOnACity_waitsAgainAndItsVacancyLosesThePlace() {
+            marked(PlaceAliasFixture.create().withRaw("Balzers").resolved(switzerlandId));
+            Vacancy vacancy = vacancyIn("v1", "Balzers", switzerlandId);
+
+            int returned = locator.returnWrongCountries();
+
+            assertThat(returned).isEqualTo(1);
+            assertThat(places.getAlias("balzers"))
+                    .extracting(PlaceAlias::state, PlaceAlias::by)
+                    .containsExactly(new AliasState.Pending(), Actor.SYSTEM);
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
+        }
+
+        @Test
+        void returnWrongCountries_countryNamed_stays() {
+            marked(PlaceAliasFixture.create().withRaw("Schweiz").resolved(switzerlandId));
+            Vacancy vacancy = vacancyIn("v1", "Schweiz", switzerlandId);
+
+            int returned = locator.returnWrongCountries();
+
+            assertThat(returned).isZero();
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(switzerlandId);
+        }
+
+        @Test
+        void returnWrongCountries_cityOnItsSpelling_stays() {
+            marked(PlaceAliasFixture.create().withRaw("Bern").resolved(bernId));
+
+            int returned = locator.returnWrongCountries();
+
+            assertThat(returned).isZero();
+        }
+
+        @Test
+        void returnWrongCountries_usersCountryOnACity_stays() {
+            marked(PlaceAliasFixture.create().withRaw("Balzers").resolvedByUser(switzerlandId));
+            Vacancy vacancy = vacancyIn("v1", "Balzers", switzerlandId);
+
+            int returned = locator.returnWrongCountries();
+
+            assertThat(returned).isZero();
+            assertThat(places.getAlias("balzers").by()).isEqualTo(Actor.USER);
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(switzerlandId);
+        }
+
+        @Test
+        void returnWrongCountries_secondTime_changesNothing() {
+            marked(PlaceAliasFixture.create().withRaw("Balzers").resolved(switzerlandId));
+            locator.returnWrongCountries();
+            PlaceAlias afterFirst = places.getAlias("balzers");
+
+            int returned = locator.returnWrongCountries();
+
+            assertThat(returned).isZero();
+            assertThat(places.getAlias("balzers")).isEqualTo(afterFirst);
+        }
+
+        @Test
+        void returnWrongCountries_severalSpellings_clearsTheVacanciesInOneWrite() {
+            marked(PlaceAliasFixture.create().withRaw("Balzers").resolved(switzerlandId));
+            marked(PlaceAliasFixture.create().withRaw("Vaduz").resolved(switzerlandId));
+            CountingClears counted = new CountingClears(vacancies);
+
+            new PlaceLocator(places, counted, new MutableClock(NOW)).returnWrongCountries();
+
+            assertThat(counted.cleared)
+                    .singleElement()
+                    .satisfies(keys -> assertThat(keys).containsExactlyInAnyOrder("balzers", "vaduz"));
+        }
+    }
+
+    private static final class CountingClears extends ForwardingVacancyRepository {
+
+        private final List<Collection<String>> cleared = new ArrayList<>();
+
+        CountingClears(FakeVacancyRepository vacancies) {
+            super(vacancies);
+        }
+
+        @Override
+        public void clearPlaces(Collection<String> placeKeys) {
+            cleared.add(placeKeys);
+            super.clearPlaces(placeKeys);
+        }
     }
 
     private static final class AnotherInstanceStoresFirst extends ForwardingPlaceRepository {

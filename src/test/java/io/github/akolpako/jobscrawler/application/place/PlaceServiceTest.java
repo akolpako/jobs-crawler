@@ -678,6 +678,17 @@ class PlaceServiceTest {
     }
 
     @Test
+    void resolve_userGivesACityItsCountry_isTaken() {
+        Place country = switzerland();
+        spelling(PlaceAliasFixture.create().withRaw("Deutschschweiz"));
+
+        PlaceAlias marked = service.resolve(
+                "deutschschweiz", new PlaceAnswer.Located(List.of(List.of(PlaceStep.known(country.id())))), Actor.USER);
+
+        assertThat(marked.state()).isEqualTo(new AliasState.Resolved(List.of(country.id())));
+    }
+
+    @Test
     void unmark_resolvedSpelling_waitsAgainAndItsVacanciesLoseThePlace() {
         Place bern = cityIn(switzerland(), "Bern");
         spelling(PlaceAliasFixture.create().withRaw("Bern").resolved(bern.id()));

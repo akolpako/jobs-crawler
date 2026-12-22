@@ -44,9 +44,10 @@ import org.slf4j.LoggerFactory;
  * The step of the hard rules and places of one run: a call of the small model per batch, its answer submitted as the
  * agent's would be. Every verdict the server takes is stored at once; only the vacancies and places still open go back
  * to the model with what is wrong, at most {@value #CORRECTIONS} times. Then the run gives up, each with its own
- * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
- * it over from then on; so does a place still without an answer the server took. Every batch the run drops is put back
- * the same way, and so is a batch still unsettled after {@link StageBatches#BATCH_TIME}.
+ * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease
+ * of the run runs out, and the run passes it over from then on; so does a place without an answer or with one the
+ * server refused: it waits for the next run. Every batch the run drops is put back the same way, and so is a batch
+ * still unsettled after {@link StageBatches#BATCH_TIME}.
  */
 final class BuiltInFilter {
 
@@ -181,7 +182,7 @@ final class BuiltInFilter {
             }
             case FilterReply.Answered answered -> {
                 places.take(answered);
-                submitPlaces(batch, places.ofBatch(answered), places.given());
+                submitPlaces(batch, places.ofBatch(answered), places);
                 open.take(answered.verdicts(), answered.invalid());
             }
         }
@@ -197,12 +198,16 @@ final class BuiltInFilter {
         return open.outcome(asked, returned).withPlaces(places.outcome(reply));
     }
 
-    private void submitPlaces(Batch batch, List<SpellingAnswer> answers, Set<String> given) {
-        if (given.isEmpty()) {
+    /** Submits the answers on places; those the server refuses are open again. */
+    private void submitPlaces(Batch batch, List<SpellingAnswer> answers, OpenPlaces places) {
+        if (places.given().isEmpty()) {
             return;
         }
         try {
-            count(evaluate().submitFilter(batch.id(), List.of(), answers, given, Actor.BUILT_IN));
+            Submitted submitted =
+                    evaluate().submitFilter(batch.id(), List.of(), answers, places.given(), Actor.BUILT_IN);
+            count(submitted);
+            places.submitted(submitted.places());
         } catch (UnknownBatchException e) {
             log.debug("The batch {} is gone before its places were stored", batch.id());
         }
@@ -264,6 +269,7 @@ final class BuiltInFilter {
         private final String batchId;
         private final Set<String> keys;
         private final Set<String> given = new HashSet<>();
+        private final Set<String> settled = new HashSet<>();
         private final Map<String, String> wrong = new LinkedHashMap<>();
 
         OpenPlaces(Batch batch) {
@@ -280,7 +286,7 @@ final class BuiltInFilter {
          */
         void take(FilterReply.Answered answered) {
             answered.invalidPlaces().stream()
-                    .filter(part -> keys.contains(part.id()))
+                    .filter(part -> keys.contains(part.id()) && !settled.contains(part.id()))
                     .forEach(part -> {
                         given.add(part.id());
                         wrong.put(part.id(), part.problem());
@@ -300,6 +306,30 @@ final class BuiltInFilter {
                 given.add(key);
                 wrong.put(key, unanswered(key, foreign));
             });
+        }
+
+        /**
+         * Takes what the server made of the answers. A place it refused is wrong and is asked for again; one it
+         * stored, or the batch no longer holds, is settled, whatever a later answer says of it.
+         */
+        void submitted(List<SpellingOutcome> outcomes) {
+            Map<String, String> reasons = new LinkedHashMap<>();
+            for (SpellingOutcome outcome : outcomes) {
+                String key = outcome.key();
+                switch (outcome) {
+                    case SpellingOutcome.Marked _, SpellingOutcome.NotHeld _ -> settled.add(key);
+                    case SpellingOutcome.Refused refused -> {
+                        if (!settled.contains(key)) {
+                            reasons.putIfAbsent(key, refused.reason());
+                        }
+                    }
+                }
+            }
+            if (reasons.isEmpty()) {
+                return;
+            }
+            reasons.forEach((key, reason) -> wrong.putIfAbsent(key, "Place " + key + ": " + reason));
+            log.warn("The server refused places of the model's answer on batch {}: {}", batchId, reasons);
         }
 
         /** The answers on places of the batch; one under any other key is not taken. */

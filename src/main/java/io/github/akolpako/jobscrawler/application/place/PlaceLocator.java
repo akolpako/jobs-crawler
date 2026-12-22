@@ -4,15 +4,23 @@ import io.github.akolpako.jobscrawler.application.port.in.place.RecordSpellingsU
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicateAliasException;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
+import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
+import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
+import io.github.akolpako.jobscrawler.domain.place.CountrySpelling;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Finds the places of the cities on cards by their spellings, and stores a spelling met for the first time to wait
@@ -44,6 +52,43 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
         Recorded recorded = record(vacancies.findCities());
         recorded.located().forEach(vacancies::locate);
         return recorded.created();
+    }
+
+    /**
+     * The vacancies lose their places first, in one update: a server stopped before the spellings are written finds
+     * them again at the next start.
+     */
+    @Override
+    public int returnWrongCountries() {
+        Map<String, String> countries = places.findAll().stream()
+                .filter(place -> place.kind() == PlaceKind.COUNTRY)
+                .collect(Collectors.toMap(
+                        place -> Objects.requireNonNull(place.id(), "a stored place has an id"),
+                        place -> Objects.requireNonNull(place.code(), "a country has a code")));
+        List<String> wrong = places.findAliasesByKind(Set.of(AliasKind.RESOLVED)).stream()
+                .filter(alias -> wrongCountry(alias, countries))
+                .map(PlaceAlias::key)
+                .toList();
+        if (wrong.isEmpty()) {
+            return 0;
+        }
+        vacancies.clearPlaces(wrong);
+        wrong.forEach(key -> OptimisticRetry.call(() -> places.findAlias(key)
+                .filter(alias -> wrongCountry(alias, countries))
+                .map(alias ->
+                        places.updateAlias(alias.marked(new AliasState.Pending(), Actor.SYSTEM, clock.instant())))));
+        return wrong.size();
+    }
+
+    /** @param countries the codes of the stored countries by their ids */
+    private static boolean wrongCountry(PlaceAlias alias, Map<String, String> countries) {
+        List<String> placeIds = alias.state().placeIds();
+        Set<String> marked =
+                placeIds.stream().map(countries::get).filter(Objects::nonNull).collect(Collectors.toSet());
+        return alias.by() == Actor.AGENT
+                && !marked.isEmpty()
+                && CountrySpelling.fit(alias.raw(), marked, countries.keySet().containsAll(placeIds))
+                        != CountrySpelling.Fit.NAMED;
     }
 
     private Recorded record(Collection<String> cities) {

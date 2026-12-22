@@ -13,7 +13,7 @@ import java.util.List;
 public final class SchemaSteps {
 
     /** The schema version of this server: the number of its last step, and the one archives are written with. */
-    public static final int LATEST = 13;
+    public static final int LATEST = 14;
 
     private SchemaSteps() {}
 
@@ -42,6 +42,10 @@ public final class SchemaSteps {
                 new SchemaStep(
                         13,
                         "the limit by money stored at the old default of 2 dollars",
-                        legacy::clearOldDefaultCostLimit));
+                        legacy::clearOldDefaultCostLimit),
+                new SchemaStep(
+                        14,
+                        "spellings an agent marked with a country though they name something else",
+                        spellings::returnWrongCountries));
     }
 }

@@ -28,6 +28,9 @@ record PlaceOutcomeView(
                         null);
             case SpellingOutcome.Refused refused ->
                 new PlaceOutcomeView(refused.key(), null, List.of(), refused.reason());
+            case SpellingOutcome.NotHeld notHeld ->
+                new PlaceOutcomeView(
+                        notHeld.key(), null, List.of(), "Not a spelling of this batch, or its lease ran out");
         };
     }
 }

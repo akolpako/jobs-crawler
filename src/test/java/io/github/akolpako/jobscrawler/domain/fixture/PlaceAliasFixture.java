@@ -47,6 +47,13 @@ public final class PlaceAliasFixture {
         return markedByAgent(new AliasState.Resolved(List.of(placeIds)));
     }
 
+    /** Marked by the user with the places {@code placeIds}. */
+    public PlaceAliasFixture resolvedByUser(String... placeIds) {
+        resolved(placeIds);
+        this.by = Actor.USER;
+        return this;
+    }
+
     public PlaceAliasFixture remote() {
         return markedByAgent(new AliasState.Remote());
     }

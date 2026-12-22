@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
@@ -111,8 +112,8 @@ class SchemaMigrationIntegrationTest {
     void migrate_databaseWithoutNumber_reachesCurrent() {
         int version = migrate.migrate();
 
-        assertThat(version).isEqualTo(13);
-        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 13);
+        assertThat(version).isEqualTo(14);
+        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 14);
     }
 
     @Test
@@ -209,6 +210,46 @@ class SchemaMigrationIntegrationTest {
     }
 
     @Test
+    void migrate_databaseAtSchema13_returnsTheCountryOnACityToWaiting() {
+        mongo.insert(
+                new Document("_id", "place-ch")
+                        .append("kind", "country")
+                        .append("name", "Switzerland")
+                        .append("nameKey", "switzerland")
+                        .append("code", "CH")
+                        .append("by", "agent")
+                        .append("createdAt", Date.from(CRITERIA_SAVED_AT))
+                        .append("version", 0L),
+                PlaceDocument.COLLECTION);
+        mongo.insert(
+                new Document("_id", "bern")
+                        .append("raw", "Bern")
+                        .append("state", "resolved")
+                        .append("placeIds", List.of("place-ch"))
+                        .append("by", "agent")
+                        .append("at", Date.from(CRITERIA_SAVED_AT))
+                        .append("version", 0L),
+                PlaceAliasDocument.COLLECTION);
+        mongo.updateFirst(
+                query(where("_id").is(legacyVacancyId)),
+                new Update().set(VacancyDocument.PLACE_KEY, "bern").set(VacancyDocument.PLACE_IDS, List.of("place-ch")),
+                VacancyDocument.COLLECTION);
+        mongo.insert(
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 13),
+                MongoSchemaStore.COLLECTION);
+
+        migrate.migrate();
+
+        documents
+                .assertThat(PlaceAliasDocument.COLLECTION, "bern")
+                .hasField("state", "pending")
+                .hasField("by", "system");
+        assertThat(vacancies.findById(legacyVacancyId))
+                .get(VacancyAssert.VACANCY)
+                .hasPlaces();
+    }
+
+    @Test
     void migrate_secondStart_writesNothing() {
         migrate.migrate();
         Map<String, List<Document>> afterFirst = everyDocument();
@@ -221,11 +262,11 @@ class SchemaMigrationIntegrationTest {
     @Test
     void migrate_databaseNewerThanServer_stops() {
         mongo.insert(
-                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 14),
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 15),
                 MongoSchemaStore.COLLECTION);
 
         assertThatThrownBy(migrate::migrate)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("The database is at schema 14, newer than this server's 13; update the server");
+                .hasMessage("The database is at schema 15, newer than this server's 14; update the server");
     }
 }

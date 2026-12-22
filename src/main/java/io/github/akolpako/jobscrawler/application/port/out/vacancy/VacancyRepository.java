@@ -164,6 +164,9 @@ public interface VacancyRepository {
      */
     void locate(String placeKey, List<String> placeIds);
 
+    /** Takes the places from every vacancy whose city has a key of {@code placeKeys}, as {@link #locate} sets them. */
+    void clearPlaces(Collection<String> placeKeys);
+
     /** How many vacancies, in any status, stand in each place: by place id, places without vacancies left out. */
     Map<String, Long> countByPlace();
 

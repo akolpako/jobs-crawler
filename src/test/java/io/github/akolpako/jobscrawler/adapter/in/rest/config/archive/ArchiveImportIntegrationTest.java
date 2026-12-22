@@ -26,6 +26,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
@@ -33,6 +34,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.place.AliasState;
+import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -218,7 +222,35 @@ class ArchiveImportIntegrationTest {
         mvc.post().uri("/api/import").contentType(ZIP).content(archive).exchange();
 
         assertThat(mongo.findById(vacancy.id(), Document.class, "vacancies")).containsEntry("placeKey", "bern");
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 13);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 14);
+    }
+
+    @Test
+    void importArchive_fullOfSchema13_returnsTheCountryOnACityToWaiting() throws IOException {
+        Place switzerland = places.findAll().getFirst();
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Balzers")
+                .resolved(switzerland.id())
+                .build());
+        Vacancy abroad = store(
+                vacancies,
+                VacancyFixture.create()
+                        .withId("vacancy-balzers")
+                        .withExternalId("balzers")
+                        .withCity("Balzers")
+                        .withPlaceIds(switzerland.id()));
+        byte[] archive = ofSchema13(exportFull());
+        deleteEveryDocument();
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        assertThat(places.findAlias("balzers"))
+                .get()
+                .extracting(PlaceAlias::state)
+                .isEqualTo(new AliasState.Pending());
+        assertThat(vacancies.findById(abroad.id())).get(VacancyAssert.VACANCY).hasPlaces();
     }
 
     @Test
@@ -233,7 +265,7 @@ class ArchiveImportIntegrationTest {
 
         assertThat(mongo.findById(application.id(), Document.class, "applications"))
                 .containsEntry("version", 0L);
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 13);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 14);
     }
 
     @Test
@@ -379,7 +411,7 @@ class ArchiveImportIntegrationTest {
         files.put(
                 MANIFEST,
                 files.get(MANIFEST)
-                        .replace("\"schemaVersion\": 13", "\"schemaVersion\": 4")
+                        .replace("\"schemaVersion\": 14", "\"schemaVersion\": 4")
                         .replace("\"settings\": 1", "\"settings\": 0"));
         return ZipFiles.zip(files);
     }
@@ -415,7 +447,13 @@ class ArchiveImportIntegrationTest {
                 application.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 13", "\"schemaVersion\": 8"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 14", "\"schemaVersion\": 8"));
+        return ZipFiles.zip(files);
+    }
+
+    private static byte[] ofSchema13(byte[] archive) throws IOException {
+        SequencedMap<String, String> files = ZipFiles.unzip(archive);
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 14", "\"schemaVersion\": 13"));
         return ZipFiles.zip(files);
     }
 
@@ -428,7 +466,7 @@ class ArchiveImportIntegrationTest {
                 vacancy.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 13", "\"schemaVersion\": 4"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 14", "\"schemaVersion\": 4"));
         return ZipFiles.zip(files);
     }
 }

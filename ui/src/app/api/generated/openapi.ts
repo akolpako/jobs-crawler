@@ -1356,7 +1356,7 @@ export interface components {
         /** @enum {string} */
         readonly BuiltInStatusState: "idle" | "running" | "stopping";
         /** @enum {string} */
-        readonly CallCause: "first" | "correction" | "red_flag";
+        readonly CallCause: "first" | "correction" | "rejection_check" | "red_flag";
         readonly CallCorrectionBody: {
             readonly only: string | null;
             readonly problem: string;

@@ -67,6 +67,18 @@ class ReplySchemaTest {
     }
 
     @Test
+    void submitFilterCheck_answer_requiresItsFieldsInTheOrderOfTheGuide() {
+        JsonNode answer = Schemas.read("submit_filter_check")
+                .path("properties")
+                .path("claims")
+                .path("items");
+
+        assertThat(answer.path("required").valueStream().map(JsonNode::asString))
+                .containsExactly("claim", "states", "failCase", "breaks");
+        assertThat(answer.path("properties").propertyNames()).containsExactly("claim", "states", "failCase", "breaks");
+    }
+
+    @Test
     void submitRating_ratingItem_requiresVerdictSummaryPlusMinusAndQuotes() {
         assertThat(Schemas.read("submit_rating")
                         .path("properties")

@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ClaimAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
@@ -16,6 +17,9 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPar
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionClaim;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
@@ -58,6 +62,8 @@ public final class FakeEvaluationModel implements EvaluationModel {
     private final List<TranslationCall> translationCalls = new ArrayList<>();
     private final Deque<Function<CardCall, CardReply>> cardScript = new ArrayDeque<>();
     private final List<CardCall> cardCalls = new ArrayList<>();
+    private final Deque<Function<RejectionCheckCall, RejectionCheckReply>> checkScript = new ArrayDeque<>();
+    private final List<RejectionCheckCall> checkCalls = new ArrayList<>();
     private boolean searchesWeb = true;
 
     public List<CardCall> cardCalls() {
@@ -335,6 +341,61 @@ public final class FakeEvaluationModel implements EvaluationModel {
         calls.add(call);
         Function<FilterCall, FilterReply> next = script.poll();
         return (next == null ? otherwise : next).apply(call);
+    }
+
+    /** Answers the next check of rejections so; once the script is used up by {@link #confirmingAll}. */
+    public FakeEvaluationModel thenChecks(Function<RejectionCheckCall, RejectionCheckReply> reply) {
+        checkScript.add(reply);
+        return this;
+    }
+
+    /** Fails the next check of rejections as the provider would. */
+    public FakeEvaluationModel thenCheckFails(ProviderFailure failure) {
+        return thenChecks(call -> {
+            throw new ProviderException(failure, "Anthropic answered with " + failure);
+        });
+    }
+
+    public List<RejectionCheckCall> checkCalls() {
+        return List.copyOf(checkCalls);
+    }
+
+    @Override
+    public RejectionCheckReply checkRejections(RejectionCheckCall call) {
+        checkCalls.add(call);
+        Function<RejectionCheckCall, RejectionCheckReply> next = checkScript.poll();
+        return next == null ? confirmingAll(call) : next.apply(call);
+    }
+
+    /** Every claim is broken, by the whole {@code fail} of its rule. */
+    public static RejectionCheckReply confirmingAll(RejectionCheckCall call) {
+        return checked(
+                call.claims().stream().map(FakeEvaluationModel::confirmed).toList());
+    }
+
+    public static RejectionCheckReply checked(List<ClaimAnswer> answers) {
+        return checked(answers, List.of());
+    }
+
+    /** The answers given, and answers on other claims not in shape. */
+    public static RejectionCheckReply checked(List<ClaimAnswer> answers, List<InvalidPart> invalid) {
+        return new RejectionCheckReply.Answered(answers, USAGE, "check " + answers.size(), invalid, null);
+    }
+
+    public static RejectionCheckReply malformedCheck(String problem) {
+        return new RejectionCheckReply.Malformed(problem, USAGE, "a text without the tool call", null);
+    }
+
+    public static ClaimAnswer confirmed(RejectionClaim claim) {
+        return new ClaimAnswer(
+                claim.id(),
+                claim.quote(),
+                Objects.requireNonNull(claim.rule().fail(), "a claimed rule rejects"),
+                ClaimAnswer.Breaks.YES);
+    }
+
+    public static ClaimAnswer denied(RejectionClaim claim) {
+        return new ClaimAnswer(claim.id(), claim.quote(), "", ClaimAnswer.Breaks.NO);
     }
 
     /** Every vacancy of the batch passes; places are left unanswered. */

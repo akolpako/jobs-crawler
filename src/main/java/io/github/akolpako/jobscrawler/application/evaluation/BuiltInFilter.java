@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
@@ -16,8 +17,11 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
@@ -34,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -42,7 +47,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The step of the hard rules and places of one run: a call of the small model per batch, its answer submitted as the
- * agent's would be. Every verdict the server takes is stored at once; only the vacancies and places still open go back
+ * agent's would be, except that a rejection is stored only after a check by the same model ({@link RejectionCheck}).
+ * Every other verdict the server takes is stored at once; only the vacancies and places still open go back
  * to the model with what is wrong, at most {@value #CORRECTIONS} times. Then the run gives up, each with its own
  * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease
  * of the run runs out, and the run passes it over from then on; so does a place without an answer or with one the
@@ -58,6 +64,9 @@ final class BuiltInFilter {
 
     /** How many times an answer goes back to the model before the run gives up on what is still refused. */
     static final int CORRECTIONS = 2;
+
+    /** How many times the rejections of one answer are put to the model: the check and one correction of it. */
+    static final int CHECKS = 2;
 
     private static final String MISSING = "Give one verdict for every vacancy of the batch; missing: ";
 
@@ -116,21 +125,34 @@ final class BuiltInFilter {
                 verdicts -> count(
                         evaluate().submitFilter(batch.id(), verdicts, List.of(), places.given(), Actor.BUILT_IN)));
         Instant deadline = batches.deadline();
-        ModelTarget asked = target.withCancel(batches.cancel(deadline));
-        BatchCalls journal = calls.batch(EvaluationStage.FILTER, batch.id(), target);
+        Round round = new Round(
+                batch,
+                target.withCancel(batches.cancel(deadline)),
+                deadline,
+                calls.batch(EvaluationStage.FILTER, batch.id(), target));
         while (true) {
-            Optional<StopReason> stop = meter.beforeCall();
-            if (stop.isPresent() || batches.overdue(deadline)) {
-                batches.release(batch);
-                return stop;
+            Optional<PutBack> stopped = stopped(round);
+            if (stopped.isPresent()) {
+                return stopped.get().stop();
             }
-            journal.asking(corrections, open.ids());
-            FilterReply reply = ask(asked, batch, corrections, journal);
+            round.journal().asking(corrections, open.ids());
+            FilterReply reply = ask(
+                    round,
+                    round.journal(),
+                    () -> steps.model()
+                            .filter(new FilterCall(
+                                    round.asked(),
+                                    steps.guides().guide(EvaluationStage.FILTER),
+                                    steps.language(),
+                                    batch,
+                                    corrections)));
             if (reply == null) {
                 return Optional.empty();
             }
-            take(batch, reply, open, places);
-            journal.taken(openIds -> outcome(reply, openIds, open, places));
+            Optional<PutBack> putBack = take(round, reply, open, places);
+            if (putBack.isPresent()) {
+                return putBack.get().stop();
+            }
             if (open.gone() || open.none() && places.wrong().isEmpty()) {
                 return Optional.empty();
             }
@@ -142,18 +164,26 @@ final class BuiltInFilter {
         }
     }
 
+    /** Puts the batch back when the run must end or the time of the batch is over; empty when a call may be made. */
+    private Optional<PutBack> stopped(Round round) {
+        Optional<StopReason> stop = meter.beforeCall();
+        if (stop.isEmpty() && !batches.overdue(round.deadline())) {
+            return Optional.empty();
+        }
+        batches.release(round.batch());
+        return Optional.of(new PutBack(stop.orElse(null)));
+    }
+
     /**
      * One call to the model, its usage recorded.
      *
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
      *     when the call was given up while waiting to retry: the batch is put back
      */
-    private @Nullable FilterReply ask(
-            ModelTarget asked, Batch batch, List<ModelCorrection> corrections, BatchCalls journal) {
+    private <R extends ModelReply> @Nullable R ask(Round round, BatchCalls journal, Supplier<R> call) {
+        Batch batch = round.batch();
         try {
-            FilterReply reply = steps.model()
-                    .filter(new FilterCall(
-                            asked, steps.guides().guide(EvaluationStage.FILTER), steps.language(), batch, corrections));
+            R reply = call.get();
             journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
             return reply;
         } catch (ProviderException e) {
@@ -173,19 +203,88 @@ final class BuiltInFilter {
         }
     }
 
-    /** Stores what the server takes of the answer: the places first, since the last verdict frees those unanswered. */
-    private void take(Batch batch, FilterReply reply, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
-        switch (reply) {
+    /**
+     * Stores what the server takes of the answer: the places first, since the last verdict frees those unanswered,
+     * then the passes, and the rejections once they are checked.
+     *
+     * @return empty when the batch goes on; otherwise it was given back during the check
+     */
+    private Optional<PutBack> take(
+            Round round, FilterReply reply, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
+        Batch batch = round.batch();
+        return switch (reply) {
             case FilterReply.Malformed malformed -> {
                 open.malformed(malformed.problem());
                 places.malformed(batch, malformed.problem());
+                round.journal().taken(openIds -> outcome(reply, openIds, open, places));
+                yield Optional.empty();
             }
             case FilterReply.Answered answered -> {
                 places.take(answered);
                 submitPlaces(batch, places.ofBatch(answered), places);
-                open.take(answered.verdicts(), answered.invalid());
+                RejectionCheck check = new RejectionCheck(batch, open.onOpen(answered.verdicts()));
+                open.take(check.withoutRejections(answered.verdicts()), answered.invalid());
+                yield storeChecked(round, answered, check, open, places);
+            }
+        };
+    }
+
+    /** Checks the rejections and stores what is left of them; the filter's call is journaled whatever comes of it. */
+    private Optional<PutBack> storeChecked(
+            Round round,
+            FilterReply.Answered answered,
+            RejectionCheck check,
+            OpenVacancies<FilterSubmission> open,
+            OpenPlaces places) {
+        List<String> unstored = check.vacancyIds();
+        try {
+            Optional<PutBack> putBack = open.gone() ? Optional.empty() : check(round, check);
+            if (putBack.isEmpty()) {
+                open.store(check.verdicts());
+                unstored = List.of();
+            }
+            return putBack;
+        } finally {
+            List<String> unchecked = unstored;
+            round.journal()
+                    .taken(openIds -> outcome(answered, openIds, open, places).withoutMissing(unchecked));
+        }
+    }
+
+    /**
+     * Puts the claims to the model, and once more those it gave no usable answer on.
+     *
+     * @return empty when the check is over; otherwise the batch was given back meanwhile
+     */
+    private Optional<PutBack> check(Round round, RejectionCheck check) {
+        BatchCalls journal = round.journal().rejectionCheck();
+        List<ModelCorrection> corrections = new ArrayList<>();
+        for (int call = 1; call <= CHECKS && !check.settled(); call++) {
+            Optional<PutBack> stopped = stopped(round);
+            if (stopped.isPresent()) {
+                return stopped;
+            }
+            journal.asking(corrections, check.openVacancies());
+            RejectionCheckReply reply = ask(
+                    round,
+                    journal,
+                    () -> steps.model()
+                            .checkRejections(new RejectionCheckCall(
+                                    round.asked(),
+                                    steps.guides().part(GuidePart.FILTER_CHECK),
+                                    round.batch(),
+                                    check.claims(),
+                                    corrections)));
+            if (reply == null) {
+                return Optional.of(PutBack.GO_ON);
+            }
+            check.take(reply);
+            journal.checked(asked -> check.outcome(asked, reply));
+            if (!check.settled()) {
+                corrections.add(check.correction(reply));
             }
         }
+        return Optional.empty();
     }
 
     private static CallOutcome outcome(
@@ -261,6 +360,23 @@ final class BuiltInFilter {
 
     private EvaluateUseCase evaluate() {
         return batches.evaluation();
+    }
+
+    /** What every call on one batch shares. */
+    private record Round(Batch batch, ModelTarget asked, Instant deadline, BatchCalls journal) {}
+
+    /**
+     * The batch is no longer the run's, though vacancies of it are open.
+     *
+     * @param reason why the run must end; {@code null} when it goes on with the next batch
+     */
+    private record PutBack(@Nullable StopReason reason) {
+
+        static final PutBack GO_ON = new PutBack(null);
+
+        Optional<StopReason> stop() {
+            return Optional.ofNullable(reason);
+        }
     }
 
     /** What the answers of a batch said about its places so far. */

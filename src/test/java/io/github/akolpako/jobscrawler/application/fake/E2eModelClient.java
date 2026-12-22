@@ -15,12 +15,15 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ClaimAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
@@ -65,8 +68,8 @@ import java.util.Objects;
  *
  * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
  * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
- * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It lets the text
- * of every card be downloaded. It rates every
+ * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. Its check of
+ * rejections confirms every one. It lets the text of every card be downloaded. It rates every
  * vacancy with the first plus of the criteria, writes a brief without findings and finds every text in the main
  * language already, so the pages show the texts as they are.
  *
@@ -125,6 +128,14 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
                 .map(task -> new SpellingAnswer(task.spelling().key(), new PlaceAnswer.Unsure()))
                 .toList();
         return new FilterReply.Answered(verdicts, places, USAGE, "e2e answer of " + verdicts.size() + " verdicts");
+    }
+
+    @Override
+    public RejectionCheckReply checkRejections(RejectionCheckCall call) {
+        List<ClaimAnswer> answers =
+                call.claims().stream().map(FakeEvaluationModel::confirmed).toList();
+        return new RejectionCheckReply.Answered(
+                answers, USAGE, "e2e answer of " + answers.size() + " claims", List.of(), null);
     }
 
     @Override

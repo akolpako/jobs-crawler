@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ClaimAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
@@ -20,6 +21,9 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorre
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionClaim;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.company.Company;
@@ -468,6 +472,134 @@ class ModelEvaluationTest {
     private BriefReply brief(@Nullable String toolInput) {
         client.answers(toolInput == null ? null : JSON.readTree(toolInput));
         return evaluation.brief(BRIEF_CALL);
+    }
+
+    @Nested
+    class RejectionCheck {
+
+        private static final Criteria.HardRule LEVEL =
+                new Criteria.HardRule("level", "Level", "Junior, Mid", null, "Senior, Lead, Staff, Principal");
+        private static final String CONFIRMED_LEVEL = """
+                {"claim": "1", "states": "a junior role", "failCase": "Junior", "breaks": "yes"}""";
+        private static final ClaimAnswer LEVEL_CONFIRMED =
+                new ClaimAnswer("1", "a junior role", "Junior", ClaimAnswer.Breaks.YES);
+
+        private RejectionCheckCall checkCall(List<ModelCorrection> corrections) {
+            Batch withTwoVacancies = new Batch(
+                    BATCH.id(),
+                    BATCH.stage(),
+                    BATCH.leasedUntil(),
+                    BATCH.criteria(),
+                    List.of(EXAMPLE, VACANCY),
+                    List.of(),
+                    BATCH.places(),
+                    Map.of());
+            return new RejectionCheckCall(
+                    new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, true),
+                    GUIDE,
+                    withTwoVacancies,
+                    List.of(new RejectionClaim("1", "v1", LEVEL, "Java and Spring")),
+                    corrections);
+        }
+
+        private RejectionCheckReply checking(@Nullable String toolInput) {
+            client.answers(toolInput == null ? null : JSON.readTree(toolInput));
+            return evaluation.checkRejections(checkCall(List.of()));
+        }
+
+        @Test
+        void checkRejections_sendsGuideThenCachedNotes() {
+            evaluation.checkRejections(checkCall(List.of()));
+
+            ProviderRequest request = client.request();
+            assertThat(request.system()).extracting(SystemBlock::cached).containsExactly(false, true);
+            assertThat(request.system().getFirst().text()).isEqualTo(GUIDE);
+            assertThat(request.system().get(1).text())
+                    .startsWith("The notes of the user on the criteria:\n{\"notes\":")
+                    .doesNotContain("hardRules");
+        }
+
+        @Test
+        void checkRejections_sendsOnlyRejectedVacancyWithItsClaim() {
+            evaluation.checkRejections(checkCall(List.of()));
+
+            assertThat(client.request().turns())
+                    .singleElement()
+                    .extracting(turn -> jsonAfterFirstLine(turn.text()))
+                    .isEqualTo(JSON.readTree("""
+                            {"vacancies": [{"id": "v1", "company": "Example AG", "role": "Senior Software Engineer",
+                               "city": "Bern", "postedAt": "2026-11-13",
+                               "attrs": {"salaryFrom": null, "salaryTo": null, "currency": null, "language": null,
+                                 "workplace": null, "employmentType": null},
+                               "text": "We build payment systems in Java and Spring. German is a plus."}],
+                             "claims": [{"claim": "1", "vacancyId": "v1",
+                               "rule": {"label": "Level", "fail": "Junior, Mid", "unclear": null,
+                                 "pass": "Senior, Lead, Staff, Principal"},
+                               "quote": "Java and Spring"}]}"""));
+        }
+
+        @Test
+        void checkRejections_asksForItsOwnTool() {
+            evaluation.checkRejections(checkCall(List.of()));
+
+            ProviderRequest request = client.request();
+            assertThat(request.model()).isEqualTo(ModelTableFixture.HAIKU);
+            assertThat(request.tool().name()).isEqualTo("submit_filter_check");
+            assertThat(Schemas.fieldsOf(request.tool().schema()))
+                    .isEqualTo(Schemas.fieldsOf(Schemas.read("submit_filter_check")));
+            assertThat(request.webSearches()).isNull();
+        }
+
+        @Test
+        void checkRejections_correction_followsClaimsAsAnswerAndProblem() {
+            evaluation.checkRejections(checkCall(List.of(new ModelCorrection("{}", "missing: [1]"))));
+
+            assertThat(client.request().turns().get(2).text())
+                    .isEqualTo("The server did not take this answer: missing: [1]\n"
+                            + "Call the tool again with the whole answer corrected.");
+        }
+
+        @Test
+        void checkRejections_toolInput_readsAnswers() {
+            RejectionCheckReply reply = checking("""
+                    {"claims": [%s, {"claim": "2", "states": "", "failCase": "", "breaks": "unsure"}]}""".formatted(CONFIRMED_LEVEL));
+
+            assertThat(reply).isInstanceOfSatisfying(RejectionCheckReply.Answered.class, answered -> {
+                assertThat(answered.answers())
+                        .containsExactly(LEVEL_CONFIRMED, new ClaimAnswer("2", "", "", ClaimAnswer.Breaks.UNSURE));
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.usage()).isEqualTo(USAGE);
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "{\"claim\": \"2\", \"states\": \"s\", \"failCase\": \"Mid\"}",
+                    "{\"claim\": \"2\", \"states\": \"s\", \"breaks\": \"yes\"}",
+                    "{\"claim\": \"2\", \"failCase\": \"Mid\", \"breaks\": \"yes\"}",
+                    "{\"claim\": \"2\", \"states\": \"s\", \"failCase\": \"Mid\", \"breaks\": \"maybe\"}"
+                })
+        void checkRejections_oneAnswerNotInShape_keepsOthersAndNamesIt(String answer) {
+            RejectionCheckReply reply = checking("{\"claims\": [%s, %s]}".formatted(CONFIRMED_LEVEL, answer));
+
+            assertThat(reply).isInstanceOfSatisfying(RejectionCheckReply.Answered.class, answered -> {
+                assertThat(answered.answers()).containsExactly(LEVEL_CONFIRMED);
+                assertThat(answered.invalid()).extracting(InvalidPart::id).containsExactly("2");
+            });
+        }
+
+        @Test
+        void checkRejections_noToolCall_isMalformedWithText() {
+            RejectionCheckReply reply = checking(null);
+
+            assertThat(reply)
+                    .isEqualTo(new RejectionCheckReply.Malformed(
+                            "You ended your turn (end_turn) without calling the tool submit_filter_check",
+                            USAGE,
+                            "I think they all pass.",
+                            "end_turn"));
+        }
     }
 
     @Nested

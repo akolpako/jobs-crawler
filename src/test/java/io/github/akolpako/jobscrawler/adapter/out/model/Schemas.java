@@ -16,6 +16,7 @@ public final class Schemas {
     /** The tool of each step of the built-in evaluation and of each call for CV advice. */
     public static final List<String> TOOLS = List.of(
             "submit_filter",
+            "submit_filter_check",
             "submit_card_check",
             "submit_rating",
             "save_brief",

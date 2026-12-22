@@ -50,4 +50,11 @@ public record CallOutcome(
     public CallOutcome withPlaces(PlacesOutcome answered) {
         return new CallOutcome(asked, returned, accepted, errors, missing, foreign, answered);
     }
+
+    /** The same without {@code unstored} among the missing: the answer gave something on them, but it was not used. */
+    public CallOutcome withoutMissing(List<String> unstored) {
+        List<String> left =
+                missing.stream().filter(id -> !unstored.contains(id)).toList();
+        return new CallOutcome(asked, returned, accepted, errors, left, foreign, places);
+    }
 }

@@ -2273,7 +2273,7 @@ export const de: Catalog = {
       stopFailed: 'Der Lauf konnte nicht angehalten werden:',
       history: {
         attempt: (n: number) => `Versuch ${num(n)}`,
-        causes: { correction: 'Korrektur', red_flag: 'Prüfung des Warnsignals' },
+        causes: { correction: 'Korrektur', red_flag: 'Prüfung des Warnsignals', rejection_check: 'Prüfung der Ablehnung' },
         returned: (returned: number, asked: number, errors: number) =>
           `${num(returned)} von ${num(asked)} zurückgegeben${errors > 0 ? `, ${num(errors)} mit Fehlern` : ''}`,
         noAnswer: (why: string) => `keine Antwort: ${why}`,

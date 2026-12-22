@@ -94,6 +94,45 @@ class ModelCallQueryServiceTest {
     }
 
     @Test
+    void ofRun_correctionAfterCheck_countsItForTheAnswerOfTheFilter() {
+        journal.record(call("batch-1").withOutcome(SHAPE_AND_MISSING).build());
+        journal.record(call("batch-1").withAttempt(2, CallCause.REJECTION_CHECK).build());
+        journal.record(call("batch-1")
+                .withAttempt(3, CallCause.CORRECTION)
+                .withUsage(SMALL, null)
+                .build());
+
+        assertThat(service.ofRun(runId))
+                .get()
+                .extracting(RunModelCalls::retries)
+                .asInstanceOf(InstanceOfAssertFactories.list(Retries.class))
+                .containsExactly(
+                        retries(EvaluationStage.FILTER, CallErrorKind.PART_SHAPE, 1, SMALL, null),
+                        retries(EvaluationStage.FILTER, CallErrorKind.MISSING, 1, SMALL, null));
+    }
+
+    @Test
+    void ofRun_checkRepeated_countsOnlyTheRepetition() {
+        journal.record(call("batch-1").build());
+        journal.record(call("batch-1")
+                .withAttempt(2, CallCause.REJECTION_CHECK)
+                .withOutcome(SHAPE_AND_MISSING)
+                .build());
+        journal.record(call("batch-1")
+                .withAttempt(3, CallCause.REJECTION_CHECK)
+                .withUsage(SMALL, null)
+                .build());
+
+        assertThat(service.ofRun(runId))
+                .get()
+                .extracting(RunModelCalls::retries)
+                .asInstanceOf(InstanceOfAssertFactories.list(Retries.class))
+                .containsExactly(
+                        retries(EvaluationStage.FILTER, CallErrorKind.PART_SHAPE, 1, SMALL, null),
+                        retries(EvaluationStage.FILTER, CallErrorKind.MISSING, 1, SMALL, null));
+    }
+
+    @Test
     void ofRun_runWithoutJournal_givesEmptyLists() {
         assertThat(service.ofRun(runId)).contains(new RunModelCalls(List.of(), List.of()));
     }

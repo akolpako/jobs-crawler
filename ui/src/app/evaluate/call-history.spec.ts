@@ -56,6 +56,14 @@ const WITHOUT_PLACES = { ...modelCallOf(), places: undefined } as unknown as Mod
 const TOKENS = { input: 12400, output: 980, cacheWrite: 0, cacheRead: 0 };
 
 describe('vacancyAttempts', () => {
+  it('names the check of a rejection', () => {
+    const check = modelCallOf({ attempt: 2, cause: 'rejection_check', asked: ['vacancy-1'] });
+
+    const attempts = vacancyAttempts(en.evaluate.runs.history, [check], 'vacancy-1', 'filter');
+
+    expect(attempts.map((attempt) => attempt.head)).toEqual(['Attempt 2, rejection check']);
+  });
+
   it('tells per call of one step what came back and what became of the vacancy', () => {
     expect(vacancyAttempts(en.evaluate.runs.history, CALLS, 'vacancy-1', 'filter')).toEqual([
       {

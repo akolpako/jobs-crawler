@@ -2328,7 +2328,7 @@ export const en = {
       stopFailed: 'The run could not be stopped:',
       history: {
         attempt: (n: number) => `Attempt ${num(n)}`,
-        causes: { correction: 'correction', red_flag: 'red flag check' },
+        causes: { correction: 'correction', red_flag: 'red flag check', rejection_check: 'rejection check' },
         returned: (returned: number, asked: number, errors: number) =>
           `returned ${num(returned)} of ${num(asked)}${errors > 0 ? `, ${num(errors)} with errors` : ''}`,
         noAnswer: (why: string) => `no answer: ${why}`,

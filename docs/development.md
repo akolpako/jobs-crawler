@@ -43,7 +43,7 @@ mvn -q spring-boot:test-run \
     -Dspring-boot.run.arguments="/path/to/key-file --repeats=1 --limit=0.30"
 ```
 
-`--repeats` is how often each vacancy is judged, 20 unless given: the pass marks are fixed for 20, so a run with fewer only shows that it works and what it costs. No call starts once `--limit` dollars are spent (0.30 unless given); the few under way are paid on top. The report has the verdicts per vacancy, the words behind every wrong one, the pass marks, the tokens and the cost; a vacancy without a verdict counts against the marks. Without a key file nothing is asked. After a change of the filter's texts compare a run before it with one after it, on the same cases (`FilterCases`).
+`--repeats` is how often each vacancy is judged, 20 unless given: the pass marks are fixed for 20, so a run with fewer only shows that it works and what it costs. No call starts once `--limit` dollars are spent (0.30 unless given); the few under way are paid on top. The report has the verdicts per vacancy, the words behind every wrong one and behind every rejection of the filter that did not stand, the pass marks, the tokens and the cost; a vacancy without a verdict counts against the marks. Without a key file nothing is asked. After a change of the filter's texts compare a run before it with one after it, on the same cases (`FilterCases`).
 
 ## End-to-end tests
 

@@ -34,6 +34,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
@@ -189,17 +190,49 @@ final class FilterBatchRun {
             case FILTERED -> Verdict.REJECTED;
             default -> Verdict.MISSING;
         };
-        List<Breach> breaches = stored.evaluation().findFilter().map(FilterResult::rules).orElse(List.of()).stream()
+        String id = Objects.requireNonNull(stored.id());
+        Optional<FilterResult> filter = stored.evaluation().findFilter();
+        List<Check> checks = model.exchanges().stream()
+                .filter(exchange -> exchange.tool().equals("submit_filter_check"))
+                .flatMap(exchange -> checksOf(exchange, id).stream())
+                .toList();
+        return new FilterOutcome(
+                vacancy,
+                rules,
+                verdict,
+                claimed(id),
+                breaches(filter.map(FilterResult::rules).orElse(List.of())),
+                breaches(filter.map(FilterResult::unconfirmed).orElse(List.of())),
+                checks);
+    }
+
+    private static List<Breach> breaches(List<RuleBreach> rules) {
+        return rules.stream()
                 .map(breach -> new Breach(
                         breach.criterion(),
                         Objects.requireNonNullElse(breach.quote(), ""),
                         Objects.requireNonNullElse(breach.found(), "")))
                 .toList();
-        List<Check> checks = model.exchanges().stream()
-                .filter(exchange -> exchange.tool().equals("submit_filter_check"))
-                .flatMap(exchange -> checksOf(exchange, Objects.requireNonNull(stored.id())).stream())
-                .toList();
-        return new FilterOutcome(vacancy, rules, verdict, breaches, checks);
+    }
+
+    /** What the filter itself rejected the vacancy by; the last answer that judges it counts, as a correction does. */
+    private List<Breach> claimed(String vacancyId) {
+        return model.exchanges().stream()
+                .filter(exchange -> exchange.tool().equals("submit_filter"))
+                .map(Exchange::input)
+                .filter(Objects::nonNull)
+                .flatMap(input -> input.path("verdicts").valueStream())
+                .filter(verdict -> verdict.path("vacancyId").asString("").equals(vacancyId))
+                .reduce((_, later) -> later)
+                .filter(verdict -> verdict.path("verdict").asString("").equals("reject"))
+                .map(verdict -> verdict.path("rules")
+                        .valueStream()
+                        .map(rule -> new Breach(
+                                rule.path("criterion").asString(""),
+                                rule.path("quote").asString(""),
+                                rule.path("found").asString("")))
+                        .toList())
+                .orElse(List.of());
     }
 
     /** The answers on the claims about one vacancy; the message of the request says which claim is about which. */

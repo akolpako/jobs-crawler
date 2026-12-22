@@ -50,8 +50,8 @@ class FilterMeasurementTest {
         void report_confirmedRejection_isCountedByItsRule() throws IOException {
             assertThat(report(new ScriptedProvider("yes", FREELANCE), keyFile(), "--repeats=1", "--limit=100"))
                     .contains(
-                            "  freelance: rejected 1 of 1 (employment 1), dropped by the check 0, no verdict 0",
-                            "  permanent contract: rejected 0 of 1, dropped by the check 0, no verdict 0",
+                            "  freelance: rejected 1 of 1 (employment 1), dropped by the check 0, refused by the server 0, no verdict 0",
+                            "  permanent contract: rejected 0 of 1, dropped by the check 0, refused by the server 0, no verdict 0",
                             "Batches with a missing verdict: 0");
         }
 
@@ -59,16 +59,50 @@ class FilterMeasurementTest {
         void report_rejectionTheCheckRefutes_isShownAsDroppedWithItsWords() throws IOException {
             assertThat(report(new ScriptedProvider("no", PERMANENT), keyFile(), "--repeats=1", "--limit=100"))
                     .contains(
-                            "  permanent contract: rejected 0 of 1, dropped by the check 1, no verdict 0",
+                            "  permanent contract: rejected 0 of 1, dropped by the check 1, refused by the server 0, no verdict 0",
                             "    check: Employment, quote \"A permanent contract, 100%\", states \"what the text states\","
                                     + " fail case \"temporary work, freelance, a fixed-term contract\", breaks no");
+        }
+
+        @Test
+        void report_quoteNotInTheVacancy_isShownAsRefusedByTheServer() throws IOException {
+            assertThat(report(
+                            new ScriptedProvider("yes", FREELANCE).misquoting(),
+                            keyFile(),
+                            "--repeats=1",
+                            "--limit=100"))
+                    .contains(
+                            "  freelance: rejected 0 of 1, dropped by the check 0, refused by the server 1, no verdict 0",
+                            "    filter: rejected it",
+                            "    refused by the server: employment, quote \"on a freelance basis in other words\","
+                                    + " found \"not permanent\"");
+        }
+
+        @Test
+        void report_checkWithoutAnswer_isShownAsDroppedWithTheWordsOfTheFilter() throws IOException {
+            assertThat(report(
+                            new ScriptedProvider("yes", PERMANENT).withSilentCheck(),
+                            keyFile(),
+                            "--repeats=1",
+                            "--limit=100"))
+                    .contains(
+                            "  permanent contract: rejected 0 of 1, dropped by the check 1, refused by the server 0,"
+                                    + " no verdict 0",
+                            "    filter: employment, quote \"A permanent contract, 100%\", found \"not permanent\"",
+                            "    check: no usable answer");
+        }
+
+        @Test
+        void report_vacancyTheFilterPasses_isShownAsPassedByIt() throws IOException {
+            assertThat(report(new ScriptedProvider("yes"), keyFile(), "--repeats=1", "--limit=100"))
+                    .containsSequence("  [PASSED] freelance, onboarding en", "    filter: passed it");
         }
 
         @Test
         void report_providerDown_showsEveryVacancyWithoutVerdict() throws IOException {
             assertThat(report(ScriptedProvider.down(), keyFile(), "--repeats=1"))
                     .contains(
-                            "  freelance: rejected 0 of 1, dropped by the check 0, no verdict 1",
+                            "  freelance: rejected 0 of 1, dropped by the check 0, refused by the server 0, no verdict 1",
                             "Batches with a missing verdict: 3",
                             "  a batch of 10: UNAVAILABLE",
                             "Calls answered: 0, failed: 3, not made since the limit was spent: 0");
@@ -194,7 +228,8 @@ class FilterMeasurementTest {
 
         private List<FilterOutcome> outcomes(FilterCase vacancy, Verdict verdict, int times) {
             return IntStream.range(0, times)
-                    .mapToObj(_ -> new FilterOutcome(vacancy, FilterRules.ONBOARDING_EN, verdict, List.of(), List.of()))
+                    .mapToObj(_ -> new FilterOutcome(
+                            vacancy, FilterRules.ONBOARDING_EN, verdict, List.of(), List.of(), List.of(), List.of()))
                     .toList();
         }
     }

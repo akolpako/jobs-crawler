@@ -59,13 +59,14 @@ final class FilterTally {
                 .stream()
                 .map(entry -> entry.getKey() + " " + entry.getValue())
                 .collect(joining(", "));
-        return "  %s: rejected %d of %d%s, dropped by the check %d, no verdict %d"
+        return "  %s: rejected %d of %d%s, dropped by the check %d, refused by the server %d, no verdict %d"
                 .formatted(
                         vacancy.name(),
                         rejected,
                         of.size(),
                         rules.isEmpty() ? "" : " (" + rules + ")",
-                        of.stream().filter(FilterOutcome::dropped).count(),
+                        of.stream().filter(FilterOutcome::droppedByCheck).count(),
+                        of.stream().filter(FilterOutcome::refusedByServer).count(),
                         count(of, Verdict.MISSING));
     }
 
@@ -90,15 +91,19 @@ final class FilterTally {
         return count(of, Verdict.REJECTED) + " of " + of.size();
     }
 
-    /** The words behind every rejection that should not be and behind every one the check dropped. */
+    /** The words behind every wrong verdict and behind every rejection of the filter that was lost. */
     private List<String> details() {
-        List<String> lines = new ArrayList<>(List.of("", "Wrong verdicts and dropped rejections"));
+        List<String> lines = new ArrayList<>(List.of("", "Wrong verdicts and lost rejections"));
         outcomes.stream().filter(FilterTally::worthReading).forEach(found -> {
             lines.add("  [" + found.verdict() + "] " + found.vacancy().name() + ", "
                     + found.rules().title());
-            found.breaches()
-                    .forEach(breach -> lines.add("    stored: %s, quote \"%s\", found \"%s\""
-                            .formatted(breach.rule(), breach.quote(), breach.found())));
+            lines.add("    filter: " + (found.claimed().isEmpty() ? "passed it" : "rejected it"));
+            found.claimed().forEach(breach -> lines.add(words("filter", breach)));
+            found.breaches().forEach(breach -> lines.add(words("stored", breach)));
+            found.refused().forEach(breach -> lines.add(words("refused by the server", breach)));
+            if (found.droppedByCheck() && found.checks().isEmpty()) {
+                lines.add("    check: no usable answer");
+            }
             found.checks()
                     .forEach(
                             check -> lines.add("    check: %s, quote \"%s\", states \"%s\", fail case \"%s\", breaks %s"
@@ -115,9 +120,13 @@ final class FilterTally {
         return lines;
     }
 
+    private static String words(String who, FilterOutcome.Breach breach) {
+        return "    %s: %s, quote \"%s\", found \"%s\"".formatted(who, breach.rule(), breach.quote(), breach.found());
+    }
+
     private static boolean worthReading(FilterOutcome found) {
         boolean wanted = found.vacancy().group() == Group.MUST_REJECT;
-        return found.dropped() || found.verdict() == (wanted ? Verdict.PASSED : Verdict.REJECTED);
+        return found.rejectionLost() || found.verdict() == (wanted ? Verdict.PASSED : Verdict.REJECTED);
     }
 
     private List<String> marks() {

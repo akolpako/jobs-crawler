@@ -29,7 +29,9 @@ final class ScriptedProvider implements ProviderClient {
     final List<String> messages = new CopyOnWriteArrayList<>();
     private final List<String> rejected;
     private final String breaks;
+    private String quoteEnd = "";
     private boolean down;
+    private boolean checkSilent;
 
     ScriptedProvider(String breaks, String... rejected) {
         this.breaks = breaks;
@@ -40,6 +42,18 @@ final class ScriptedProvider implements ProviderClient {
         ScriptedProvider provider = new ScriptedProvider("yes");
         provider.down = true;
         return provider;
+    }
+
+    /** Ends every quote with words the vacancy does not have. */
+    ScriptedProvider misquoting() {
+        quoteEnd = " in other words";
+        return this;
+    }
+
+    /** Leaves every claim of the check without an answer. */
+    ScriptedProvider withSilentCheck() {
+        checkSilent = true;
+        return this;
     }
 
     @Override
@@ -88,7 +102,7 @@ final class ScriptedProvider implements ProviderClient {
             ArrayNode rules = verdict.putArray("rules");
             found.forEach(phrase -> rules.addObject()
                     .put("criterion", "employment")
-                    .put("quote", phrase)
+                    .put("quote", phrase + quoteEnd)
                     .put("found", "not permanent"));
             verdict.putArray("marks");
         }
@@ -99,6 +113,9 @@ final class ScriptedProvider implements ProviderClient {
     private ObjectNode checks(JsonNode asked) {
         ObjectNode answer = JSON.createObjectNode();
         ArrayNode claims = answer.putArray("claims");
+        if (checkSilent) {
+            return answer;
+        }
         for (JsonNode claim : asked.path("claims")) {
             claims.addObject()
                     .put("claim", claim.path("claim").asString())

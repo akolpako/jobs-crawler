@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SpellingQueueTest {
 
@@ -395,6 +397,16 @@ class SpellingQueueTest {
             held("Balzers");
 
             List<SpellingOutcome> outcomes = queue.answer("b1", List.of(locatedIn("balzers", PlaceStep.country("CH"))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("balzers", BALZERS_NAMES_MORE));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"ch", " CH "})
+        void answer_countryCodeWrittenOtherwise_isRefusedToo(String code) {
+            held("Balzers");
+
+            List<SpellingOutcome> outcomes = queue.answer("b1", List.of(locatedIn("balzers", PlaceStep.country(code))));
 
             assertThat(outcomes).containsExactly(new SpellingOutcome.Refused("balzers", BALZERS_NAMES_MORE));
         }

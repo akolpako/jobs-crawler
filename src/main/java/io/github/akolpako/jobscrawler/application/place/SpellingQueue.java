@@ -240,6 +240,7 @@ public final class SpellingQueue implements CountSpellingsUseCase {
                     .map(Place::code);
         }
         return Optional.ofNullable(step.code())
+                .map(code -> code.strip().toUpperCase(Locale.ROOT))
                 .filter(code -> step.kind() == PlaceKind.COUNTRY && ISO_COUNTRIES.contains(code));
     }
 }

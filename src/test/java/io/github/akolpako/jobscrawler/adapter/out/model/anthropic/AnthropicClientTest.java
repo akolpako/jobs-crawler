@@ -420,6 +420,30 @@ class AnthropicClientTest extends ProviderClientContract {
         }
 
         @Test
+        void send_schemaFailedOnce_repeatsSameRequestAndReturnsCall() {
+            server.expect(requestTo(MESSAGES)).andRespond(json("message-schema-failed.json"));
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.messages.length()").value(1))
+                    .andExpect(jsonPath("$.max_tokens").value(4000))
+                    .andRespond(toolCall("save_brief"));
+
+            ProviderReply reply = client.send(KEY, briefRequest());
+
+            assertThat(reply.stopReason()).isEqualTo("tool_use");
+            assertThat(reply.usage()).isEqualTo(new TokenUsage(2200, 190, 3000, 0, 0));
+        }
+
+        @Test
+        void send_schemaFailedTwice_givesNoCall() {
+            server.expect(times(2), requestTo(MESSAGES)).andRespond(json("message-schema-failed.json"));
+
+            ProviderReply reply = client.send(KEY, briefRequest());
+
+            assertThat(reply.toolInput()).isNull();
+            assertThat(reply.stopReason()).isEqualTo("schema_enforcement_failed");
+        }
+
+        @Test
         void send_cutTwice_givesCutAnswer() {
             server.expect(times(2), requestTo(MESSAGES)).andRespond(json("message-max-tokens.json"));
 

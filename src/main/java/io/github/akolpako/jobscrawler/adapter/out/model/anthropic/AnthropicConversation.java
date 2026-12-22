@@ -14,6 +14,7 @@ import tools.jackson.databind.node.ArrayNode;
 /**
  * The messages of one request and what follows each answer: a paused turn is sent back as it is (at most 3 times),
  * an answer cut at the limit of tokens is asked once more with twice the limit (a tool call cut there is no call),
+ * an answer the provider could not bring into the schema of the tool is dropped and asked once more as it was,
  * and a model that was asked, not made, to call the tool and ended its turn without the call is asked once to call
  * it. Lives for one request.
  */
@@ -21,12 +22,16 @@ final class AnthropicConversation {
 
     static final int MAX_PAUSES = 3;
 
+    /** Comes with status 200 and may hold a call of the tool cut short, which is no answer. */
+    private static final String SCHEMA_FAILED = "schema_enforcement_failed";
+
     private final ReplyTool tool;
     private final JsonMapper json;
     private final ArrayNode messages;
     private int maxTokens;
     private boolean grown;
     private boolean asked;
+    private boolean repeated;
     private int pauses;
     private TokenUsage usage = TokenUsage.NONE;
 
@@ -64,7 +69,11 @@ final class AnthropicConversation {
             maxTokens *= 2;
             return Optional.empty();
         }
-        JsonNode input = "max_tokens".equals(stop) ? null : toolInput(content);
+        if (SCHEMA_FAILED.equals(stop) && !repeated) {
+            repeated = true;
+            return Optional.empty();
+        }
+        JsonNode input = endedTurn(stop) ? toolInput(content) : null;
         if (input == null && !tool.forced() && !asked && endedTurn(stop)) {
             asked = true;
             if (!content.isEmpty()) {
@@ -82,7 +91,7 @@ final class AnthropicConversation {
     }
 
     private static boolean endedTurn(@Nullable String stop) {
-        return !"max_tokens".equals(stop) && !"pause_turn".equals(stop);
+        return !"max_tokens".equals(stop) && !"pause_turn".equals(stop) && !SCHEMA_FAILED.equals(stop);
     }
 
     private @Nullable JsonNode toolInput(JsonNode content) {

@@ -10,3 +10,6 @@ left out.
 
 `message-pause-thinking.json` is a paused turn that begins with a `thinking` block, its text empty and its reasoning
 in the `signature`, as the page on preserved thinking describes it. The API takes such a block back only unchanged.
+
+`message-schema-failed.json` is an answer of status 200 the provider could not bring into the schema of a strict tool
+(`schema_enforcement_failed`), as the migration guide of Claude Opus 5.6 describes it: the call in it is cut short.

@@ -35,6 +35,16 @@ cd ui && npm test             # UI
 
 The regression of the duplicate rules needs labelled pairs of real vacancies, which stay out of git; without them the test is skipped: `mvn test -Dtest=DuplicateRegressionTest -Ddedup.pairs=<file>`.
 
+How often the built-in filter rejects a vacancy it should pass is measured on made-up vacancies with the real model of the tier Balanced (`FilterMeasurement`). It costs money and needs a file that holds nothing but an API key of Anthropic; no test and no build starts it:
+
+```sh
+mvn -q spring-boot:test-run \
+    -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.FilterMeasurement \
+    -Dspring-boot.run.arguments="/path/to/key-file --repeats=1 --limit=0.30"
+```
+
+`--repeats` is how often each vacancy is judged, 20 unless given: the pass marks are fixed for 20, so a run with fewer only shows that it works and what it costs. No call starts once `--limit` dollars are spent (0.30 unless given); the few under way are paid on top. The report has the verdicts per vacancy, the words behind every wrong one and behind every rejection of the filter that did not stand, the pass marks, the tokens and the cost; a vacancy without a verdict counts against the marks. Without a key file nothing is asked. After a change of the filter's texts compare a run before it with one after it, on the same cases (`FilterCases`).
+
 ## End-to-end tests
 
 Playwright, in `ui/e2e`:

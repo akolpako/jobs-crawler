@@ -20,6 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ModelTableTest {
 
+    private static final BigDecimal MEASURED_PER_100 = new BigDecimal("6.52");
+    private static final BigDecimal FIFTEEN_PERCENT_ABOVE = new BigDecimal("1.15");
     private static final ModelTable ANTHROPIC = new ModelTableResources(
                     JsonMapper.builder().build())
             .table(ProviderKind.ANTHROPIC)
@@ -84,12 +86,31 @@ class ModelTableTest {
 
     @Test
     void balanced_estimatesAFirstAndALaterRun() {
-        StepCosts small = ANTHROPIC.costs(ANTHROPIC.find("claude-haiku-5-5").orElseThrow());
-        StepCosts large = ANTHROPIC.costs(ANTHROPIC.find("claude-sonnet-5-5").orElseThrow());
+        StepCosts small = balancedSmall();
+        StepCosts large = balancedLarge();
         BigDecimal steps = small.filter().add(small.translation()).add(large.rating());
 
-        assertThat(steps.add(large.briefs())).isEqualByComparingTo("3.698");
-        assertThat(steps.add(large.laterBriefs())).isEqualByComparingTo("2.088");
+        assertThat(steps.add(large.briefs())).isEqualByComparingTo("7.366");
+        assertThat(steps.add(large.laterBriefs())).isEqualByComparingTo("3.801");
+    }
+
+    @Test
+    void balanced_firstRun_costsTheMeasuredPriceOrLittleMore() {
+        StepCosts small = balancedSmall();
+        StepCosts large = balancedLarge();
+
+        assertThat(small.filter().add(small.translation()).add(large.rating()).add(large.briefs()))
+                .isBetween(MEASURED_PER_100, MEASURED_PER_100.multiply(FIFTEEN_PERCENT_ABOVE));
+        assertThat(large.rating()).isBetween(new BigDecimal("1.33"), new BigDecimal("2.00"));
+        assertThat(large.briefs()).isBetween(new BigDecimal("4.70"), new BigDecimal("5.45"));
+    }
+
+    private static StepCosts balancedSmall() {
+        return ANTHROPIC.costs(ANTHROPIC.find("claude-haiku-5-5").orElseThrow());
+    }
+
+    private static StepCosts balancedLarge() {
+        return ANTHROPIC.costs(ANTHROPIC.find("claude-sonnet-5-5").orElseThrow());
     }
 
     private static Set<String> idsOfTiers() {

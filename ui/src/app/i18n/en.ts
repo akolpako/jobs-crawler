@@ -291,8 +291,6 @@ export const en = {
       cost: 'Stop at … $ a run (empty: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
       costInvalid: 'Allowed: up to 1000, or empty for no limit.',
-      limitsNote:
-        'A run stops after the batch under way at the vacancy limit, and at the money limit if set. The estimates are not limits: 100 new vacancies, about 40 rated; a first run writes a brief for every company it rates, later runs only for new ones.',
       prices: (day: string) => `At the prices of ${day}; the bill is in the Anthropic console.`,
       save: 'Save',
       saving: 'Saving…',

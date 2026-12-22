@@ -288,8 +288,6 @@ export const de: Catalog = {
       cost: 'Stopp bei … $ pro Lauf (leer: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
       costInvalid: 'Erlaubt: bis 1000, leer: kein Limit.',
-      limitsNote:
-        'Ein Lauf hält nach dem laufenden Stapel am Stellenlimit an, und am Geldlimit, falls eines gesetzt ist. Die Schätzungen sind keine Limits: 100 neue Stellen, davon etwa 40 bewertet; ein erster Lauf schreibt ein Profil für jede Firma, die er bewertet, spätere nur für neue.',
       prices: (day: string) =>
         `Zu den Preisen vom ${day}; die Rechnung steht in der Anthropic-Konsole.`,
       save: 'Speichern',

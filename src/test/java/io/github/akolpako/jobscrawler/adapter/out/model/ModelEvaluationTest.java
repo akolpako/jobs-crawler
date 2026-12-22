@@ -74,7 +74,7 @@ class ModelEvaluationTest {
     private static final String WHAT_TO_SEND =
             "To reject the vacancy, send verdict \"reject\" with a complete reject: the key of the hard rule that fails"
                     + " as criterion and a quote copied from the vacancy, with plus and minus [] and an empty summary."
-                    + " To rate it, send verdict \"rate\" without reject, with plus, minus and a summary. The summary"
+                    + " To rate it, send verdict \"rate\" with reject null, with plus, minus and a summary. The summary"
                     + " never tells a rejection";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -686,11 +686,12 @@ class ModelEvaluationTest {
         @ParameterizedTest
         @ValueSource(
                 strings = {
+                    "null",
                     "{}",
                     "{\"criterion\": \"\", \"quote\": \"\"}",
                     "{\"criterion\": \" \", \"quote\": \" \", \"found\": \"\"}"
                 })
-        void rate_blankReject_readsTheRating(String reject) {
+        void rate_nullOrBlankReject_readsTheRating(String reject) {
             RatingReply reply =
                     rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"verdict\": \"rate\", \"plus\": [1], \"minus\": [],"
                             + " \"summary\": \"Fits\", \"reject\": " + reject + "}]}");
@@ -1057,6 +1058,7 @@ class ModelEvaluationTest {
                     "\"verdict\": \"maybe\", \"summary\": \"Fits\"; The verdict maybe is unknown",
                     "\"verdict\": \"\", \"summary\": \"Fits\"; The field verdict is missing",
                     "\"verdict\": \"reject\", \"summary\": \"\"; The verdict is reject, but reject is missing or blank",
+                    "\"verdict\": \"reject\", \"reject\": null; The verdict is reject, but reject is missing or blank",
                     "\"verdict\": \"reject\", \"reject\": {\"criterion\": \"\", \"quote\": \"\"}; The verdict is reject, but reject is missing or blank",
                     "\"verdict\": \"rate\", \"summary\": \"Fits\", \"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}; The verdict is rate, but reject is filled",
                     "\"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}; The field verdict is missing"

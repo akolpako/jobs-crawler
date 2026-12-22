@@ -37,6 +37,7 @@ public final class Schemas {
         if (!items.isMissingNode()) {
             fields.addAll(fieldsOf(items, prefix + "[]"));
         }
+        schema.path("anyOf").forEach(shape -> fields.addAll(fieldsOf(shape, prefix)));
         schema.path("properties").properties().forEach(property -> {
             fields.add(prefix + "." + property.getKey());
             fields.addAll(fieldsOf(property.getValue(), prefix + "." + property.getKey()));

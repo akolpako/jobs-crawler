@@ -356,7 +356,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
         private static final String WHAT_TO_DO =
                 "To reject the vacancy, send verdict \"reject\" with a complete reject:"
                         + " the key of the hard rule that fails as criterion and a quote copied from the vacancy, with plus and"
-                        + " minus [] and an empty summary. To rate it, send verdict \"rate\" without reject, with plus, minus"
+                        + " minus [] and an empty summary. To rate it, send verdict \"rate\" with reject null, with plus, minus"
                         + " and a summary. The summary never tells a rejection";
 
         boolean isBlank() {

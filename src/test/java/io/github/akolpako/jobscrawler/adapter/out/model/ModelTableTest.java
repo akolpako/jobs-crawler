@@ -78,7 +78,8 @@ class ModelTableTest {
         assertThat(ANTHROPIC.models())
                 .filteredOn(model -> !model.forcedToolChoice())
                 .extracting(KnownModel::id)
-                .containsExactlyInAnyOrder("claude-sonnet-5-5", "claude-opus-5-5");
+                .containsExactlyInAnyOrder(
+                        "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-opus-5-6", "claude-opus-5-5");
     }
 
     @Test

@@ -370,6 +370,21 @@ class AnthropicClientTest extends ProviderClientContract {
         }
 
         @Test
+        void send_pausedTurnWithThinking_sendsWholeTurnBackUnchanged() {
+            List<?> pausedTurn = JSON.convertValue(
+                    JSON.readTree(read("message-pause-thinking.json")).path("content"), List.class);
+            server.expect(requestTo(MESSAGES)).andRespond(json("message-pause-thinking.json"));
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.messages[1].role").value("assistant"))
+                    .andExpect(jsonPath("$.messages[1].content").value(pausedTurn))
+                    .andRespond(toolCall("save_brief"));
+
+            ProviderReply reply = client.send(KEY, briefRequest());
+
+            assertThat(reply.toolInput()).isNotNull();
+        }
+
+        @Test
         void send_brief_sendsAutoChoiceBesideWebSearch() {
             server.expect(requestTo(MESSAGES))
                     .andExpect(jsonPath("$.tools[0].name").value("save_brief"))

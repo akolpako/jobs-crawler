@@ -7,3 +7,6 @@ left out.
 
 `message-search-error.json` follows the error of the web search tool inside an answer of status 200
 (`web_search_tool_result_error` with an `error_code`), as the page of the web search tool describes it.
+
+`message-pause-thinking.json` is a paused turn that begins with a `thinking` block, its text empty and its reasoning
+in the `signature`, as the page on preserved thinking describes it. The API takes such a block back only unchanged.

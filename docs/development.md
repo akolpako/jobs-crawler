@@ -45,6 +45,16 @@ mvn -q spring-boot:test-run \
 
 `--repeats` is how often each vacancy is judged, 20 unless given: the pass marks are fixed for 20, so a run with fewer only shows that it works and what it costs. No call starts once `--limit` dollars are spent (0.30 unless given); the few under way are paid on top. The report has the verdicts per vacancy, the words behind every wrong one and behind every rejection of the filter that did not stand, the pass marks, the tokens and the cost; a vacancy without a verdict counts against the marks. Without a key file nothing is asked. After a change of the filter's texts compare a run before it with one after it, on the same cases (`FilterCases`).
 
+Whether the rating step filters out a vacancy that breaks a hard rule and rates an ordinary one is measured the same way by `RatingMeasurement`, on the large model of one tier:
+
+```sh
+mvn -q spring-boot:test-run \
+    -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.RatingMeasurement \
+    -Dspring-boot.run.arguments="/path/to/key-file --tier=economy --repeats=1 --limit=0.10"
+```
+
+`--tier` is `economy`, `balanced` (unless given) or `quality`, `--repeats` is 5 unless given, the number its pass marks are fixed for, and `--limit` is 0.50 dollars unless given. The report has for every vacancy (`RatingCases`) what was stored, the verdict of the first answer, the number of corrections and what was refused. The answers of a scripted model in the tests cannot show how a real one fills the schema: after a change of `submit_rating.json`, of the rating guide or of a tier's large model run it on every tier the change reaches.
+
 ## End-to-end tests
 
 Playwright, in `ui/e2e`:

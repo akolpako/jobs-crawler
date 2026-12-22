@@ -38,6 +38,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 - In Settings → Criteria you pick the allowed countries of a hard rule that rejects, such as the Country rule. Onboarding gives its Country rule the countries you pick there.
 - A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.
 - A rejection at the rating step filters the vacancy out with its rule and quote. The model and the agent now say `rate` or `reject` for every vacancy; an answer without it, or one that contradicts itself (`reject` without the rule and quote, `rate` with them), is asked again instead of being stored as a red rating. The server does not read the summary for a rejection: `rate` with a summary that tells one is still stored as a rating.
+- With the built-in evaluation the model has to name the rule and the quote right after it says `reject`, before anything else of its answer, so that a rejection is not lost as a skipped vacancy or stored as a rating.
 - A rating that is sent back names every reason at once, an empty summary first, in the built-in evaluation and over MCP, so that one correction mends it.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - Without an API key, Evaluate → To evaluate says above the list to run `/jobs evaluate` in Claude Code, and the bubble of the grey play button names the key and the command.

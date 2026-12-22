@@ -79,7 +79,7 @@ class ReplySchemaTest {
     }
 
     @Test
-    void submitRating_ratingItem_requiresVerdictSummaryPlusMinusAndQuotes() {
+    void submitRating_ratingItem_requiresEveryFieldOfARatingAndOfARejection() {
         assertThat(Schemas.read("submit_rating")
                         .path("properties")
                         .path("ratings")
@@ -87,17 +87,33 @@ class ReplySchemaTest {
                         .path("required")
                         .valueStream()
                         .map(JsonNode::asString))
-                .contains("vacancyId", "verdict", "plus", "minus", "summary", "minusQuotes");
+                .containsExactly("vacancyId", "verdict", "reject", "plus", "minus", "summary", "minusQuotes");
     }
 
     @Test
-    void submitRating_ratingItem_asksForVerdictBeforeTheRating() {
+    void submitRating_ratingItem_asksForTheVerdictAndItsRejectionBeforeTheRating() {
         assertThat(Schemas.read("submit_rating")
                         .path("properties")
                         .path("ratings")
                         .path("items")
                         .path("properties")
                         .propertyNames())
-                .startsWith("vacancyId", "verdict");
+                .startsWith("vacancyId", "verdict", "reject");
+    }
+
+    @Test
+    void submitRating_reject_isTheRuleWithItsQuoteOrNull() {
+        JsonNode shapes = Schemas.read("submit_rating")
+                .path("properties")
+                .path("ratings")
+                .path("items")
+                .path("properties")
+                .path("reject")
+                .path("anyOf");
+
+        assertThat(shapes.valueStream().map(shape -> shape.path("type").asString()))
+                .containsExactly("object", "null");
+        assertThat(shapes.path(0).path("required").valueStream().map(JsonNode::asString))
+                .containsExactly("criterion", "quote");
     }
 }

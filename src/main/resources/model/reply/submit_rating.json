@@ -9,26 +9,31 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["vacancyId", "verdict", "plus", "minus", "summary", "minusQuotes"],
+        "required": ["vacancyId", "verdict", "reject", "plus", "minus", "summary", "minusQuotes"],
         "properties": {
           "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
-          "verdict": {"type": "string", "enum": ["rate", "reject"], "description": "Decide this first. reject: the vacancy plainly fails a hard rule; it is filtered out, and reject names the rule and the quote. rate: every other vacancy, also one with nothing to mark; reject is left out"},
+          "verdict": {"type": "string", "enum": ["rate", "reject"], "description": "Decide this first. reject: the vacancy plainly fails a hard rule; it is filtered out, and reject names the rule and the quote. rate: every other vacancy, also one with nothing to mark; reject is null"},
+          "reject": {
+            "description": "With verdict reject the rule that fails and its quote, both filled. With verdict rate null, never an object with blank fields",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["criterion", "quote"],
+                "properties": {
+                  "criterion": {"type": "string", "description": "The key of the hard rule that fails"},
+                  "quote": {"type": "string", "description": "The sentence that shows it, copied character for character from the text, the role, the city or the company"},
+                  "found": {"type": "string", "description": "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. Office 5 days; product and tech names as written"}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
           "plus": {"type": "array", "description": "Numbers of the pluses the text shows; [] when it shows none, and with verdict reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
           "minus": {"type": "array", "description": "Numbers of the minuses the text shows; [] when it shows none, and with verdict reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
           "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
           "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
           "summary": {"type": "string", "description": "One line in the user's language, not the vacancy's: what the job is and why it fits or not, written for this vacancy. With verdict rate never empty: a rating without it is not taken. With verdict reject an empty string: a rejection is told only in reject"},
-          "reject": {
-            "type": "object",
-            "description": "Required with verdict reject: the hard rule that fails and the quote that shows it. With verdict rate leave it out altogether; never send it with blank fields",
-            "additionalProperties": false,
-            "required": ["criterion", "quote"],
-            "properties": {
-              "criterion": {"type": "string", "description": "The key of the hard rule that fails"},
-              "quote": {"type": "string", "description": "The sentence that shows it, copied character for character from the text, the role, the city or the company"},
-              "found": {"type": "string", "description": "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. Office 5 days; product and tech names as written"}
-            }
-          },
           "minusQuotes": {
             "type": "array",
             "description": "One entry for every number in minus and none for another number; [] when minus is empty. A minus the text shows in words gets a quote; one it shows only by what it leaves out, or one of a company's red flag, gets an empty quote. Never a made-up or loosely related sentence. Put the number into minus first",

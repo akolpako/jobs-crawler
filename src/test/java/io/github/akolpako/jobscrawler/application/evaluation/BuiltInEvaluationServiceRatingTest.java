@@ -231,7 +231,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         return "Vacancy " + vacancy.id() + ": The field verdict is missing. To reject the vacancy, send verdict"
                 + " \"reject\" with a complete reject: the key of the hard rule that fails as criterion and a quote"
                 + " copied from the vacancy, with plus and minus [] and an empty summary. To rate it, send verdict"
-                + " \"rate\" without reject, with plus, minus and a summary. The summary never tells a rejection";
+                + " \"rate\" with reject null, with plus, minus and a summary. The summary never tells a rejection";
     }
 
     private static RatingReply answering(RatingCall call, String... ratings) {

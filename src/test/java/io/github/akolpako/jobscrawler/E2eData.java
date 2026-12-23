@@ -207,12 +207,19 @@ final class E2eData {
      * change to the next.
      */
     void reset() {
+        resetWith(() -> {
+            seed();
+            seedPlaces();
+        });
+    }
+
+    /** As {@link #reset()}, with the vacancies, companies and places that {@code data} stores instead of the usual ones. */
+    void resetWith(Runnable data) {
         empty();
         restore(SETTINGS_AS_LOADED, "settings");
         restore(CRITERIA_AS_LOADED, "criteria");
         restore(SOURCES_AS_LOADED, "sources");
-        seed();
-        seedPlaces();
+        data.run();
         settleTowns();
     }
 

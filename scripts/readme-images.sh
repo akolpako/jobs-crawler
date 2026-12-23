@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes the pictures of the README again into docs/images: the GIFs of a day with the app and of the onboarding, in the
-# light and the dark theme, and the screenshots of four screens in both themes. Run it after a change of the look.
+# light and the dark theme, and four close-ups in both themes. Run it after a change of the look.
 #
 # It builds the UI, starts the server of the e2e tests on a port of its own (made-up data, embedded MongoDB, no
 # connection leaves the machine), walks the screens with ui/readme/tour.mjs and stops the server. Chromium is the one

@@ -6,12 +6,14 @@
 // A film scene (`onboarding`, `tour`) writes its frames into `<output>/<scene>-<theme>/` with a list of them and
 // the time each one stays (`<scene>.ffconcat`), which ffmpeg turns into a GIF. A frame is a screenshot of a settled
 // page, so a film has as many frames as the page had states, not 25 a second: a few hundred kilobytes instead of
-// megabytes. The scene `screens` writes one PNG per screen and theme, `<output>/<screen>-<theme>.png`. Without a scene
+// megabytes. The scene `screens` writes one PNG per close-up and theme, `<output>/<name>-<theme>.png`. Without a scene
 // all of them are taken.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { chromium } from '@playwright/test';
+
+import { inventedPdf } from '../e2e/invented-pdf.ts';
 
 const [server, out, theme = 'light', ...asked] = process.argv.slice(2);
 if (!server || !out) {
@@ -20,8 +22,26 @@ if (!server || !out) {
 }
 
 const SIZE = { width: 1280, height: 800 };
-/** A day of the test data, as in the e2e screenshots: "today" and "this week" read the same on any day. */
-const FRIDAY_13_NOV_ZURICH = new Date('2026-11-13T10:00:00+01:00');
+/** Of a screenshot: a window of its own, tall enough for a whole pane. */
+const SCREEN = { width: 1000, height: 1500 };
+/** Height to width of every screenshot: they stand side by side in the README. */
+const SHAPE = 386 / 630;
+/** The invented person of the e2e tests, who knows most of what the shortlisted vacancy asks for. */
+const CV = [
+  'Mira Beispiel',
+  'Senior Java Engineer',
+  'mira.beispiel@example.com',
+  'PROFILE',
+  'Backend engineer with nine years on the JVM, the last four in payments.',
+  'EXPERIENCE',
+  'Senior Software Engineer, Halvorsen Logistics AG, 03/2021 - present',
+  'Designed the event model of the billing platform with Kafka.',
+  'Software Engineer, Brennwald Insurance, 03/2018 - 02/2021',
+  'EDUCATION',
+  'MSc Computer Science, Example University, 2016',
+  'SKILLS',
+  'Java, Spring, Kafka, PostgreSQL, REST, OpenAPI, JUnit',
+];
 /** The site only the test server has: a real installation does not show it, so the film hides its card. */
 const TEST_ONLY_SITE = 'examplejobs site';
 
@@ -220,59 +240,85 @@ async function onboarding(film, page, request) {
   await next(10, 3200);
 }
 
+/** The month of a search the tour and the screens show (`ReadmeData`), with a CV and a made-up key. */
+async function searchOfAMonth(request) {
+  const done = async (response) => {
+    if (!response.ok()) throw new Error(`${response.url()} answered ${response.status()}`);
+  };
+  await done(await request.post(`${server}/e2e/readme`));
+  // The CV before the key: with a key stored, an upload asks for advice by itself.
+  await done(
+    await request.post(`${server}/api/cv`, {
+      multipart: {
+        file: {
+          name: 'CV_Mira_Beispiel.pdf',
+          mimeType: 'application/pdf',
+          buffer: inventedPdf(CV),
+        },
+      },
+    }),
+  );
+  await done(
+    await request.put(`${server}/api/model/key`, {
+      data: { key: 'sk-ant-e2e-invented-0000-Xq7d' },
+    }),
+  );
+}
+
 /** A day with the app: what was filtered out and why, the review with the keyboard, an application sent. */
 async function tour(film, page, request) {
-  await request.post(`${server}/e2e/reset`);
-  await request.post(`${server}/e2e/runs`);
+  await searchOfAMonth(request);
   const stage = (name) => page.locator(`app-pipeline li[data-stage="${name}"] a:not(.run)`);
 
   await film.open('/digest', 2600);
 
-  await film.click(stage('evaluate'), 1500);
-  await film.click(page.locator('app-screen-nav').getByRole('button', { name: /^Filtered/ }), 2800);
-  await film.click(page.locator('app-screen-nav').getByRole('button', { name: /^Rated/ }), 1800);
+  // Evaluate opens on its empty queue: the film goes on once Filtered is on the screen.
+  await film.click(stage('evaluate'), 0);
+  await film.click(page.locator('app-screen-nav').getByRole('button', { name: /^Filtered/ }), 3000);
 
-  await film.click(stage('review'), 2200);
-  await film.press('j', 'next', 900);
-  await film.press('j', 'next', 900);
-  await film.press('k', 'back', 900);
-  await film.press('s', 'shortlist', 1500);
-  await film.press('x', 'reject', 1300);
-  await film.press('9', 'reason', 1700);
-  await film.click(page.getByRole('tab').filter({ hasText: 'Yellow' }), 2000);
+  await film.click(stage('review'), 3000);
+  await film.press('s', 'shortlist', 2200);
+  await film.click(page.getByRole('tab').filter({ hasText: 'Red' }), 1800);
 
-  await film.click(stage('prepare'), 2000);
-  await film.click(page.getByRole('button', { name: 'Mark applied' }), 1100);
+  await film.click(stage('prepare'), 2600);
+  await film.click(page.getByRole('button', { name: 'Mark applied' }), 900);
   await film.click(
     page.getByRole('alertdialog').getByRole('button', { name: 'Mark applied' }),
-    1500,
+    900,
   );
 
-  await film.click(stage('applied'), 3000);
+  await film.click(stage('applied'), 3200);
 }
 
-/** The screens of the README's table, each as it opens. */
+/** The close-ups of the README's table, each of one function: a part of a screen, large enough to read. */
 async function screens(page, request, dir, theme) {
-  await request.post(`${server}/e2e/reset`);
-  await request.post(`${server}/e2e/runs`);
-  const shot = async (name, url, ready) => {
+  await searchOfAMonth(request);
+  await page.setViewportSize(SCREEN);
+  /** `width` pixels of the page from the corner of `target`, `margin` pixels around it. */
+  const shot = async (name, url, target, width, margin = 0) => {
     await page.goto(url);
     await page.waitForLoadState('networkidle');
-    if (ready) await ready();
+    await target.waitFor();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(dir, `${name}-${theme}.png`), animations: 'disabled' });
+    const box = await target.boundingBox();
+    await page.screenshot({
+      path: path.join(dir, `${name}-${theme}.png`),
+      animations: 'disabled',
+      clip: {
+        x: Math.ceil(box.x) - margin,
+        y: Math.ceil(box.y) - margin,
+        width,
+        height: Math.round(width * SHAPE),
+      },
+      scale: 'device',
+    });
   };
+  const pane = page.locator('section.pane');
 
-  await shot('evaluate', '/evaluate?view=filtered');
-  await shot('review', '/review');
-  await shot('criteria', '/settings/criteria');
-  // The test data starts with a source that has no adapter; the picture starts at the first real site.
-  await shot('sources', '/settings/sources', () =>
-    page
-      .locator('app-source-card', { hasText: 'jobs.ch' })
-      .first()
-      .evaluate((card) => card.scrollIntoView({ block: 'start' })),
-  );
+  await shot('filtered', '/evaluate?view=filtered', pane, 520);
+  await shot('rated', '/review', pane, 506);
+  await shot('rules', '/settings/criteria', page.locator('app-criteria-part').first(), 630, 16);
+  await shot('prepare', '/prepare?list=apply', pane, 520);
   console.log('screens: 4 pictures');
 }
 
@@ -289,10 +335,10 @@ try {
       viewport: SIZE,
       baseURL: server,
       colorScheme: theme,
+      deviceScaleFactor: filmed ? 1 : 2,
     });
     await context.addInitScript(overlay, [TEST_ONLY_SITE, filmed]);
     const page = await context.newPage();
-    await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
     await mkdir(out, { recursive: true });
     if (filmed) {
       const dir = path.join(out, `${name}-${theme}`);

@@ -139,6 +139,16 @@ class E2eServerTest {
     }
 
     @Test
+    void readme_afterReset_showsRatedVacanciesAndApplications() {
+        RestClient client = local();
+
+        client.post().uri("/e2e/readme").retrieve().toBodilessEntity();
+
+        String stats = client.get().uri("/api/applications").retrieve().body(String.class);
+        assertThat(JsonPath.<Integer>read(stats, "$.total")).isEqualTo(5);
+    }
+
+    @Test
     void waitingRun_afterReset_waitsAfterTwoRefusals() {
         RestClient client = local();
         client.post().uri("/e2e/reset").retrieve().toBodilessEntity();

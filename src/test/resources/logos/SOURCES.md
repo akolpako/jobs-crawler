@@ -15,3 +15,4 @@ program, the WebP converted from the PNG with `cwebp -lossless`):
 | `not-an-image.html` | a page a server sends instead of a picture |
 | `logo.svg` | a vector logo |
 | `e2e-square-128.png`, `e2e-wide-128.png` | `square-256.png` and `wide-400x100.png` as the server stores them (PNG of 128 by 128): the logos of Helvetic Payments AG and Lakeside Consulting GmbH in the e2e data |
+| `readme-payments-128.png`, `readme-mobility-128.png`, `readme-data-128.png`, `readme-rail-128.png` | the logos of four made-up companies in the pictures of the README (`ReadmeData`): a white sign on a coloured tile, drawn as SVG and rendered with `rsvg-convert` |

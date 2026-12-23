@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
+import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
@@ -15,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.domain.place.Cities;
 import java.net.InetAddress;
@@ -36,7 +38,8 @@ import org.springframework.web.servlet.function.ServerResponse;
  * the example preset and {@link E2eData}, on the MongoDB server of the e2e containers or on the embedded one.
  * {@code POST /e2e/reset} restores the data before each test, {@code POST /e2e/reset-empty} empties the database as
  * on a new installation without a preset; {@code POST /e2e/proposals}, {@code POST /e2e/runs},
- * {@code POST /e2e/waiting-run}, {@code POST /e2e/agent-runs}, {@code POST /e2e/filter-batch} and {@code POST /e2e/skipped}, {@code POST /e2e/skipped-journal} add what only some tests need. Started in a container
+ * {@code POST /e2e/waiting-run}, {@code POST /e2e/agent-runs}, {@code POST /e2e/filter-batch} and {@code POST /e2e/skipped}, {@code POST /e2e/skipped-journal} add what only some tests need, and
+ * {@code POST /e2e/readme} loads {@link ReadmeData}, which only the pictures of the README show. Started in a container
  * by {@link E2eWorkers}; never part of the built jar.
  *
  * <p>The server reaches nothing outside the machine, whatever flags it is started with: the sources can be
@@ -150,6 +153,25 @@ public final class E2eServer {
         }
 
         @Bean
+        ReadmeData readmeData(
+                E2eData data,
+                ManagePlacesUseCase places,
+                MongoOperations mongo,
+                VacancyRepository vacancies,
+                CompanyRepository companies,
+                ApplicationRepository applications,
+                SourceConfigRepository sources,
+                PlaceRepository aliases,
+                RunRepository runs,
+                RequestBudget budget) {
+            return new ReadmeData(
+                    data,
+                    mongo,
+                    new ReadmeData.Stores(vacancies, companies, applications, sources, runs, budget),
+                    new ReadmeData.Places(aliases, places));
+        }
+
+        @Bean
         E2eSkipped e2eSkipped(
                 E2eFilterBatch filterBatch,
                 VacancyRepository vacancies,
@@ -161,7 +183,12 @@ public final class E2eServer {
 
         @Bean
         RouterFunction<ServerResponse> e2eReset(
-                E2eData data, E2eProposals proposals, E2eRuns runs, E2eFilterBatch filterBatch, E2eSkipped skipped) {
+                E2eData data,
+                ReadmeData readme,
+                E2eProposals proposals,
+                E2eRuns runs,
+                E2eFilterBatch filterBatch,
+                E2eSkipped skipped) {
             return RouterFunctions.route()
                     .POST("/e2e/reset", request -> {
                         data.reset();
@@ -169,6 +196,10 @@ public final class E2eServer {
                     })
                     .POST("/e2e/reset-empty", request -> {
                         data.resetEmpty();
+                        return ServerResponse.noContent().build();
+                    })
+                    .POST("/e2e/readme", request -> {
+                        readme.reset();
                         return ServerResponse.noContent().build();
                     })
                     .POST("/e2e/proposals", request -> {

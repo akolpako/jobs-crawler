@@ -187,7 +187,8 @@ Everything is stored in the MongoDB on your machine. This is what leaves it:
 - **To the AI** (your agent, or Anthropic with your key): the vacancies and your criteria. The text of your CV goes there only for advice on it.
 - **To the AI's web search:** the names of companies, for their briefs.
 - **To the job sites you switched on:** your search words and locations.
-- **Downloads:** company logos, and the towns of your countries from geonames.org.
+- **To employers' sites:** requests for the page of a vacancy whose text the job site does not give in full, and for company logos.
+- **Downloads:** company logos from other addresses, and the towns of your countries from geonames.org.
 
 ## Documentation
 

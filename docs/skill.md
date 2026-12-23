@@ -1,6 +1,6 @@
 # The /jobs skill
 
-`claude/` holds a Claude Code skill that drives the server through the MCP tools above, and the three subagents it starts (`jobs-filter`, `jobs-rating`, `jobs-logos`). The server does not read it; it lies here so that it can be installed next to the `.mcp.json` from [MCP](mcp.md), which it needs.
+`claude/` holds a Claude Code skill that drives the server through the [MCP tools](mcp.md), and the three subagents it starts (`jobs-filter`, `jobs-rating`, `jobs-logos`). The server does not read it; it lies here so that it can be installed next to the `.mcp.json` from [MCP](mcp.md), which it needs.
 
 | Command | Does |
 |---|---|

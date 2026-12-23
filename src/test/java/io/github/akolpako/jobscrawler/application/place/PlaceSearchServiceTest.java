@@ -21,6 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PlaceSearchServiceTest {
 
@@ -76,6 +78,24 @@ class PlaceSearchServiceTest {
                 .first()
                 .extracting(FoundPlace::name, FoundPlace::matched)
                 .containsExactly("Geneva", "Genf");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Москва             | CITY   | Moscow
+            Moscow             | CITY   | Moscow
+            Санкт-Петербург    | CITY   | Saint Petersburg
+            Казань             | CITY   | Kazan
+            Kazan              | CITY   | Kazan
+            Московская область | REGION | Moscow Province
+            """)
+    void search_placeOfRussia_isFound(String typed, PlaceKind kind, String name) {
+        PlaceSearch found = service.search(typed, Set.of());
+
+        assertThat(found.found())
+                .first()
+                .extracting(FoundPlace::kind, FoundPlace::name, FoundPlace::country)
+                .containsExactly(kind, name, "RU");
     }
 
     @Test

@@ -161,6 +161,9 @@ ln -sf "$PWD"/claude/agents/jobs-*.md ~/.claude/agents/
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Швейцария | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Испания | Tecnoempleo, LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Россия | LinkedIn |
+
+Своего сайта для России пока нет. LinkedIn в России заблокирован, и вакансий для этой страны там почти нет.
 
 Будут и другие страны. [Как добавить страну или сайт](docs/countries.md).
 

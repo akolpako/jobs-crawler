@@ -161,6 +161,9 @@ Die Oberfläche gibt es auf Englisch, Deutsch und Russisch, mit hellem und dunkl
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Schweiz | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Spanien | Tecnoempleo, LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russland | LinkedIn |
+
+Eine eigene Website für Russland gibt es noch nicht. LinkedIn ist in Russland gesperrt und hat fast keine Stellen für das Land.
 
 Weitere Länder folgen. [So fügen Sie ein Land oder ein Jobportal hinzu](docs/countries.md).
 

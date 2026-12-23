@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SealedKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
@@ -244,6 +245,21 @@ public class MongoLegacyDocuments implements LegacyDocuments {
                 .inc(Versioned.FIELD, 1);
         return Math.toIntExact(mongo.updateMulti(
                         query(where(COST_LIMIT).is(OLD_DEFAULT_COST_LIMIT)), noLimit, ModelSettingsDocument.COLLECTION)
+                .getModifiedCount());
+    }
+
+    @Override
+    public int outdateRussianTowns() {
+        Update outdated = new Update().set("outdated", true).inc(Versioned.FIELD, 1);
+        return Math.toIntExact(mongo.updateMulti(
+                        query(where("_id")
+                                .is("RU")
+                                .and("state")
+                                .is("ready")
+                                .and("outdated")
+                                .ne(true)),
+                        outdated,
+                        TownFileDocument.COLLECTION)
                 .getModifiedCount());
     }
 

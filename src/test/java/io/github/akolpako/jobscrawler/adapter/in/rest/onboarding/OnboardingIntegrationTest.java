@@ -99,7 +99,7 @@ class OnboardingIntegrationTest {
                 .hasStatusOk()
                 .bodyJson()
                 .extractingPath("$[*].code")
-                .isEqualTo(List.of("CH", "ES"));
+                .isEqualTo(List.of("CH", "ES", "RU"));
     }
 
     @Test

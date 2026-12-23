@@ -6,6 +6,9 @@ The server is not tied to one country. A user chooses one or several in the onbo
 |---|---|---|
 | Switzerland (`CH`) | jobs.ch, SwissDevJobs | LinkedIn |
 | Spain (`ES`) | Tecnoempleo | LinkedIn |
+| Russia (`RU`) | none yet | LinkedIn |
+
+LinkedIn is blocked in Russia and has almost no vacancies for the country, and a job site of the country is not there yet: Russia can be chosen, with its words and places, but the app brings few vacancies for it.
 
 ## What a country brings
 
@@ -27,7 +30,7 @@ A file `src/main/resources/countries/<CC>.json`, named after the ISO 3166 code o
 
 The file is read once, at start. A broken one stops the server with an error that names the file: an unknown field, a missing one, a code that is not the file's, a word repeated in a list.
 
-The places of a country need no file. The regions of every country come from Unicode CLDR, with their names in English, German and French, and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it.
+The places of a country need no file. The regions of every country come from Unicode CLDR, with their names in English, German and French (and in Spanish for Spain, in Russian for Russia), and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it.
 
 With several countries chosen, their presets are merged: the words and suffixes of all of them are offered, and a site of the whole world searches in each country.
 
@@ -36,7 +39,7 @@ With several countries chosen, their presets are merged: the words and suffixes 
 1. Write `src/main/resources/countries/<CC>.json`. Take the words from the job sites of the country themselves: how titles name a developer there, how an internship is called, which legal forms close a company name.
 2. Run `mvn test -Dtest='CountryPreset*'`: the tests read every preset of the build.
 3. Add a site of the country, or check that a site of the whole world finds vacancies there. A site declares its countries in `countries()` of its adapter; an empty set means the whole world. See [Adding a site](architecture.md#adding-a-site).
-4. If the country names its regions in another language, add that language: the file of CLDR in `src/main/resources/places/cldr/` and a line in `COUNTRY_LANGUAGES` of `Regions.java`, as Spanish for Spain. Without it a region written in that language is not recognised.
+4. If the country names its regions in another language, add that language: the file of CLDR in `src/main/resources/places/cldr/` and a line in `COUNTRY_LANGUAGES` of `Regions.java`, as Spanish for Spain. Without it a region written in that language is not recognised. A country whose names are not in Latin script also needs a line in `LOCAL_SCRIPTS` of `GeoNamesTowns.java`, or its towns keep no name in its own script. Check that every town gets a region: where GeoNames numbers the regions apart from ISO 3166-2, as for Russia, `NUMBERED_APART` of `Regions.java` says which is which.
 5. Start the server on an empty database and walk the onboarding with the new country chosen: its search words, title words and sites must show.
 
 The onboarding, the settings and the UI need no change: they read the presets and the adapters.

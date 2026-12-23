@@ -112,8 +112,8 @@ class SchemaMigrationIntegrationTest {
     void migrate_databaseWithoutNumber_reachesCurrent() {
         int version = migrate.migrate();
 
-        assertThat(version).isEqualTo(14);
-        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 14);
+        assertThat(version).isEqualTo(15);
+        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 15);
     }
 
     @Test
@@ -262,11 +262,11 @@ class SchemaMigrationIntegrationTest {
     @Test
     void migrate_databaseNewerThanServer_stops() {
         mongo.insert(
-                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 15),
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 16),
                 MongoSchemaStore.COLLECTION);
 
         assertThatThrownBy(migrate::migrate)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("The database is at schema 15, newer than this server's 14; update the server");
+                .hasMessage("The database is at schema 16, newer than this server's 15; update the server");
     }
 }

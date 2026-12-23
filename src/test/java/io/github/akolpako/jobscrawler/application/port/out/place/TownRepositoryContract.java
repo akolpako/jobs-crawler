@@ -60,6 +60,18 @@ public abstract class TownRepositoryContract {
     }
 
     @Test
+    void updateFile_outdatedAndItsReload_areFoundUnchanged() {
+        TownFile outdated =
+                repository().insertFile(new TownFile("RU", new TownFile.State.Ready(NOW, 2500, true), null));
+
+        assertThat(repository().findFile("RU")).contains(outdated);
+
+        TownFile reloading = repository().updateFile(outdated.reloading(NOW));
+
+        assertThat(repository().findFile("RU")).contains(reloading);
+    }
+
+    @Test
     void updateFile_staleVersion_isRefused() {
         TownFile loading = repository().insertFile(TownFile.loading("CH", NOW));
         repository().updateFile(loading.ready(NOW, 13200));

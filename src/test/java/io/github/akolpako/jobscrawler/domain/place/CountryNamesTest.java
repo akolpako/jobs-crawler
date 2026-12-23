@@ -12,7 +12,18 @@ class CountryNamesTest {
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
-            value = {"Switzerland|CH", "Schweiz|CH", "Suisse|CH", "SVIZZERA|CH", "Deutschland|DE", "Germany|DE"})
+            value = {
+                "Switzerland|CH",
+                "Schweiz|CH",
+                "Suisse|CH",
+                "SVIZZERA|CH",
+                "Deutschland|DE",
+                "Germany|DE",
+                "Россия|RU",
+                "Russian Federation|RU",
+                "Российская Федерация|RU",
+                "РФ|RU"
+            })
     void codeOf_nameInAnyLanguage_givesCode(String name, String code) {
         assertThat(CountryNames.codeOf(name)).contains(code);
     }
@@ -27,6 +38,12 @@ class CountryNamesTest {
     @ValueSource(strings = {"Rüti, Zurich, Switzerland", "Zollikofen, Schweiz", "Switzerland"})
     void namedIn_countryAtTheEnd_givesIt(String spelling) {
         assertThat(CountryNames.namedIn(spelling)).containsExactly("CH");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Kazan, Russian Federation", "Казань, Российская Федерация", "Москва, РФ"})
+    void namedIn_otherNameAtTheEnd_givesIt(String spelling) {
+        assertThat(CountryNames.namedIn(spelling)).containsExactly("RU");
     }
 
     @Test

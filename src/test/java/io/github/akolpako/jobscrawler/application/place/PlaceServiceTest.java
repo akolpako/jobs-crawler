@@ -1046,7 +1046,10 @@ class PlaceServiceTest {
 
             List<PlaceEntry> entries = service.overview().places();
 
-            assertThat(entries).first().extracting(PlaceEntry::towns).isEqualTo(new TownFile.State.Ready(NOW, 13200));
+            assertThat(entries)
+                    .first()
+                    .extracting(PlaceEntry::towns)
+                    .isEqualTo(new TownFile.State.Ready(NOW, 13200, false));
         }
 
         @Test

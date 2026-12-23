@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
 import java.io.IOException;
@@ -9,9 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 
 class GeoNamesTownsTest {
+
+    private static final String CITIES = "/places/geonames/cities5000.zip";
 
     private static final String MAGENWIL =
             "2659836\tMägenwil\tMaegenwil\tMaegenwil,ZRH,lu sai en,Мегенвиль,Mägenwil AG\t"
@@ -24,6 +28,14 @@ class GeoNamesTownsTest {
                         .withPopulation(5025)
                         .withOtherNames("Maegenwil", "Mägenwil AG")
                         .build());
+    }
+
+    @Test
+    void parse_placeOfRussia_keepsCyrillicNamesToo() {
+        assertThat(GeoNamesTowns.parse(MAGENWIL.replace("\tCH\t\tAG\t", "\tRU\t\t47\t")))
+                .get()
+                .extracting(Town::otherNames, InstanceOfAssertFactories.list(String.class))
+                .containsExactly("Maegenwil", "Мегенвиль", "Mägenwil AG");
     }
 
     @Test
@@ -46,9 +58,33 @@ class GeoNamesTownsTest {
                 .isEqualTo("ES-MD");
     }
 
+    @Test
+    void read_townsOfRussiaInTheJar_haveTheirRegion() throws IOException {
+        List<Town> towns = townsIn(CITIES).stream()
+                .filter(town -> town.country().equals("RU"))
+                .toList();
+
+        assertThat(towns)
+                .isNotEmpty()
+                .allSatisfy(town -> assertThat(town.region()).startsWith("RU-"));
+        assertThat(towns)
+                .filteredOn(town -> List.of("Khimki", "Balashikha", "Saint Petersburg", "Nizhniy Novgorod")
+                        .contains(town.name()))
+                .extracting(Town::name, Town::region)
+                .containsExactlyInAnyOrder(
+                        tuple("Khimki", "RU-MOS"),
+                        tuple("Balashikha", "RU-MOS"),
+                        tuple("Saint Petersburg", "RU-SPE"),
+                        tuple("Nizhniy Novgorod", "RU-NIZ"));
+    }
+
     private static List<Town> townsOf(String country) throws IOException {
+        return townsIn("/places/towns/" + country + ".zip");
+    }
+
+    private static List<Town> townsIn(String resource) throws IOException {
         List<Town> towns = new ArrayList<>();
-        try (InputStream zip = GeoNamesTownsTest.class.getResourceAsStream("/places/towns/" + country + ".zip")) {
+        try (InputStream zip = GeoNamesTownsTest.class.getResourceAsStream(resource)) {
             GeoNamesTowns.read(Objects.requireNonNull(zip), 500, towns::addAll);
         }
         return towns;

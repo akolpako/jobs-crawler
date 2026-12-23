@@ -13,7 +13,7 @@ import java.util.List;
 public final class SchemaSteps {
 
     /** The schema version of this server: the number of its last step, and the one archives are written with. */
-    public static final int LATEST = 14;
+    public static final int LATEST = 15;
 
     private SchemaSteps() {}
 
@@ -46,6 +46,8 @@ public final class SchemaSteps {
                 new SchemaStep(
                         14,
                         "spellings an agent marked with a country though they name something else",
-                        spellings::returnWrongCountries));
+                        spellings::returnWrongCountries),
+                new SchemaStep(
+                        15, "the towns of Russia downloaded without their Russian names", legacy::outdateRussianTowns));
     }
 }

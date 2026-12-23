@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.domain.fixture;
 import io.github.akolpako.jobscrawler.domain.onboarding.CountryPreset;
 import java.util.List;
 
-/** The presets of the build: {@link #ch()} and {@link #es()} hold what {@code countries/CH.json} and {@code ES.json} do. */
+/** The presets of the build: each factory holds what the file of its country in {@code countries/} does. */
 public final class CountryPresetFixture {
 
     private String code;
@@ -58,6 +58,23 @@ public final class CountryPresetFixture {
         fixture.companySuffixes = List.of("S.L.", "S.L.U.", "S.A.", "SL", "SLU", "SA", "Ltd", "Inc");
         fixture.dedupLevelWords = List.of("becario", "becaria", "practicas");
         fixture.dedupReferenceLabels = List.of("Referencia", "Código de oferta", "Ref.");
+        return fixture;
+    }
+
+    public static CountryPresetFixture ru() {
+        CountryPresetFixture fixture = new CountryPresetFixture();
+        fixture.code = "RU";
+        fixture.zone = "Europe/Moscow";
+        fixture.currency = "RUB";
+        fixture.languages = List.of("ru");
+        fixture.searchWords = List.of("разработчик", "программист", "инженер-программист", "backend-разработчик");
+        fixture.passWords = List.of("разработчик", "программист", "инженер", "архитектор");
+        fixture.levelFailWords = List.of("стажер*", "стажёр*", "стажиров*", "практикант*");
+        fixture.firstFail = List.of("стажер*", "стажёр*", "стажиров*", "практикант*");
+        fixture.companySuffixes =
+                List.of("ООО", "АО", "ПАО", "ЗАО", "ОАО", "НАО", "ИП", "LLC", "JSC", "PJSC", "Ltd", "Inc");
+        fixture.dedupLevelWords = List.of("стажер", "стажёр", "стажировка", "практикант");
+        fixture.dedupReferenceLabels = List.of("Номер вакансии", "Код вакансии", "Референс");
         return fixture;
     }
 

@@ -76,4 +76,10 @@ public interface LegacyDocuments {
      * @return how many settings changed
      */
     int clearOldDefaultCostLimit();
+
+    /**
+     * Marks the downloaded towns file of Russia outdated: an older server kept no Cyrillic names of its towns. The
+     * towns stay until the next download of the file succeeds.
+     */
+    int outdateRussianTowns();
 }

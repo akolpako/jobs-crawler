@@ -47,6 +47,17 @@ public record TownFile(
         return new State.Loading(since, since.plus(LEASE), null);
     }
 
+    /**
+     * This download once it starts to replace the stored towns: there are none to go back to, even when it stops
+     * with its server and a later one fails.
+     */
+    public TownFile replacing() {
+        if (!(state instanceof State.Loading loading)) {
+            throw new IllegalStateException("The town file of " + country + " is not downloading");
+        }
+        return new TownFile(country, new State.Loading(loading.since(), loading.until(), null), version);
+    }
+
     public TownFile ready(Instant at, int count) {
         return new TownFile(country, new State.Ready(at, count, false), version);
     }

@@ -124,18 +124,35 @@ public final class TownFileService implements TownFilesUseCase {
 
     private void load(TownFile claimed) {
         String country = claimed.country();
+        TownFile current = claimed;
         TownFile ended;
         boolean replacing = false;
         try (InputStream in = source.open(country)) {
+            if (claimed.outdated()) {
+                Optional<TownFile> written = dropFallback(claimed);
+                if (written.isEmpty()) {
+                    return;
+                }
+                current = written.get();
+            }
             replacing = true;
             towns.deleteTowns(country);
             int count = GeoNamesTowns.read(in, BATCH, towns::insertTowns);
-            ended = claimed.ready(clock.instant(), count);
+            ended = current.ready(clock.instant(), count);
         } catch (IOException | RuntimeException e) {
             log.warn("The towns of {} were not downloaded: {}", country, reason(e));
-            ended = replacing ? claimed.broken(clock.instant(), reason(e)) : claimed.failed(clock.instant(), reason(e));
+            ended = replacing ? current.broken(clock.instant(), reason(e)) : current.failed(clock.instant(), reason(e));
         }
-        end(claimed, ended);
+        end(current, ended);
+    }
+
+    /** @return empty when another instance took the file over, so that the towns are its to replace */
+    private Optional<TownFile> dropFallback(TownFile claimed) {
+        try {
+            return Optional.of(towns.updateFile(claimed.replacing()));
+        } catch (ConcurrentUpdateException e) {
+            return Optional.empty();
+        }
     }
 
     /** Writes the end of a download, unless another one took the file over meanwhile. */

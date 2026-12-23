@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownFileSource;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
+import io.github.akolpako.jobscrawler.application.fake.UnreachableTownFileSource;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
+import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
@@ -192,5 +195,54 @@ class TownFileServiceTest {
         executor.runAll();
 
         assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW.plus(TownFile.LEASE), 13200, false));
+    }
+
+    private void serverStopsWhileReplacing() {
+        outdatedFile("CH");
+        new TownFileService(places, new StopsAfterDeleting(towns), new FakeTownFileSource(), executor, clock)
+                .requestMissing();
+        assertThatThrownBy(executor::runAll).isInstanceOf(ServerStopped.class);
+        clock.advance(TownFile.LEASE);
+    }
+
+    @Test
+    void download_afterAStopThatDeletedTheOldTowns_failsForGood() {
+        Place country = switzerland();
+        serverStopsWhileReplacing();
+
+        new TownFileService(places, towns, new UnreachableTownFileSource(), executor, clock).download(country.id());
+        executor.runAll();
+
+        assertThat(stateOf("CH"))
+                .isEqualTo(new TownFile.State.Failed(NOW.plus(TownFile.LEASE), "download.geonames.org did not answer"));
+    }
+
+    @Test
+    void download_takenOverBeforeReplacing_leavesTheTownsAlone() {
+        Place country = switzerland();
+        outdatedFile("CH");
+        service.requestMissing();
+        clock.advance(TownFile.LEASE);
+        new TownFileService(places, towns, new UnreachableTownFileSource(), executor, clock).download(country.id());
+
+        executor.runAll();
+
+        assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW, 1, true));
+        assertThat(towns.countTownsStartingWith(Set.of("CH"), "berlin")).isEqualTo(1);
+    }
+
+    private static final class ServerStopped extends Error {}
+
+    private static final class StopsAfterDeleting extends ForwardingTownRepository {
+
+        private StopsAfterDeleting(TownRepository delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public void deleteTowns(String country) {
+            super.deleteTowns(country);
+            throw new ServerStopped();
+        }
     }
 }

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.out.source;
 import io.github.akolpako.jobscrawler.application.port.out.company.LogoRefusedException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -18,10 +17,10 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * One GET for a logo or a company's home page. The link comes from a site's answer or from the agent's web search, so
- * only web addresses are followed, a few redirects at most, and none that names this machine or its local network by
- * name or number; the body is read up to a limit. Whatever goes wrong is a {@link LogoRefusedException} with the
- * reason: no answer in time, 408, 429 and 5xx are temporary, the rest is final. The cookies an answer with a redirect
- * sets go on to the next steps of the same call ({@link RedirectCookies}); nothing is kept between calls.
+ * only web addresses are followed, a few redirects at most, and none that {@link LocalHosts} calls local; the body is
+ * read up to a limit. Whatever goes wrong is a {@link LogoRefusedException} with the reason: no answer in time, 408,
+ * 429 and 5xx are temporary, the rest is final. The cookies an answer with a redirect sets go on to the next steps of
+ * the same call ({@link RedirectCookies}); nothing is kept between calls.
  */
 final class GuardedGet {
 
@@ -71,38 +70,10 @@ final class GuardedGet {
         if (scheme == null || !SCHEMES.contains(scheme.toLowerCase(Locale.ROOT)) || host == null) {
             throw new LogoRefusedException("'" + link + "' is not a web address");
         }
-        if (isLocal(host)) {
+        if (LocalHosts.isLocal(host)) {
             throw new LogoRefusedException("'" + link + "' points into this machine or its network");
         }
         return uri;
-    }
-
-    /** By name or by number only: the name is not looked up, so a test asks no DNS. */
-    private static boolean isLocal(String host) {
-        String name = host.toLowerCase(Locale.ROOT);
-        if (name.equals("localhost")
-                || name.endsWith(".localhost")
-                || name.endsWith(".local")
-                || name.endsWith(".internal")) {
-            return true;
-        }
-        if (!isAddress(name)) {
-            return false;
-        }
-        try {
-            InetAddress address = InetAddress.getByName(name);
-            return address.isLoopbackAddress()
-                    || address.isSiteLocalAddress()
-                    || address.isLinkLocalAddress()
-                    || address.isAnyLocalAddress()
-                    || address.isMulticastAddress();
-        } catch (IOException e) {
-            return true;
-        }
-    }
-
-    private static boolean isAddress(String host) {
-        return host.startsWith("[") || host.chars().allMatch(c -> c == '.' || Character.isDigit(c));
     }
 
     private Answer exchange(

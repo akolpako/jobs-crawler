@@ -111,4 +111,37 @@ class EmployerPageTest {
                 .isExactlyInstanceOf(SourceException.class)
                 .hasMessageContaining("employer page");
     }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://localhost:27731/",
+                "http://db.localhost/",
+                "http://printer.local/status",
+                "http://vault.internal/",
+                "http://127.0.0.1:8080/api/config",
+                "http://10.0.0.1/",
+                "https://172.16.0.1/",
+                "http://192.168.1.1/admin",
+                "http://169.254.169.254/latest",
+                "http://0.0.0.0/",
+                "http://[::1]:8080/"
+            })
+    void text_localAddress_throwsSourceExceptionWithoutRequest(String url) {
+        assertThatThrownBy(() -> page.text(url, REQUEST))
+                .isExactlyInstanceOf(SourceException.class)
+                .hasMessage(REQUEST + ": employer page '" + url + "' points into this machine or its network");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:8080/", "http://192.168.1.1/admin", "//127.0.0.1/", "http://[::1]/"})
+    void text_redirectToALocalAddress_throwsSourceExceptionWithoutASecondRequest(String location) {
+        server.expect(requestTo(PAGE_URL))
+                .andRespond(withStatus(HttpStatus.FOUND).location(URI.create(location)));
+
+        assertThatThrownBy(() -> page.text(PAGE_URL, REQUEST))
+                .isExactlyInstanceOf(SourceException.class)
+                .hasMessageContaining("points into this machine or its network");
+        server.verify();
+    }
 }

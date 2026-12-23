@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   expectReadsInFull,
+  expectStructure,
   expectWithin,
   layoutShifts,
   lowControls,
@@ -595,6 +596,163 @@ test.describe('The requests of a source', () => {
         await expectAccessible(page, 'app-run-requests-dialog');
         await expect(dialog).toHaveScreenshot(`requests-ended-${look.name}.png`);
       });
+    });
+  }
+});
+
+type Collection = 'running' | 'stopping' | 'stopped';
+
+/**
+ * The newest seeded start, the scheduled one of jobs.ch and swissdevjobs, as a collection that runs, that was asked
+ * to stop, or that ended so: jobs.ch under way, swissdevjobs stopped before its first request. The press of Stop
+ * moves it from the first to the second, as the server does.
+ */
+async function collection(page: Page, state: Collection): Promise<void> {
+  await page.route(/\/api\/runs\?stage=collect/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const [newest] = json.items;
+    const first = newest.runs.find((run: { source: string }) => run.source === 'jobsch');
+    const second = newest.runs.find((run: { source: string }) => run.source === 'swissdevjobs');
+    if (state === 'stopped') {
+      first.marks = ['stopped'];
+      second.marks = ['skipped', 'stopped'];
+      second.counters = Object.fromEntries(Object.keys(second.counters).map((key) => [key, 0]));
+    } else {
+      newest.status = 'running';
+      newest.finishedAt = null;
+      newest.stopRequested = state === 'stopping';
+      for (const run of newest.runs) {
+        run.status = 'running';
+        run.finishedAt = null;
+        run.stopRequested = state === 'stopping';
+        run.marks = [];
+      }
+    }
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/api/pipeline', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (state !== 'stopped') {
+      json.collect.running = true;
+      json.collect.launchId = 'e2e-scheduled';
+      json.collect.stopping = state === 'stopping';
+    }
+    await route.fulfill({ response, json });
+  });
+  await page.route('**/api/runs/launches/*/stop', async (route) => {
+    state = 'stopping';
+    await route.fulfill({ status: 202, json: {} });
+  });
+}
+
+test.describe('A collection the user stops', () => {
+  test.beforeEach(async ({ request }) => {
+    expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
+  });
+
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  const BUTTON = { running: 'Stop', stopping: 'Stopping…', stopped: 'Collect now' };
+  const TOLD = { running: 'Running', stopping: 'Running', stopped: 'Stopped by you' };
+  const form = (page: Page) => page.locator('app-runs-page .listcol form');
+  const note = (page: Page) =>
+    page.getByText('The request under way is finished; everything found so far stays.');
+
+  test('is asked once from the keyboard and is still stopping after a reload', async ({ page }) => {
+    await collection(page, 'running');
+    await page.goto('/collect/runs');
+    const stop = form(page).getByRole('button', { name: 'Stop', exact: true });
+    await stop.focus();
+    await expectStructure(form(page), 'runs-form-running.aria.yml');
+
+    await page.keyboard.press('Enter');
+
+    const stopping = form(page).getByRole('button', { name: 'Stopping…' });
+    await expect(stopping).toHaveAttribute('aria-disabled', 'true');
+    await expect(stopping).toBeFocused();
+    await expect(note(page)).toBeVisible();
+    await expectStructure(form(page), 'runs-form-stopping.aria.yml');
+    await expectAccessible(page, 'app-runs-page');
+
+    await page.reload();
+
+    await expect(stopping).toHaveAttribute('aria-disabled', 'true');
+    await expect(note(page)).toBeVisible();
+  });
+
+  for (const path of ['/digest', '/collect/runs']) {
+    test(`is stopped from the stage strip of ${path}`, async ({ page }) => {
+      await collection(page, 'running');
+      await page.goto(path);
+      const button = page.locator('li.stage[data-stage="collect"] button.run').first();
+      await expect(button).toHaveAccessibleName('Stop');
+
+      await button.focus();
+      await page.keyboard.press('Enter');
+
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expect(button).toBeFocused();
+    });
+  }
+
+  test('is told as stopped by the user, not as a problem', async ({ page }) => {
+    await collection(page, 'stopped');
+    await page.goto('/collect/runs');
+
+    const current = page.locator('app-run-list li.is-current');
+    await expect(current.locator('.st').first()).toContainText('Stopped by you');
+    await expect(current).not.toContainText('skipped');
+    const sources = page.locator('app-runs-page [pane] tbody');
+    await expect(sources).toContainText('Stopped by you');
+    await expect(sources).not.toContainText('skipped');
+    await expect(form(page).getByRole('button', { name: 'Collect now' })).toBeVisible();
+    await expectStructure(page.locator('app-run-list li.is-current'), 'runs-stopped.aria.yml');
+  });
+
+  for (const language of ['ru', 'de'] as const) {
+    for (const width of [320, 390]) {
+      test(`shows Stopping in full at ${width}px, ${language}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: PHONE.height });
+        await speaking(page, language);
+        await collection(page, 'stopping');
+        await page.goto('/collect/runs');
+        const button = form(page).locator('button[type="submit"]');
+        await expect(button).toHaveAttribute('aria-disabled', 'true');
+
+        await expectReadsInFull(button);
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+        await expectWithin(form(page), 'button, select');
+        expect(await scrollsSideways(page.locator('app-runs-page'))).toBe(false);
+      });
+    }
+  }
+
+  for (const look of [
+    { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
+    { name: 'phone-dark', colorScheme: 'dark', viewport: PHONE },
+  ] as const) {
+    test.describe(look.name, () => {
+      test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
+
+      for (const state of ['running', 'stopping', 'stopped'] as const) {
+        test(`looks as agreed while ${state}`, async ({ page }) => {
+          await collection(page, state);
+          await page.goto('/collect/runs');
+          await expect(
+            form(page).getByRole('button', { name: BUTTON[state], exact: true }),
+          ).toBeVisible();
+          await expect(page.locator('app-run-list li.is-current .st').first()).toContainText(
+            TOLD[state],
+          );
+          await expectAccessible(page, 'app-collect-page');
+
+          await expect(page).toHaveScreenshot(`collection-${state}-${look.name}.png`);
+        });
+      }
     });
   }
 });

@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Launch, LaunchPage } from '../api/run';
+import { Pipeline } from '../api/pipeline';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
@@ -130,6 +131,65 @@ describe('RunsPage', () => {
     await answerFresh();
     await fixture.whenStable();
   }
+
+  describe('a launch that runs', () => {
+    const STOP = { method: 'POST', url: '/api/runs/launches/l1/stop' };
+    const button = () => element.querySelector('button[type=submit]') as HTMLButtonElement;
+
+    async function pipelineSays(collect: Partial<Pipeline['collect']>): Promise<void> {
+      TestBed.inject(PipelineStore).reload();
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush({
+        ...PIPELINE,
+        collect: { ...PIPELINE.collect, ...collect },
+      });
+      await answerFresh();
+      await fixture.whenStable();
+    }
+
+    beforeEach(async () => {
+      await answerLaunches([launch()]);
+      await pipelineSays({});
+    });
+
+    it('offers Stop in the place of Collect now and asks no question', async () => {
+      expect(button().textContent.trim()).toBe('Stop');
+      button().focus();
+
+      button().click();
+      http.expectOne(STOP).flush({});
+      await answerReload();
+      await pipelineSays({ stopping: true });
+
+      expect(TestBed.inject(Confirmation).question()).toBeNull();
+      expect(document.activeElement).toBe(button());
+    });
+
+    it('takes no press while it stops, and says what still happens', async () => {
+      await pipelineSays({ stopping: true });
+
+      button().click();
+
+      http.expectNone(STOP);
+      http.expectNone({ method: 'POST', url: '/api/runs' });
+      expect(button().textContent.trim()).toBe('Stopping…');
+      expect(button().getAttribute('aria-disabled')).toBe('true');
+      expect(element.querySelector('#stop-note')?.textContent).toContain('everything found');
+    });
+
+    it('reads the launches again once the launch ends', async () => {
+      TestBed.inject(PipelineStore).reload();
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush({
+        ...PIPELINE,
+        collect: { ...PIPELINE.collect, launchId: null, running: false },
+      });
+
+      await answerReload([launch()]);
+
+      expect(button().textContent.trim()).toBe('Collect now');
+    });
+  });
 
   it('reads the sources again once a run ends, and links the texts that wait to their source', async () => {
     const going = run({ status: 'running', finishedAt: null });

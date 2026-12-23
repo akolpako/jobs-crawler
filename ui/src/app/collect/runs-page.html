@@ -15,7 +15,12 @@
     @if (ready()) {
       <app-stage-problems stage="collect" onRuns />
       <div class="collect-box">
-        <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
+        <form
+          class="collect"
+          [class.halting]="stopping()"
+          (submit)="start($event)"
+          [attr.aria-label]="t().collect.runs.form"
+        >
           <select
             class="field"
             [formField]="collectForm.source"
@@ -34,12 +39,21 @@
             />{{ t().collect.runs.dryRun }}</label
           >
           <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
+          <!-- One button for both: the focus stays on it when Stop takes the place of Collect now. -->
           <button
             type="submit"
-            class="btn primary"
-            [appWrite]="collectForm().submitting() || pipeline.busyActs().includes('collect')"
+            class="btn"
+            [class.primary]="!running()"
+            [attr.aria-describedby]="stopping() ? 'stop-note' : null"
+            [appWrite]="startBusy()"
           >
-            {{ t().collect.runs.collectNow }}
+            @if (stopping()) {
+              {{ t().pipeline.stoppingCollect }}
+            } @else if (running()) {
+              {{ t().pipeline.stopCollect }}
+            } @else {
+              {{ t().collect.runs.collectNow }}
+            }
           </button>
         </form>
       </div>
@@ -68,6 +82,12 @@
               </ul>
             }
           </div>
+        }
+      </div>
+
+      <div aria-live="polite">
+        @if (stopping()) {
+          <p class="note" id="stop-note">{{ t().pipeline.stopNote }}</p>
         }
       </div>
 

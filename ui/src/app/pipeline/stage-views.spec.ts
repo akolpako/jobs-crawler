@@ -22,12 +22,27 @@ describe('stageViews', () => {
 
     expect(collect.problem).toBe('LinkedIn blocked, swissdevjobs failed, jobs.ch found nothing');
     expect(collect.source).toEqual({ letter: 'J', color: '#e30613' });
-    expect(collect.run).toEqual({ act: 'collect', tip: 'Collect now' });
+    expect(collect.run).toEqual({ act: 'stop-collect', tip: 'Stop' });
     expect(collect.details).toEqual([
       '14 not loaded yet',
       'last collected 16 Nov 2026, 06:00',
       '187 filtered by title, 2 by a blocked company',
     ]);
+  });
+
+  it.each([
+    [{ launchId: null }, { act: 'collect', tip: 'Collect now' }],
+    [
+      { stopping: true },
+      {
+        act: 'stopping',
+        tip: 'Stopping… The request under way is finished; everything found so far stays.',
+      },
+    ],
+  ] as const)('gives Collect the button of the launch: %o', (collect, button) => {
+    const pipeline = { ...PIPELINE, collect: { ...PIPELINE.collect, ...collect } };
+
+    expect(stageViews(pipeline, () => '')[0].run).toEqual(button);
   });
 
   it('counts what waits for evaluation and for the user', () => {

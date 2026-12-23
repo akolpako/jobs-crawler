@@ -1,0 +1,6 @@
+- form "Collect now":
+  - combobox "Source":
+    - option "All enabled sources" [selected]
+  - checkbox "Dry run"
+  - text: "Dry run A dry run only searches and counts: it saves nothing."
+  - button "Stopping…" [disabled]

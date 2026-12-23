@@ -1,4 +1,4 @@
-import { Launch, Run } from '../api/run';
+import { isStoppedByUser, Launch, Run } from '../api/run';
 import { SourceConfig } from '../api/source';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
@@ -67,11 +67,13 @@ export function sourceToday(
   const status = runStatus(last);
   const quiet = status === 'ok' || status === 'run';
   const blocked = last.marks.includes('blocked');
+  const stopped =
+    status === 'idle' && isStoppedByUser(last) ? t.collect.result.stoppedByUser : undefined;
   return {
     ...usage,
     status,
-    label: blocked ? t.digest.marks.blocked : undefined,
-    note: quiet ? null : stoppedNote(t, last, nextRun(t, f, source, now)),
+    label: blocked ? t.digest.marks.blocked : stopped,
+    note: quiet ? null : (stopped ?? stoppedNote(t, last, nextRun(t, f, source, now))),
     found: last.counters.found || '',
     fresh: last.counters.new || '',
   };

@@ -39,6 +39,7 @@ import { RejectReason, Review } from './review';
 import {
   CollectRequest,
   CollectResponse,
+  Launch,
   LaunchPage,
   Run,
   RunPage,
@@ -295,6 +296,13 @@ export class JobsApi {
   resetSkippedOne(vacancyId: string): Promise<void> {
     return firstValueFrom(
       this.http.post<void>(`/api/evaluation/skipped/${encodeURIComponent(vacancyId)}/reset`, null),
+    );
+  }
+
+  /** Asks a running collection to stop after the requests under way; a 409 once it has ended. */
+  stopLaunch(launchId: string): Promise<Launch> {
+    return firstValueFrom(
+      this.http.post<Launch>(`/api/runs/launches/${encodeURIComponent(launchId)}/stop`, null),
     );
   }
 

@@ -50,6 +50,16 @@
     font-size: var(--t-meta);
   }
 }
+/* "Stopping…" is longer than "Collect now": in the narrowest pane the label beside it takes two lines. */
+@container (width < 300px) {
+  .collect.halting .check {
+    width: min-content;
+    white-space: normal;
+  }
+  .collect.halting .check input {
+    flex: none;
+  }
+}
 .message {
   margin-top: 10px;
 }

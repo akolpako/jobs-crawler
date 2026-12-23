@@ -143,6 +143,40 @@ describe('PipelineStore', () => {
     expect(store.startError()).toBe('Сбор уже идёт.');
   });
 
+  describe('stop of a collection', () => {
+    const STOP = { method: 'POST', url: '/api/runs/launches/l1/stop' };
+
+    beforeEach(async () => {
+      store.reload();
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush(PIPELINE);
+      await vi.waitFor(() => expect(store.value()).not.toBeNull());
+    });
+
+    it('stops the launch that runs and reads the pipeline again', async () => {
+      const done = store.act('stop-collect');
+      expect(store.busyActs()).toEqual(['stop-collect']);
+
+      http.expectOne(STOP).flush({});
+      await readAgain();
+      await done;
+
+      expect(store.busyActs()).toEqual([]);
+      expect(store.startError()).toBeNull();
+    });
+
+    it('says why the launch could not be stopped and reads the pipeline again', async () => {
+      const done = store.act('stop-collect');
+      flushProblem(http.expectOne(STOP), 409, 'This collection has already ended.');
+      await readAgain();
+      await done;
+
+      expect(store.startError()).toBe(
+        'The run could not be stopped: This collection has already ended.',
+      );
+    });
+  });
+
   describe('built-in evaluation', () => {
     async function pipelineWith(builtIn: Parameters<typeof withBuiltIn>[0]): Promise<void> {
       store.reload();

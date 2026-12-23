@@ -9,7 +9,7 @@ import { StageAct, stageTip, StageView } from './stage-view';
 /**
  * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for evaluation (pale
  * when nothing waits), amber `!` on a problem, violet number waiting for the user, the round button of Collect and
- * Evaluate (play, Stop while the built-in evaluation runs, grey when it cannot start).
+ * Evaluate (play, Stop while a collection or the built-in evaluation runs, grey when it cannot start).
  * `strip` is a tab with no bubble: its problem is told on the screen of the stage, its counts and problem to a screen
  * reader in the link. A count over 99 reads `99+`; under 900px only the open stage shows its name, so all five fit on
  * a phone. `large` (Digest) is a tile with the marks on its corners and its name under it, with one bubble on its link:
@@ -87,47 +87,26 @@ import { StageAct, stageTip, StageView } from './stage-view';
             ><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg
           ></a>
         }
-        @case ('stop') {
-          <button
-            class="run stop"
-            type="button"
-            [appTip]="run.tip"
-            tipSilent
-            [attr.aria-label]="run.tip"
-            [appWrite]="busy()"
-            (click)="act.emit('stop')"
-          >
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <rect x="2" y="2" width="8" height="8" rx="1" />
-            </svg>
-          </button>
-        }
-        @case ('stopping') {
-          <button
-            class="run stop"
-            type="button"
-            [appTip]="run.tip"
-            tipSilent
-            [attr.aria-label]="run.tip"
-            disabled
-          >
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <rect x="2" y="2" width="8" height="8" rx="1" />
-            </svg>
-          </button>
-        }
         @default {
+          <!-- One button for play, Stop and stopping, so the focus stays on it as the run goes on. -->
           <button
             class="run"
             type="button"
+            [class.stop]="stops()"
             [appTip]="run.tip"
             tipSilent
             [attr.aria-label]="run.tip"
             [disabled]="run.act === 'off' || (run.act === 'collect' && stage().running)"
-            [appWrite]="busy()"
+            [appWrite]="busy() || run.act === 'stopping'"
             (click)="act.emit(run.act)"
           >
-            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg>
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              @if (stops()) {
+                <rect x="2" y="2" width="8" height="8" rx="1" />
+              } @else {
+                <path d="M2 1 L11 6 L2 11 Z" />
+              }
+            </svg>
           </button>
         }
       }
@@ -150,10 +129,14 @@ export class Stage {
   readonly size = input<'strip' | 'large'>('strip');
   /** A start or a stop of this stage is being sent. */
   readonly busy = input(false);
-  /** The round button was pressed: start a collection, start the built-in evaluation or stop it. */
+  /** The round button was pressed: start or stop a collection or the built-in evaluation. */
   readonly act = output<StageAct>();
 
   protected readonly t = inject(I18n).t;
+  protected readonly stops = computed(() => {
+    const act = this.stage().run?.act;
+    return act === 'stop' || act === 'stop-collect' || act === 'stopping';
+  });
   /** The bubble of the tile; none when the stage has nothing to say beyond its name. */
   protected readonly tip = computed(() => {
     const parts = stageTip(this.stage());

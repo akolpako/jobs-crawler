@@ -181,6 +181,54 @@ describe('launchRow', () => {
   });
 });
 
+describe('a start the user stopped', () => {
+  const stopped = run({ marks: ['stopped'], counters: { ...run().counters, new: 0 } });
+  const beforeItsFirstRequest = run({
+    id: 'r2',
+    marks: ['skipped', 'stopped'],
+    counters: stopped.counters,
+  });
+  const nothing = launch({ runs: [stopped, beforeItsFirstRequest] });
+
+  it('is neutral and says so', () => {
+    const row = launchRow(WORDS, nothing, names, NOON);
+
+    expect([row.status, row.statusText, row.summary]).toEqual([
+      'idle',
+      'Stopped by you',
+      'Stopped by you',
+    ]);
+  });
+
+  it('keeps what it found before the stop', () => {
+    const found = launch({ runs: [run({ marks: ['stopped'] })] });
+
+    expect(launchRow(WORDS, found, names, NOON).summary).toMatch(/^Stopped by you · \d+ new/);
+  });
+
+  it('says it for each source, also for one stopped before its first request', () => {
+    const rows = sourceRows(en.collect, nothing, names);
+
+    expect(rows.slice(0, 2).map((row) => [row.status, row.result])).toEqual([
+      ['idle', 'Stopped by you'],
+      ['idle', 'Stopped by you'],
+    ]);
+  });
+
+  it('tells no problem about it', () => {
+    const waiting = [source('jobsch', { textsWaiting: 153 })];
+
+    expect(launchProblems(WORDS, nothing, names, NOON, waiting)).toEqual([]);
+  });
+
+  it('keeps the warning of a source that was blocked too', () => {
+    const blocked = launch({ runs: [run({ marks: ['blocked', 'stopped'] })] });
+
+    expect(launchRow(WORDS, blocked, names, NOON).status).toBe('warn');
+    expect(launchProblems(WORDS, blocked, names, NOON, [])).toHaveLength(1);
+  });
+});
+
 describe('launchDays', () => {
   it('groups the starts by their day', () => {
     const days = launchDays(

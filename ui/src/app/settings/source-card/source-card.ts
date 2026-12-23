@@ -32,8 +32,19 @@ export interface CardMessage {
         } @else {
           <span class="badge none" aria-hidden="true">?</span>
         }
-        <h3 tabindex="-1" [attr.data-title]="id()">{{ name() }}</h3>
-        <span class="grow"></span>
+        <div class="title">
+          <h3 tabindex="-1" [attr.data-title]="id()">{{ name() }}</h3>
+          @if (terms(); as page) {
+            <a
+              class="terms"
+              [href]="page"
+              target="_blank"
+              rel="noopener"
+              [attr.aria-label]="sites().termsOf(name())"
+              >{{ sites().terms }}</a
+            >
+          }
+        </div>
         <label class="switch">
           <input
             type="checkbox"
@@ -163,6 +174,37 @@ export interface CardMessage {
     .grow {
       flex: 1;
     }
+    /* The link stands by the switch, and goes under the name where the line is too narrow for both. */
+    .title {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      column-gap: 12px;
+      min-width: 0;
+    }
+    .terms {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      margin-block: -6px;
+      color: var(--muted);
+      font-size: var(--t-body);
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 3px;
+    }
+    .terms:hover {
+      color: var(--text);
+      text-decoration-color: currentColor;
+    }
+    @media (max-width: 899px) {
+      .terms {
+        min-height: 40px;
+        margin-block: 0;
+      }
+    }
     .body {
       padding: 0 14px 12px;
     }
@@ -213,10 +255,14 @@ export interface CardMessage {
 export class SourceCard {
   private readonly t = inject(I18n).t;
   protected readonly w = computed(() => this.t().settings.sources.card);
+  /** The words of the link to the terms are those of the onboarding. */
+  protected readonly sites = computed(() => this.t().onboarding.sites);
   readonly id = input.required<string>();
   readonly name = input.required<string>();
   /** `null` for a source without an adapter. */
   readonly badge = input<SourceBadge | null>(null);
+  /** The page of the site's terms of use; `null` when the source declares none. */
+  readonly terms = input<string | null>(null);
   /** Whether the server has an adapter for the source. */
   readonly adapter = input(true);
   /** The switch as the draft has it. */

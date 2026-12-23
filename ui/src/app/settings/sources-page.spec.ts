@@ -1370,6 +1370,13 @@ describe('SourcesPage', () => {
     });
   });
 
+  it('gives a card the terms of its source', async () => {
+    await open([{ ...JOBSCH, termsUrl: 'https://www.example.com/terms' }, LINKEDIN]);
+
+    expect(card('jobs.ch').querySelector('a[aria-label="Terms of jobs.ch"]')).not.toBeNull();
+    expect(card('LinkedIn').querySelector('a[aria-label^="Terms"]')).toBeNull();
+  });
+
   describe('the sources of the chosen countries', () => {
     const SPANISH_AND_SWISS = { ...TECNOEMPLEO, countries: ['ES', 'CH'] };
 

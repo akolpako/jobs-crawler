@@ -14,6 +14,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **The counts of pluses and minuses in the lists are rounded on every side,** also when a vacancy has only one of them.
 - **The README is also in [German](README.de.md), [Russian](README.ru.md) and [Spanish](README.es.md).** The other documents are in English only.
 - **The link to an employer's page is no longer followed to `localhost` or a numeric local address** such as `127.0.0.1` or `192.168.…`, directly or by a redirect; names ending in `.localhost`, `.local` or `.internal` are refused too, and the text counts as not received. This does not cover every address of your network: other names, for example one without a dot, and some IPv6 addresses are still asked.
+- **Settings → Sources links the terms of use of a site** from its card, whether the site is switched on or off, as the onboarding does.
 - **A running collection can be stopped,** also one started by the schedule: the button that starts a collection turns into Stop, in Collect → Runs, in the stage strip and on the Digest; the [REST API](docs/api.md) has `POST /api/runs/launches/{launchId}/stop`. The server sends no new request to a site, also in the middle of a long pause; what it found stays, and the run reads "Stopped by you", not as a problem. The next collection searches from the last complete one. The schedule itself does not change.
 
 ### Updating

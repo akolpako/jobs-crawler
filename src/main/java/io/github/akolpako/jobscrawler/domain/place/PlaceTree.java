@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -105,6 +106,11 @@ public final class PlaceTree {
      * parent; one with the same key first. Countries are told apart by their code and are never similar.
      */
     public Optional<Place> similarTo(Place candidate) {
+        return similarTo(candidate, place -> true);
+    }
+
+    /** The same among the places {@code comparable} takes. */
+    public Optional<Place> similarTo(Place candidate, Predicate<Place> comparable) {
         if (candidate.kind() == PlaceKind.COUNTRY) {
             return Optional.empty();
         }
@@ -113,7 +119,8 @@ public final class PlaceTree {
                 .filter(place -> place.kind() == candidate.kind()
                         && !Objects.equals(place.id(), candidate.id())
                         && countryOf(place).equals(country)
-                        && SimilarNames.similar(place.nameKey(), candidate.nameKey()))
+                        && SimilarNames.similar(place.nameKey(), candidate.nameKey())
+                        && comparable.test(place))
                 .toList();
         return similar.stream()
                 .filter(place -> place.nameKey().equals(candidate.nameKey()))

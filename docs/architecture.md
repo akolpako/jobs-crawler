@@ -9,7 +9,7 @@ Hexagonal, one Maven module:
 | `adapter.in.rest` | REST API for the UI |
 | `adapter.in.mcp` | MCP tools for the agent |
 | `adapter.in.scheduler` | scheduled runs |
-| `adapter.in.startup` | work done on every start: the schema steps, loading the preset, closing interrupted runs |
+| `adapter.in.startup` | work done on every start: the schema steps, loading the preset, closing interrupted runs, recognising the spellings of places that wait |
 | `adapter.out.mongo` | the stored documents (`*Document`); its parts `repository` (the repositories and stores of the outbound ports), `secret` (the file of the master key and the encryption of the AI provider's key with it), `lock` (ShedLock locks), `schema` (schema version, steps on raw documents, indexes, checks of the stored data at the start) and `archive` (export and import files) |
 | `adapter.out.model` | calls to the model provider; `anthropic/` |
 | `adapter.out.cv` | reading a CV file: PDF and .docx |
@@ -33,7 +33,7 @@ Hexagonal, one Maven module:
 | `duplicate` | duplicate vacancies, their merge and the journal of decisions |
 | `proposal` | the agent's proposals to change the criteria or the title rules, the user's answers and applying an accepted one |
 | `onboarding` | the first configuration of a database without settings: country, sources, criteria and settings in one call |
-| `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the stored countries |
+| `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the server where its directory leaves no doubt, by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the stored countries |
 | `model` | the provider, its key, the AI settings, the price table and the choice of model, the count of tokens |
 | `cv` | the one CV, its parsing, its checks without a model and the recommendations to it |
 | `shared` | what several resources of the layer use |

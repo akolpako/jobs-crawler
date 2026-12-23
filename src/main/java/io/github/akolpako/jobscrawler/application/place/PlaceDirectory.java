@@ -38,10 +38,19 @@ final class PlaceDirectory {
      * known; the largest of several.
      */
     Optional<Town> town(String country, @Nullable String region, String key) {
-        List<Town> named = ready.contains(country) ? towns.findTownsNamed(country, key) : Cities.named(country, key);
-        return named.stream()
+        return named(country, key).stream()
                 .filter(town -> region == null || town.region() == null || region.equals(town.region()))
                 .findFirst();
+    }
+
+    /** The towns of {@code country} one of whose names has the key {@code key}, larger first. */
+    List<Town> named(String country, String key) {
+        return downloaded(country) ? towns.findTownsNamed(country, key) : Cities.named(country, key);
+    }
+
+    /** Whether the towns of {@code country} are downloaded, so that no small one is missing. */
+    boolean downloaded(String country) {
+        return ready.contains(country);
     }
 
     /** The towns one of whose names starts with the key {@code prefix}. */

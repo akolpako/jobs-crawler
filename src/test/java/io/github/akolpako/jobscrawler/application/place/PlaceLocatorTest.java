@@ -5,14 +5,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeTownFileSource;
+import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingPlaceRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicateAliasException;
+import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
@@ -22,7 +29,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,15 +44,55 @@ class PlaceLocatorTest {
 
     private final FakePlaceRepository places = new FakePlaceRepository();
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
-    private final PlaceLocator locator = new PlaceLocator(places, vacancies, new MutableClock(NOW));
+    private final PlaceLocator locator = locator(places, vacancies);
+
+    private static PlaceLocator locator(PlaceRepository places, VacancyRepository vacancies) {
+        MutableClock clock = new MutableClock(NOW);
+        FakeSourceConfigRepository sources = new FakeSourceConfigRepository();
+        sources.replace(SourceConfigFixture.create().withId("jobsch").build());
+        SpellingRecognition recognition = new SpellingRecognition(
+                new PlaceStores(places, vacancies, sources),
+                neverEndingDownloads(places, clock),
+                new SourceCountries(Map.of("jobsch", Set.of("CH"))),
+                clock);
+        return new PlaceLocator(places, vacancies, recognition, clock);
+    }
+
+    private static TownFileService neverEndingDownloads(PlaceRepository places, MutableClock clock) {
+        return new TownFileService(
+                places, new FakeTownRepository(), new FakeTownFileSource(), new QueuedExecutor(), clock);
+    }
 
     @Test
-    void locate_newSpelling_isStoredWaitingForTheAgent() {
-        locator.locate(List.of("8005 Zürich"));
+    void locate_newSpellingOfOneCity_givesItsPlace() {
+        Map<String, List<String>> located = locator.locate(List.of("Zürich", "Cham"));
 
-        assertThat(places.getAlias("zurich"))
+        assertThat(located)
+                .containsExactly(
+                        Map.entry("zurich", places.getAlias("zurich").state().placeIds()));
+    }
+
+    @Test
+    void catchUp_spellingMarkedMeanwhile_givesItsVacanciesThePlaces() {
+        Vacancy vacancy = store(vacancies, VacancyFixture.create().withCity("Zug"));
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Zug")
+                .resolved("p1")
+                .build());
+
+        locator.catchUp(List.of("6300 Zug"));
+
+        VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces("p1");
+    }
+
+    @Test
+    void locate_newSpellingNotRecognized_isStoredWaitingForTheAgent() {
+        locator.locate(List.of("8005 Musterdorf"));
+
+        assertThat(places.getAlias("musterdorf"))
                 .extracting(PlaceAlias::raw, PlaceAlias::state, PlaceAlias::by, PlaceAlias::at)
-                .containsExactly("8005 Zürich", new AliasState.Pending(), Actor.SYSTEM, NOW);
+                .containsExactly("8005 Musterdorf", new AliasState.Pending(), Actor.SYSTEM, NOW);
     }
 
     @Test
@@ -59,7 +108,7 @@ class PlaceLocatorTest {
 
     @Test
     void locate_spellingStoredByAnotherInstanceMeanwhile_isLeftToIt() {
-        PlaceLocator raced = new PlaceLocator(new AnotherInstanceStoresFirst(places), vacancies, new MutableClock(NOW));
+        PlaceLocator raced = locator(new AnotherInstanceStoresFirst(places), vacancies);
 
         raced.locate(List.of("Zug"));
 
@@ -205,7 +254,7 @@ class PlaceLocatorTest {
             marked(PlaceAliasFixture.create().withRaw("Vaduz").resolved(switzerlandId));
             CountingClears counted = new CountingClears(vacancies);
 
-            new PlaceLocator(places, counted, new MutableClock(NOW)).returnWrongCountries();
+            locator(places, counted).returnWrongCountries();
 
             assertThat(counted.cleared)
                     .singleElement()

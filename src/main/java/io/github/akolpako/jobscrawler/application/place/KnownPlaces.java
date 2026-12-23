@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -62,6 +63,17 @@ final class KnownPlaces {
                 .filter(place -> place.kind() != PlaceKind.COUNTRY)
                 .filter(place -> countries.contains(tree.path(place).getLast()))
                 .toList();
+    }
+
+    /**
+     * The codes of the countries the switched on sources search in: those of the site itself and those of the
+     * source's locations. A country is stored for other reasons too, a vacancy abroad is enough.
+     */
+    Set<String> searchCountries(SourceCountries ofSites, PlaceTree tree) {
+        return sources.findAll().stream()
+                .filter(SourceConfig::enabled)
+                .flatMap(source -> Stream.concat(ofSites.of(source.id()).stream(), locationCountries(source, tree)))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**

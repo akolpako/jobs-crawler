@@ -23,35 +23,58 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Finds the places of the cities on cards by their spellings, and stores a spelling met for the first time to wait
- * for the agent. Two instances meeting one new spelling both try to store it; the unique key lets one through, and
- * the other leaves it: a new spelling has no places yet.
+ * Finds the places of the cities on cards by their spellings, and stores a spelling met for the first time. One the
+ * {@linkplain SpellingRecognition directory recognises} gets its place at once; the others wait for the agent. Two
+ * instances meeting one new spelling both try to store it; the unique key lets one through, and the other leaves it.
  */
 public final class PlaceLocator implements RecordSpellingsUseCase {
 
     private final PlaceRepository places;
     private final VacancyRepository vacancies;
+    private final SpellingRecognition recognition;
     private final Clock clock;
 
-    public PlaceLocator(PlaceRepository places, VacancyRepository vacancies, Clock clock) {
+    public PlaceLocator(
+            PlaceRepository places, VacancyRepository vacancies, SpellingRecognition recognition, Clock clock) {
         this.places = places;
         this.vacancies = vacancies;
+        this.recognition = recognition;
         this.clock = clock;
     }
 
     /**
-     * The places of each key of {@code cities} whose spelling is resolved; other keys are left out, and their new
-     * spellings are stored.
+     * The places of each key of {@code cities} whose spelling is resolved, new spellings the directory recognises
+     * included; other keys are left out, and their new spellings are stored.
      */
     public Map<String, List<String>> locate(Collection<String> cities) {
-        return record(cities).located();
+        Recorded recorded = record(cities);
+        Map<String, List<String>> located = new LinkedHashMap<>(recorded.located());
+        located.putAll(recognition.recognize(recorded.created()));
+        return located;
+    }
+
+    /**
+     * Gives the stored vacancies of {@code cities} the places of the spellings marked since {@link #locate} found
+     * none for them: a mark made between the look and the insert of a vacancy does not reach that vacancy.
+     */
+    public void catchUp(Collection<String> cities) {
+        Set<String> keys =
+                cities.stream().flatMap(city -> PlaceKey.of(city).stream()).collect(Collectors.toSet());
+        if (keys.isEmpty()) {
+            return;
+        }
+        for (PlaceAlias alias : places.findAliasesByKeys(keys)) {
+            if (alias.state() instanceof AliasState.Resolved resolved) {
+                vacancies.locate(alias.key(), resolved.placeIds());
+            }
+        }
     }
 
     @Override
     public int recordSpellings() {
         Recorded recorded = record(vacancies.findCities());
         recorded.located().forEach(vacancies::locate);
-        return recorded.created();
+        return recorded.created().size();
     }
 
     /**
@@ -99,7 +122,7 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
                     .ifPresent(key -> rawByKey.putIfAbsent(key, city));
         }
         if (rawByKey.isEmpty()) {
-            return new Recorded(Map.of(), 0);
+            return new Recorded(Map.of(), Map.of());
         }
         Map<String, List<String>> located = new LinkedHashMap<>();
         for (PlaceAlias alias : places.findAliasesByKeys(rawByKey.keySet())) {
@@ -108,8 +131,8 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
                 located.put(alias.key(), resolved.placeIds());
             }
         }
-        int created = (int) rawByKey.values().stream().filter(this::storeFirst).count();
-        return new Recorded(located, created);
+        rawByKey.values().removeIf(raw -> !storeFirst(raw));
+        return new Recorded(located, rawByKey);
     }
 
     /** @return {@code false} when another instance stored the spelling first */
@@ -122,5 +145,9 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
         }
     }
 
-    private record Recorded(Map<String, List<String>> located, int created) {}
+    /**
+     * @param located the places of the resolved spellings by their keys
+     * @param created the spellings stored now, as the sites write them, by their keys
+     */
+    private record Recorded(Map<String, List<String>> located, Map<String, String> created) {}
 }

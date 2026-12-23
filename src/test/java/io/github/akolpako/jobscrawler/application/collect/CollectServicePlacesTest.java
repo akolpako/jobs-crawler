@@ -12,11 +12,14 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CollectServicePlacesTest extends CollectHarness {
 
@@ -28,6 +31,11 @@ class CollectServicePlacesTest extends CollectHarness {
                                 .withCity(city)
                                 .build()))
                 .withText("a1", "Java and Spring.");
+    }
+
+    private void waiting(String spelling) {
+        places.insertAlias(
+                PlaceAliasFixture.create().unsaved().withRaw(spelling).build());
     }
 
     private Vacancy collected() {
@@ -42,6 +50,56 @@ class CollectServicePlacesTest extends CollectHarness {
                 .resolved("p1")
                 .build());
         cardIn("6300 Zug");
+
+        service().start(CollectCommand.ALL);
+
+        VacancyAssert.assertThat(collected()).hasPlaces("p1");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"RU, Москва, Moscow", "RU, Санкт-Петербург, Saint Petersburg", "CH, Zürich, Zürich"})
+    void start_cardOfNewSpellingOfOneCity_getsItsPlace(String country, String city, String place) {
+        jobsch.withCountries(country);
+        cardIn(city);
+
+        service().start(CollectCommand.ALL);
+
+        assertThat(collected().placeIds())
+                .singleElement()
+                .extracting(id -> places.get(id).name())
+                .isEqualTo(place);
+    }
+
+    @Test
+    void start_cardOfNameSeveralCitiesHave_waitsForTheAgent() {
+        jobsch.withCountries("RU");
+        cardIn("Киров");
+
+        service().start(CollectCommand.ALL);
+
+        assertThat(places.getAlias("киров").state()).isEqualTo(new AliasState.Pending());
+        VacancyAssert.assertThat(collected()).hasPlaces();
+    }
+
+    @Test
+    void start_cardOfSpellingTheUserMarked_keepsTheUsersPlace() {
+        jobsch.withCountries("CH");
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Zürich")
+                .resolvedByUser("p1")
+                .build());
+        cardIn("Zürich");
+
+        service().start(CollectCommand.ALL);
+
+        VacancyAssert.assertThat(collected()).hasPlaces("p1");
+    }
+
+    @Test
+    void start_spellingMarkedWhileThePageIsStored_givesTheCardItsPlaces() {
+        placesInUse = new MarkedAfterTheLook(places);
+        cardIn("Cham");
 
         service().start(CollectCommand.ALL);
 
@@ -68,6 +126,29 @@ class CollectServicePlacesTest extends CollectHarness {
     }
 
     @Test
+    void start_spellingWaitingFromBefore_isRecognized() {
+        jobsch.withCountries("CH");
+        waiting("Zürich");
+        cardIn("Cham");
+
+        service().start(CollectCommand.ALL);
+
+        assertThat(places.getAlias("zurich").by()).isEqualTo(Actor.SYSTEM);
+        assertThat(places.getAlias("zurich").state()).isInstanceOf(AliasState.Resolved.class);
+    }
+
+    @Test
+    void start_dryRunWithSpellingWaitingFromBefore_leavesItWaiting() {
+        jobsch.withCountries("CH");
+        waiting("Zürich");
+        cardIn("Cham");
+
+        service().start(DRY_RUN);
+
+        assertThat(places.getAlias("zurich").state()).isEqualTo(new AliasState.Pending());
+    }
+
+    @Test
     void start_lookupFails_storesTheCardWithoutPlaces() {
         placesInUse = new StoreDown(places);
         cardIn("Zug");
@@ -88,6 +169,23 @@ class CollectServicePlacesTest extends CollectHarness {
                 .singleElement()
                 .hasStatus(RunStatus.OK)
                 .hasErrors("Places of the cards not looked up: java.lang.IllegalStateException: places are down");
+    }
+
+    private static final class MarkedAfterTheLook extends ForwardingPlaceRepository {
+
+        private final FakePlaceRepository places;
+
+        MarkedAfterTheLook(FakePlaceRepository places) {
+            super(places);
+            this.places = places;
+        }
+
+        @Override
+        public PlaceAlias insertAlias(PlaceAlias alias) {
+            PlaceAlias stored = places.insertAlias(alias);
+            places.updateAlias(stored.marked(new AliasState.Resolved(List.of("p1")), Actor.AGENT, alias.at()));
+            return stored;
+        }
     }
 
     private static final class StoreDown extends ForwardingPlaceRepository {

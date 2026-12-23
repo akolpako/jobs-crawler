@@ -25,13 +25,15 @@ import java.util.Set;
 
 /**
  * Searches every query of the source page by page and stores the cards not seen before. A card seen before gets
- * its {@code lastSeenAt}, which the check for taken-down vacancies relies on, and the logo it shows when its stored
- * posting has none. A card whose address is the link of an
- * application counts as seen. A stored card gets its company from the {@link CompanyRegistry}; a card of a blocked
- * company is stored {@code filtered}. A stored card gets the places of its city from the {@link PlaceLocator}; when looking them up fails, the cards are stored without places and the error
- * goes to the run. A dry run stores nothing and creates no company or spelling. Searches that found no card where the source's recent ones found some mark the
- * run {@code empty}. A search in a location the source refuses is not sent: its refusal goes to the run's errors, and it
- * does not count for {@code empty}. A refused location is reported once, whatever the number of keywords.
+ * its {@code lastSeenAt}, which the check for taken-down vacancies relies on, and the logo it shows when its
+ * stored posting has none. A card whose address is the link of an application counts as seen. A stored card gets
+ * its company from the {@link CompanyRegistry}; a card of a blocked company is stored {@code filtered}. A stored
+ * card gets the places of its city from the {@link PlaceLocator}, which looks a new spelling up in the directory
+ * of places; when looking them up fails, the cards are stored without places and the error goes to the run. A dry
+ * run stores nothing and creates no company or spelling. Searches that found no card where the source's recent
+ * ones found some mark the run {@code empty}. A search in a location the source refuses is not sent: its refusal
+ * goes to the run's errors, and it does not count for {@code empty}. A refused location is reported once, whatever
+ * the number of keywords.
  */
 final class CardIntake {
 
@@ -128,10 +130,12 @@ final class CardIntake {
                 .filter(card -> !known.contains(card.externalId()) && !appliedLinks.contains(card.url()))
                 .toList();
         Map<String, Company> employers = employers(unseenCards);
-        Map<String, List<String>> located = places(unseenCards);
+        Optional<Map<String, List<String>>> found = places(unseenCards);
+        Map<String, List<String>> located = found.orElseGet(Map::of);
         for (VacancyCard card : unseenCards) {
             store(card, employers, located, now);
         }
+        found.ifPresent(places -> catchUp(unseenCards, places.keySet()));
     }
 
     /** The logos the cards seen before show, which their stored postings may not have yet. */
@@ -168,20 +172,36 @@ final class CardIntake {
                 settings.companyNames());
     }
 
-    private Map<String, List<String>> places(List<VacancyCard> cards) {
+    /** The places of the cards' cities by the keys of their spellings; empty when they are not looked up. */
+    private Optional<Map<String, List<String>>> places(List<VacancyCard> cards) {
         if (run.progress().dryRun()) {
-            return Map.of();
+            return Optional.empty();
         }
         try {
-            return places.locate(cards.stream()
-                    .map(VacancyCard::city)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .toList());
+            return Optional.of(places.locate(cities(cards)));
         } catch (RuntimeException e) {
             run.progress().addError("Places of the cards not looked up: " + e);
-            return Map.of();
+            return Optional.empty();
         }
+    }
+
+    /** A spelling may be recognised while the page is stored: its cards get the places now. */
+    private void catchUp(List<VacancyCard> cards, Set<String> located) {
+        try {
+            places.catchUp(cities(cards).stream()
+                    .filter(city -> PlaceKey.of(city).filter(located::contains).isEmpty())
+                    .toList());
+        } catch (RuntimeException e) {
+            run.progress().addError("Places of the stored cards not looked up: " + e);
+        }
+    }
+
+    private static List<String> cities(List<VacancyCard> cards) {
+        return cards.stream()
+                .map(VacancyCard::city)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     private void store(

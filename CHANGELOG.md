@@ -8,6 +8,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 - **Russia can be chosen as a country,** with its search words and title words, and its regions and towns are found in Russian as well as in English. Its sites are hh.ru and LinkedIn, which is blocked in Russia and has almost no vacancies for the country.
 - **Vacancies of hh.ru can be collected,** for those who chose Russia: in all of the country, in Moscow, in Saint Petersburg or in one of the regions known by name; any other place is refused when you enter it. The key skills and the pay stand in the text of a vacancy, with "before taxes" or "in hand" as the site says it; monthly pay also becomes the salary per year. **The [terms of the site](https://hh.ru/terms) forbid automated collection:** it is off, and whether to switch it on is your decision.
+- **Many places are recognised without an AI, right when a vacancy is collected.** A large city, a region and, once the towns of your countries are downloaded, a town whose name is the only one show their place at once, under its name in the directory: "Москва" shows as Moscow. Before, every new spelling waited for the evaluation. What could mean several places, or says more than the name of one, still waits for it. What you or your agent decided stays as it is.
 - **Towns of Russia lie in their own regions.** Towns of 15 regions, Saint Petersburg and Nizhny Novgorod among them, had no region, and towns of Moscow Oblast such as Khimki were put in the city of Moscow.
 - **A second installation no longer takes over the first.** Started from another folder of the same name, it used to replace the app of the first copy and open its database without a word. The commands of the [installation](README.md#install) and the prompt for an agent now look for a copy first and start nothing when there is one. [What to do then, and how to run two copies](docs/configuration.md#a-copy-that-is-already-there).
 - **The [prompt for an agent](docs/install-with-an-agent.md) can be pasted again.** Over a copy in the same folder it now only starts the containers that are there: nothing is built, recreated or updated. It also writes a hard rule as the condition alone, so Criteria no longer reads "Rejects when: Reject if…"; a rule saved that way can be shortened in Settings → Criteria.
@@ -20,6 +21,8 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 ### Updating
 
 Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 15), so an older version does not start on this database afterwards.
+
+Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting.
 
 If Russia is already among your places, the server downloads its towns from geonames.org again at the next start, in the background; when that fails, the old towns stay and it tries again at a later start. Places you have saved are not changed: check the regions of the towns of Russia in Settings → Places.
 

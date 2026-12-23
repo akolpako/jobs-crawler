@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
@@ -114,8 +115,12 @@ class CollectUseCaseConfiguration {
     }
 
     @Bean
-    LaunchRuns launchRuns(CollectJournal journal, SourceCollections collections, CompanyLogoService logos) {
-        return new LaunchRuns(journal, collections, logos);
+    LaunchRuns launchRuns(
+            CollectJournal journal,
+            SourceCollections collections,
+            CompanyLogoService logos,
+            RecognizeSpellingsUseCase spellings) {
+        return new LaunchRuns(journal, collections, logos, spellings);
     }
 
     @Bean

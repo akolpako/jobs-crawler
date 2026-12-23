@@ -43,4 +43,19 @@ class CitiesTest {
     void namesake_cantonWithoutACityOfItsName_isNone() {
         assertThat(Cities.namesake(Regions.byCode("CH-VD").orElseThrow())).isEmpty();
     }
+
+    @Test
+    void namesakes_nameOfTheSameCityInAnotherScript_findsTheCitiesOfEveryCountry() {
+        assertThat(Cities.namesakes("донецк")).extracting(Town::country).contains("RU", "UA");
+    }
+
+    @Test
+    void isSection_districtOfACity_isTrue() {
+        assertThat(Cities.named("CH", "oerlikon")).singleElement().matches(Cities::isSection);
+    }
+
+    @Test
+    void isSection_town_isFalse() {
+        assertThat(Cities.named("CH", "wil")).singleElement().matches(town -> !Cities.isSection(town));
+    }
 }

@@ -63,10 +63,12 @@ You need [Docker](https://docs.docker.com/get-docker/) with Compose, and Git.
 git clone https://github.com/akolpako/jobs-crawler.git
 cd jobs-crawler
 git checkout "$(git tag --sort=-v:refname | head -n 1)"   # the newest version
-docker compose up -d --build
+docker volume ls -q | grep -x jobs-crawler_mongo-data || docker compose up -d --build
 ```
 
 The first build takes several minutes. Then open <http://localhost:8731>.
+
+If the last line only prints `jobs-crawler_mongo-data`, it started nothing: this machine already has a copy, and a second one would take over its database. [What to do then](docs/configuration.md#a-copy-that-is-already-there).
 
 > [!WARNING]
 > There is no login. Anyone who reaches the port can read and change all your data, your CV included, and spend money on your AI key. The app listens on `localhost` only: do not open its port to a network. More in [SECURITY](SECURITY.md).

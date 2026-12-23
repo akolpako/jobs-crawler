@@ -16,7 +16,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License: Apache 2.0"></a>
   <a href="https://github.com/akolpako/jobs-crawler/actions/workflows/ci-queue.yml"><img src="https://github.com/akolpako/jobs-crawler/actions/workflows/ci-queue.yml/badge.svg?branch=main" alt="CI"></a>
-  <img src="https://img.shields.io/badge/runs%20on-Docker%20Compose-2496ed" alt="Runs on Docker Compose">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/akolpako/jobs-crawler?sort=semver&label=version&color=blue" alt="Version"></a>
 </p>
 
 <p align="center">

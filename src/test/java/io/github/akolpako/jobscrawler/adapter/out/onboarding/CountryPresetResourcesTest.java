@@ -22,7 +22,8 @@ class CountryPresetResourcesTest {
         assertThat(presets)
                 .containsExactly(
                         CountryPresetFixture.ch().build(),
-                        CountryPresetFixture.es().build());
+                        CountryPresetFixture.es().build(),
+                        CountryPresetFixture.ru().build());
     }
 
     @ParameterizedTest

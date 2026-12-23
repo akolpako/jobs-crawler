@@ -82,7 +82,7 @@ class PlaceControllerTest {
                                 PlaceFixture.country().build(),
                                 List.of(),
                                 new PlaceHolds(false, false, true, List.of("LinkedIn")),
-                                new TownFile.State.Ready(NOW, 13200)),
+                                new TownFile.State.Ready(NOW, 13200, false)),
                         new PlaceEntry(
                                 PlaceFixture.city().build(),
                                 List.of(PlaceAliasFixture.create()

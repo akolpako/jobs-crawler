@@ -27,8 +27,9 @@ import javax.xml.stream.XMLStreamReader;
 
 /**
  * The first-level regions of every country, from Unicode CLDR: their ISO 3166-2 codes and their names in English,
- * German and French, and in the language of a few countries for that country's regions. A code missing here is no region. GeoNames numbers the regions of most countries its own way
- * ({@code DE.01}); {@link #ofAdmin1} finds the ISO region of such a number by its name.
+ * German and French, and in the language of a few countries for that country's regions. A code missing here is no
+ * region. GeoNames numbers the regions of most countries its own way ({@code DE.01}); {@link #ofAdmin1} finds the ISO
+ * region of such a number by its name.
  */
 public final class Regions {
 
@@ -39,9 +40,30 @@ public final class Regions {
      * Languages read only for the regions of their countries: names in them would make the regions of other countries
      * alike and their GeoNames numbers ambiguous.
      */
-    private static final Map<String, Set<String>> COUNTRY_LANGUAGES = Map.of("es", Set.of("ES"));
+    private static final Map<String, Set<String>> COUNTRY_LANGUAGES = Map.of("es", Set.of("ES"), "ru", Set.of("RU"));
     /** Countries whose GeoNames region numbers are their ISO 3166-2 codes. */
     private static final Set<String> ISO_ADMIN1 = Set.of("CH", "US", "GB", "LI", "BE", "ME");
+    /**
+     * GeoNames numbers whose names lead to no region or to the wrong one: CLDR and GeoNames spell many Russian regions
+     * differently, and {@code Moscow Oblast} reads like the city of Moscow.
+     */
+    private static final Map<String, String> NUMBERED_APART = Map.ofEntries(
+            Map.entry("RU.01", "RU-AD"),
+            Map.entry("RU.03", "RU-AL"),
+            Map.entry("RU.12", "RU-CE"),
+            Map.entry("RU.19", "RU-IN"),
+            Map.entry("RU.24", "RU-KL"),
+            Map.entry("RU.27", "RU-KC"),
+            Map.entry("RU.29", "RU-KEM"),
+            Map.entry("RU.31", "RU-KK"),
+            Map.entry("RU.45", "RU-ME"),
+            Map.entry("RU.46", "RU-MO"),
+            Map.entry("RU.47", "RU-MOS"),
+            Map.entry("RU.51", "RU-NIZ"),
+            Map.entry("RU.66", "RU-SPE"),
+            Map.entry("RU.79", "RU-TY"),
+            Map.entry("RU.87", "RU-YAN"),
+            Map.entry("RU.93", "RU-ZAB"));
     /** CLDR marks some names with a footnote in superscript digits: {@code La Rioja²}. */
     private static final Pattern FOOTNOTE = Pattern.compile("[\u00B9\u00B2\u00B3\u2070-\u2079]+");
 
@@ -74,7 +96,8 @@ public final class Regions {
 
     /**
      * The ISO 3166-2 code of the region GeoNames numbers {@code admin1} in {@code country}: the number itself where
-     * GeoNames uses ISO codes, otherwise the one region of the country named like it.
+     * GeoNames uses ISO codes, a number of the table of exceptions, otherwise the one region of the country named like
+     * it.
      *
      * @return empty when no region or several match
      */
@@ -85,7 +108,8 @@ public final class Regions {
         if (ISO_ADMIN1.contains(country)) {
             return byCode(country + "-" + admin1).map(KnownRegion::code);
         }
-        return Optional.ofNullable(Loaded.ADMIN1.get(country + "." + admin1));
+        String number = country + "." + admin1;
+        return Optional.ofNullable(NUMBERED_APART.getOrDefault(number, Loaded.ADMIN1.get(number)));
     }
 
     private static final class Loaded {

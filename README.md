@@ -161,6 +161,9 @@ The interface speaks English, German and Russian, has a light and a dark theme, 
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Switzerland | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Spain | Tecnoempleo, LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russia | LinkedIn |
+
+Russia has no site of its own yet. LinkedIn is blocked in Russia and has almost no vacancies for the country.
 
 More countries will follow. [How to add a country or a site](docs/countries.md).
 

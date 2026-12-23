@@ -76,7 +76,7 @@ class MongoArchiveLoaderTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             {"schemaVersion": 8, "scope": "everything", "counts": {}} | manifest.json: scope must be one of 'config', 'full', got everything
-            {"schemaVersion": 15, "scope": "full", "counts": {}}      | manifest.json: schemaVersion 15 is newer than this server's 14; update the server
+            {"schemaVersion": 16, "scope": "full", "counts": {}}      | manifest.json: schemaVersion 16 is newer than this server's 15; update the server
             {"schemaVersion": 8, "scope": "full"}                     | manifest.json: counts must be an object
             """)
     void manifest_badManifest_isRefused(String manifest, String message) throws IOException {

@@ -14,7 +14,8 @@ import org.jspecify.annotations.Nullable;
  * @param country    the ISO 3166 code of its country
  * @param region     the ISO 3166-2 code of its region; {@code null} when GeoNames gives none or it matches no region
  * @param population {@code 0} when GeoNames does not know it
- * @param otherNames its other names in Latin script ({@code Genf}, {@code Genève})
+ * @param otherNames its other names in Latin script ({@code Genf}, {@code Genève}), for some countries also in their
+ *                   own ({@code Москва})
  */
 public record Town(
         String id, String name, String country, @Nullable String region, long population, List<String> otherNames) {

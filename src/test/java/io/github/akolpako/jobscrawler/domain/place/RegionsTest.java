@@ -48,6 +48,23 @@ class RegionsTest {
         assertThat(Regions.ofAdmin1("ES", admin1)).contains(code);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "01, RU-AD", "03, RU-AL", "12, RU-CE", "19, RU-IN", "24, RU-KL", "27, RU-KC", "29, RU-KEM", "31, RU-KK",
+        "45, RU-ME", "46, RU-MO", "47, RU-MOS", "51, RU-NIZ", "66, RU-SPE", "79, RU-TY", "87, RU-YAN", "93, RU-ZAB",
+        "04, RU-ALT", "48, RU-MOW", "73, RU-TA"
+    })
+    void ofAdmin1_russia_isTheIsoRegion(String admin1, String code) {
+        assertThat(Regions.ofAdmin1("RU", admin1)).contains(code);
+    }
+
+    @Test
+    void startingWith_russianName_findsTheRegionOfRussia() {
+        assertThat(Regions.startingWith(PlaceKey.of("Московская обл").orElseThrow()))
+                .extracting(KnownRegion::code)
+                .containsExactly("RU-MOS");
+    }
+
     @Test
     void startingWith_spanishName_findsTheRegionOfSpain() {
         assertThat(Regions.startingWith("cataluna"))

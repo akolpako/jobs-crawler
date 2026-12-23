@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -19,9 +20,10 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Reads the populated places (feature class {@code P}) of a GeoNames dump: {@code cities5000.zip} or the file of one
- * country ({@code CH.zip}). Other names, the ASCII spelling ({@code Maegenwil}) first, are kept in Latin script only and without codes and romanised spellings
- * written in lower case ({@code ZRH}, {@code lu sai en}): the user types Latin letters, and the rest would only add
- * noise to a search.
+ * country ({@code CH.zip}). Other names, the ASCII spelling ({@code Maegenwil}) first, are kept in Latin script and
+ * without codes and romanised spellings written in lower case ({@code ZRH}, {@code lu sai en}). For the towns of a
+ * country whose users type another script, names in that script are kept too ({@code Москва}); the rest would only
+ * add noise to a search.
  */
 public final class GeoNamesTowns {
 
@@ -29,6 +31,7 @@ public final class GeoNamesTowns {
     private static final Pattern COMMA = Pattern.compile(",");
     private static final int COLUMNS = 15;
     private static final int MAX_CODE = 4;
+    private static final Map<String, UnicodeScript> LOCAL_SCRIPTS = Map.of("RU", UnicodeScript.CYRILLIC);
 
     private GeoNamesTowns() {}
 
@@ -92,10 +95,10 @@ public final class GeoNamesTowns {
                 country,
                 Regions.ofAdmin1(country, columns[10].strip()).orElse(null),
                 population(columns[14]),
-                otherNames(name, columns[2] + "," + columns[3])));
+                otherNames(country, name, columns[2] + "," + columns[3])));
     }
 
-    private static List<String> otherNames(String name, String column) {
+    private static List<String> otherNames(String country, String name, String column) {
         Set<String> keys = new LinkedHashSet<>();
         PlaceKey.of(name).ifPresent(keys::add);
         List<String> names = new ArrayList<>();
@@ -105,7 +108,7 @@ public final class GeoNamesTowns {
                     || strip.length() >= Place.MAX_NAME
                     || !Character.isUpperCase(strip.codePointAt(0))
                     || isCode(strip)
-                    || !latin(strip)) {
+                    || !(writtenIn(strip, UnicodeScript.LATIN) || inLocalScript(strip, country))) {
                 continue;
             }
             PlaceKey.of(strip).filter(keys::add).ifPresent(key -> names.add(strip));
@@ -117,8 +120,13 @@ public final class GeoNamesTowns {
         return name.length() <= MAX_CODE && name.equals(name.toUpperCase(Locale.ROOT));
     }
 
-    private static boolean latin(String name) {
-        return name.codePoints().filter(Character::isLetter).allMatch(c -> UnicodeScript.of(c) == UnicodeScript.LATIN);
+    private static boolean inLocalScript(String name, String country) {
+        UnicodeScript script = LOCAL_SCRIPTS.get(country);
+        return script != null && writtenIn(name, script);
+    }
+
+    private static boolean writtenIn(String name, UnicodeScript script) {
+        return name.codePoints().filter(Character::isLetter).allMatch(c -> UnicodeScript.of(c) == script);
     }
 
     private static long population(String column) {

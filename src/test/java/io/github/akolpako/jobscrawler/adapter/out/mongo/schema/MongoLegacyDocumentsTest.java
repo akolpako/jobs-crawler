@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SliceClock;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
@@ -42,6 +43,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -697,6 +699,57 @@ class MongoLegacyDocumentsTest {
         @Test
         void clearOldDefaultCostLimit_nothingStored_changesNothing() {
             assertThat(legacy.clearOldDefaultCostLimit()).isZero();
+        }
+    }
+
+    @Nested
+    class TownsOfRussia {
+
+        private void storedTownFile(String country, String state) {
+            mongo.insert(
+                    new Document("_id", country)
+                            .append("state", state)
+                            .append("at", NOW)
+                            .append("count", 2500)
+                            .append("version", 1L),
+                    TownFileDocument.COLLECTION);
+        }
+
+        private TownFileDocument townFile(String country) {
+            return Objects.requireNonNull(mongo.findById(country, TownFileDocument.class));
+        }
+
+        @Test
+        void outdateRussianTowns_downloaded_isMarkedWithNewVersion() {
+            storedTownFile("RU", "ready");
+
+            int changed = legacy.outdateRussianTowns();
+
+            assertThat(changed).isOne();
+            assertThat(townFile("RU").toDomain())
+                    .isEqualTo(new TownFile("RU", new TownFile.State.Ready(NOW, 2500, true), 2L));
+        }
+
+        @Test
+        void outdateRussianTowns_anotherCountry_isKept() {
+            storedTownFile("CH", "ready");
+
+            int changed = legacy.outdateRussianTowns();
+
+            assertThat(changed).isZero();
+            assertThat(townFile("CH").toDomain())
+                    .isEqualTo(new TownFile("CH", new TownFile.State.Ready(NOW, 2500, false), 1L));
+        }
+
+        @Test
+        void outdateRussianTowns_runTwice_changesNothingMore() {
+            storedTownFile("RU", "ready");
+            legacy.outdateRussianTowns();
+
+            int changed = legacy.outdateRussianTowns();
+
+            assertThat(changed).isZero();
+            assertThat(townFile("RU").version()).isEqualTo(2L);
         }
     }
 

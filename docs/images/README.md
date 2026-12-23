@@ -23,7 +23,7 @@ The banner, the picture of the five stages and the social preview are drawn, not
 |---|---|
 | `banner-light.svg`, `banner-dark.svg`, `banner-narrow-*.svg` | the logo, the name and the slogan; the narrow pair is for a phone |
 | `pipeline-light.svg`, `pipeline-dark.svg`, `pipeline-narrow-*.svg` | the five stages with two or three words each; the narrow pair is a column for a phone |
-| `country-ch.svg`, `country-es.svg` | the countries of the app, in the table of countries of the README; written by hand, not by the script |
+| `country-ch.svg`, `country-es.svg`, `country-ru.svg` | the countries of the app, in the table of countries of the README; written by hand, not by the script |
 | `social-preview.svg`, `social-preview.png` | the card GitHub shows when a link to the repository is shared, 1280 by 640; not used in the README |
 
 ```sh

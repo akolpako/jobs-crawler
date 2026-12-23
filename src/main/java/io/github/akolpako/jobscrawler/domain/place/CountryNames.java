@@ -9,11 +9,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The country a spelling of the sites names at its end: {@code Rüti, Zurich, Switzerland} and
  * {@code Zollikofen, Schweiz} are in {@code CH}. A country is known by its name in any language Java knows; a name
- * two countries share in different languages goes to the one whose English name it is, or to the first. A bare
+ * two countries share in different languages goes to the one whose English name it is, or to the first. A few names
+ * Java does not know are recognised too ({@code Russian Federation}), but not offered by a search. A bare
  * code is no name: {@code AG} after a town is a canton, not Antigua.
  */
 public final class CountryNames {
@@ -25,7 +27,10 @@ public final class CountryNames {
 
     /** The ISO 3166 code of the country named exactly by {@code name}, in any language. */
     public static Optional<String> codeOf(String name) {
-        return PlaceKey.of(name).map(Names.BY_KEY::get).map(Named::code);
+        return PlaceKey.of(name)
+                .flatMap(key -> Optional.ofNullable(Names.BY_KEY.get(key))
+                        .map(Named::code)
+                        .or(() -> Optional.ofNullable(Names.OTHER_NAMES.get(key))));
     }
 
     /**
@@ -67,6 +72,14 @@ public final class CountryNames {
     private static final class Names {
 
         private static final Map<String, Named> BY_KEY = build();
+        private static final Map<String, String> OTHER_NAMES =
+                byKeyOf(Map.of("Russian Federation", "RU", "Российская Федерация", "RU", "РФ", "RU"));
+
+        private static Map<String, String> byKeyOf(Map<String, String> codes) {
+            return codes.entrySet().stream()
+                    .collect(Collectors.toUnmodifiableMap(
+                            name -> PlaceKey.of(name.getKey()).orElseThrow(), Map.Entry::getValue));
+        }
 
         private static Map<String, Named> build() {
             Map<String, Named> byKey = new HashMap<>();

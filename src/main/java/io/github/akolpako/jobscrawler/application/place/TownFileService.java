@@ -24,15 +24,19 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Downloads the files of the stored countries' towns in the background. A download is claimed by writing the file
  * as loading with its version: of two instances one wins and downloads, the other leaves it. The towns of the
- * country are replaced and the file is marked ready, or failed with the reason.
+ * country are replaced and the file is marked ready, or failed with the reason; outdated towns that the download
+ * did not reach stay ready.
  */
 public final class TownFileService implements TownFilesUseCase {
 
     private static final int BATCH = 1000;
+    private static final Logger log = LoggerFactory.getLogger(TownFileService.class);
 
     private final PlaceRepository places;
     private final TownRepository towns;
@@ -68,15 +72,18 @@ public final class TownFileService implements TownFilesUseCase {
 
     @Override
     public void requestMissing() {
-        Set<String> known = towns.findFiles().stream().map(TownFile::country).collect(Collectors.toSet());
+        Set<String> upToDate = towns.findFiles().stream()
+                .filter(file -> !file.outdated())
+                .map(TownFile::country)
+                .collect(Collectors.toSet());
         places.findAll().stream()
                 .filter(place -> place.kind() == PlaceKind.COUNTRY)
                 .map(place -> Objects.requireNonNull(place.code(), "a country has a code"))
-                .filter(country -> !known.contains(country))
+                .filter(country -> !upToDate.contains(country))
                 .forEach(this::requestIfDue);
     }
 
-    /** Downloads the file of {@code country} when it has none, or it failed, stopped or is old. */
+    /** Downloads the file of {@code country} when it has none, or it failed, stopped, is old or outdated. */
     void requestIfDue(String country) {
         Instant now = clock.instant();
         Optional<TownFile> file = towns.findFile(country);
@@ -118,12 +125,15 @@ public final class TownFileService implements TownFilesUseCase {
     private void load(TownFile claimed) {
         String country = claimed.country();
         TownFile ended;
+        boolean replacing = false;
         try (InputStream in = source.open(country)) {
+            replacing = true;
             towns.deleteTowns(country);
             int count = GeoNamesTowns.read(in, BATCH, towns::insertTowns);
             ended = claimed.ready(clock.instant(), count);
         } catch (IOException | RuntimeException e) {
-            ended = claimed.failed(clock.instant(), reason(e));
+            log.warn("The towns of {} were not downloaded: {}", country, reason(e));
+            ended = replacing ? claimed.broken(clock.instant(), reason(e)) : claimed.failed(clock.instant(), reason(e));
         }
         end(claimed, ended);
     }

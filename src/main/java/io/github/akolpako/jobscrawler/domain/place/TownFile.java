@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Where the file of a country's towns stands. The server downloads it when the country first appears among the
  * places, again on the next place of the country after a failure or after {@link #REFRESH_AFTER}, and on the user's
- * word. One instance downloads it: the one whose write of {@link State.Loading} wins.
+ * word. One instance downloads it: the one whose write of {@link State.Loading} wins. A file that lacks what a newer
+ * server reads from it is marked outdated and downloaded again at start; its towns stay in use when that fails.
  *
  * @param country the ISO 3166 code of the country
  * @param version {@code null} until stored
@@ -37,20 +38,41 @@ public record TownFile(
 
     /** This file downloaded again, starting now. */
     public TownFile reloading(Instant now) {
-        return new TownFile(country, loadingFrom(now), version);
+        State.Loading fresh = loadingFrom(now);
+        return new TownFile(country, new State.Loading(fresh.since(), fresh.until(), outdatedTowns()), version);
     }
 
     private static State.Loading loadingFrom(Instant now) {
         Instant since = now.truncatedTo(ChronoUnit.MILLIS);
-        return new State.Loading(since, since.plus(LEASE));
+        return new State.Loading(since, since.plus(LEASE), null);
     }
 
     public TownFile ready(Instant at, int count) {
-        return new TownFile(country, new State.Ready(at, count), version);
+        return new TownFile(country, new State.Ready(at, count, false), version);
     }
 
+    /** A download that ended before the stored towns were touched: outdated towns it was to replace are ready again. */
     public TownFile failed(Instant at, String reason) {
+        State.Ready kept = outdatedTowns();
+        return kept == null ? broken(at, reason) : new TownFile(country, kept, version);
+    }
+
+    /** A download that ended while it replaced the stored towns, so that none of them can be relied on. */
+    public TownFile broken(Instant at, String reason) {
         return new TownFile(country, new State.Failed(at, reason), version);
+    }
+
+    /** Whether its towns are still the outdated ones, so that they have to be downloaded at start. */
+    public boolean outdated() {
+        return outdatedTowns() != null;
+    }
+
+    private State.@Nullable Ready outdatedTowns() {
+        return switch (state) {
+            case State.Loading loading -> loading.replaced();
+            case State.Ready ready -> ready.outdated() ? ready : null;
+            case State.Failed _ -> null;
+        };
     }
 
     /** Whether a download of it runs now. */
@@ -62,7 +84,8 @@ public record TownFile(
     public boolean due(Instant now) {
         return switch (state) {
             case State.Loading loading -> !now.isBefore(loading.until());
-            case State.Ready ready -> !now.isBefore(ready.at().plus(REFRESH_AFTER));
+            case State.Ready ready ->
+                ready.outdated() || !now.isBefore(ready.at().plus(REFRESH_AFTER));
             case State.Failed _ -> true;
         };
     }
@@ -82,8 +105,13 @@ public record TownFile(
 
     public sealed interface State {
 
-        /** A download started at {@code since}, held until {@code until}. */
-        record Loading(Instant since, Instant until) implements State {
+        /**
+         * A download started at {@code since}, held until {@code until}.
+         *
+         * @param replaced the outdated towns it is to replace; {@code null} when there are none to go back to
+         */
+        record Loading(
+                Instant since, Instant until, @Nullable Ready replaced) implements State {
 
             public Loading {
                 Objects.requireNonNull(since, "since");
@@ -91,8 +119,12 @@ public record TownFile(
             }
         }
 
-        /** Downloaded at {@code at}, with {@code count} towns. */
-        record Ready(Instant at, int count) implements State {
+        /**
+         * Downloaded at {@code at}, with {@code count} towns.
+         *
+         * @param outdated whether the file has to be downloaded again for what it lacks
+         */
+        record Ready(Instant at, int count, boolean outdated) implements State {
 
             public Ready {
                 Objects.requireNonNull(at, "at");

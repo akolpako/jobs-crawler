@@ -40,4 +40,39 @@ class TownFileTest {
         assertThat(TownFile.loading("CH", NOW).failed(NOW, "no answer").due(NOW))
                 .isTrue();
     }
+
+    private static final TownFile OUTDATED = new TownFile("RU", new TownFile.State.Ready(NOW, 2500, true), 3L);
+
+    @Test
+    void outdated_isDueAtOnce() {
+        assertThat(OUTDATED.due(NOW)).isTrue();
+    }
+
+    @Test
+    void failed_reloadingOutdatedTowns_keepsThemReadyAndOutdated() {
+        TownFile failed = OUTDATED.reloading(NOW).failed(NOW, "no answer");
+
+        assertThat(failed).isEqualTo(OUTDATED);
+    }
+
+    @Test
+    void broken_reloadingOutdatedTowns_isFailed() {
+        TownFile broken = OUTDATED.reloading(NOW).broken(NOW, "no space");
+
+        assertThat(broken.state()).isEqualTo(new TownFile.State.Failed(NOW, "no space"));
+    }
+
+    @Test
+    void reloading_stoppedDownloadOfOutdatedTowns_isStillOutdated() {
+        TownFile again = OUTDATED.reloading(NOW).reloading(NOW.plus(TownFile.LEASE));
+
+        assertThat(again.outdated()).isTrue();
+    }
+
+    @Test
+    void ready_afterReloadingOutdatedTowns_isUpToDate() {
+        TownFile ready = OUTDATED.reloading(NOW).ready(NOW, 200000);
+
+        assertThat(ready.outdated()).isFalse();
+    }
 }

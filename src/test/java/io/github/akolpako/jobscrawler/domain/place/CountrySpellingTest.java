@@ -34,6 +34,9 @@ class CountrySpellingTest {
                 Schweiz (Home Office)      | CH
                 Fürstentum Liechtenstein   | LI
                 Bundesrepublik Deutschland | DE
+                Russian Federation         | RU
+                Российская Федерация       | RU
+                РФ                         | RU
                 """)
         void fit_spellingOfTheCountry_isNamed(String spelling, String country) {
             Fit fit = CountrySpelling.fit(spelling, Set.of(country), true);

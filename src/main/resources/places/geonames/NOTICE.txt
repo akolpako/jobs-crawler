@@ -4,7 +4,8 @@ cities5000.zip (cities from 5000 people up) and admin1CodesASCII.txt come from G
 https://www.geonames.org, downloaded from https://download.geonames.org/export/dump/ on
 24 Nov 2026 and unchanged. The server downloads the file of a country (<country code>.zip)
 from the same place at run time and keeps only its populated places (feature class P) with
-their name, alternate names in Latin script, first-level division and population.
+their name, alternate names in Latin script (for Russia also in Cyrillic), first-level
+division and population.
 
 GeoNames data is licensed under the Creative Commons Attribution 4.0 License,
 https://creativecommons.org/licenses/by/4.0/.

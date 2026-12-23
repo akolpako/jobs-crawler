@@ -15,6 +15,9 @@ public interface TownFilesUseCase {
      */
     void download(String placeId);
 
-    /** Downloads the files of the stored countries that have none: those stored before the server knew towns. */
+    /**
+     * Downloads the files of the stored countries that have none (stored before the server knew towns) or an
+     * outdated one.
+     */
     void requestMissing();
 }

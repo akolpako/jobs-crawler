@@ -6,6 +6,8 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ## Unreleased
 
+- **Russia can be chosen as a country,** with its search words and title words, and its regions and towns are found in Russian as well as in English. The site for it is LinkedIn only: LinkedIn is blocked in Russia and has almost no vacancies for the country, and a site of the country is not there yet.
+- **Towns of Russia lie in their own regions.** Towns of 15 regions, Saint Petersburg and Nizhny Novgorod among them, had no region, and towns of Moscow Oblast such as Khimki were put in the city of Moscow.
 - **A second installation no longer takes over the first.** Started from another folder of the same name, it used to replace the app of the first copy and open its database without a word. The commands of the [installation](README.md#install) and the prompt for an agent now look for a copy first and start nothing when there is one. [What to do then, and how to run two copies](docs/configuration.md#a-copy-that-is-already-there).
 - **The [prompt for an agent](docs/install-with-an-agent.md) can be pasted again.** Over a copy in the same folder it now only starts the containers that are there: nothing is built, recreated or updated. It also writes a hard rule as the condition alone, so Criteria no longer reads "Rejects when: Reject if…"; a rule saved that way can be shortened in Settings → Criteria.
 - **The counts of pluses and minuses in the lists are rounded on every side,** also when a vacancy has only one of them.
@@ -15,7 +17,9 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ### Updating
 
-Nothing to do: the update is the same, and the database and the master key stay where they are.
+Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 15), so an older version does not start on this database afterwards.
+
+If Russia is already among your places, the server downloads its towns from geonames.org again at the next start, in the background; when that fails, the old towns stay and it tries again at a later start. Places you have saved are not changed: check the regions of the towns of Russia in Settings → Places.
 
 ## 0.1.0 - 2026-12-23
 

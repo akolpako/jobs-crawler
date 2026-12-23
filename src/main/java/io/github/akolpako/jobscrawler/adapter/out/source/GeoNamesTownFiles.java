@@ -8,6 +8,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Locale;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -50,20 +53,28 @@ class GeoNamesTownFiles implements TownFileSource {
             }
             return file.getInputStream();
         }
-        URI uri = URI.create(location);
-        HttpResponse<InputStream> response = send(uri);
-        if (response.statusCode() != 200) {
-            response.body().close();
-            throw new IOException(uri.getHost() + " answered " + response.statusCode());
-        }
-        return response.body();
+        return downloaded(URI.create(location));
     }
 
-    private HttpResponse<InputStream> send(URI uri) throws IOException {
+    /** The whole file, so that a broken download is known before any stored town is replaced by it. */
+    private InputStream downloaded(URI uri) throws IOException {
+        Path file = Files.createTempFile("towns-", ".zip");
+        try {
+            HttpResponse<Path> response = send(uri, file);
+            if (response.statusCode() != 200) {
+                throw new IOException(uri.getHost() + " answered " + response.statusCode());
+            }
+            return Files.newInputStream(file, StandardOpenOption.DELETE_ON_CLOSE);
+        } catch (IOException e) {
+            Files.deleteIfExists(file);
+            throw e;
+        }
+    }
+
+    private HttpResponse<Path> send(URI uri, Path file) throws IOException {
         try {
             return http.send(
-                    HttpRequest.newBuilder(uri).timeout(ANSWER).GET().build(),
-                    HttpResponse.BodyHandlers.ofInputStream());
+                    HttpRequest.newBuilder(uri).timeout(ANSWER).GET().build(), HttpResponse.BodyHandlers.ofFile(file));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("the download from " + uri.getHost() + " was interrupted", e);

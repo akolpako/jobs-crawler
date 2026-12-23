@@ -1,8 +1,9 @@
 Regions of the countries (ISO 3166-2, first level) with their names.
 
-en.xml, de.xml, fr.xml and es.xml are common/subdivisions/<language>.xml and subdivisions.xml is
+en.xml, de.xml, fr.xml, es.xml and ru.xml are common/subdivisions/<language>.xml and subdivisions.xml is
 common/supplemental/subdivisions.xml of Unicode CLDR, release 49 (tag release-49 of
-https://github.com/unicode-org/cldr), downloaded on 24 Nov 2026 and unchanged.
+https://github.com/unicode-org/cldr), downloaded on 24 Nov 2026 (ru.xml
+on 23 Dec 2026) and unchanged.
 
 Copyright (c) 1991-2026 Unicode, Inc. They are used under the Unicode License V3 in LICENSE.txt
 next to them (SPDX-License-Identifier: Unicode-3.0).

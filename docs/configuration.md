@@ -8,6 +8,40 @@ Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; insid
 
 `GET /actuator/health` answers `UP` with the one component `mongo` while MongoDB answers a ping, and `503` `DOWN` when it does not; the `healthcheck` of `app` in `docker-compose.yml` calls it, so `docker compose ps` shows `healthy`. No other actuator endpoint is exposed. Without MongoDB at start the server stops after 30 seconds and compose restarts it; when MongoDB goes away while it runs, the REST API answers `500` until it is back. At the end of each run of a source the log has one `INFO` line with its status, counters and marks.
 
+## A copy that is already there
+
+Compose names a project after its folder, and the containers, the database (`<folder>_mongo-data`) and the [master key](#master-key) (`<folder>_app-secrets`) after the project. Two clones in folders of the same name are therefore one project, wherever they lie: `docker compose up` in the second one asks nothing, replaces the app of the first and opens its database. That is why the [installation](../README.md#install) looks for the database `jobs-crawler_mongo-data` first and starts nothing when it finds one. `docker compose ls -a` shows the folder of the copy it belongs to.
+
+- **It is the folder you are in,** for example after a start that failed: run `docker compose up -d --build`. If the copy already holds your data, this is an update: take a [backup](#backup-and-restore) first.
+- **It is another folder:** delete the new clone and use the copy you have; to bring it to the newest version, [update](#update) it in its own folder. Do not run `docker compose down` in the new clone: it stops the copy you have, and with `-v` it deletes its database and master key.
+- **No folder is shown:** only the data of a removed copy is left. `docker compose up -d --build` in the new clone goes on with that data.
+
+For the same reason a copy whose folder you rename starts empty, or fails on the ports while the containers of the old name still run. Its data is still there under the old name: give the folder that name back.
+
+### Two copies side by side
+
+Give the second clone a folder of another name (small letters, digits, `-` and `_`) and ports of its own:
+
+```sh
+git clone https://github.com/akolpako/jobs-crawler.git jobs-second
+cd jobs-second
+git checkout "$(git tag --sort=-v:refname | head -n 1)"
+```
+
+Before the first start put a `docker-compose.override.yml` into that folder. `!override` needs Compose 2.24.4 or newer; without it both copies ask for the same ports.
+
+```yaml
+services:
+  mongo:
+    ports: !override
+      - "127.0.0.1:27732:27017"
+  app:
+    ports: !override
+      - "127.0.0.1:8732:8731"
+```
+
+Then `docker compose up -d --build` starts it on <http://localhost:8732>, with a database and a master key of its own. The file stays through updates, and `scripts/backup.sh` and `scripts/restore.sh` work on the copy in whose folder you run them. An agent reaches the second copy at `http://localhost:8732/mcp`. Each copy collects on its own schedule.
+
 ## Another host name
 
 The server answers only under `localhost`, `127.0.0.1` and `[::1]`, on any port. A request to any other host name gets `403`, the interface, the API and `/mcp` alike, so a site whose name is made to point at your machine reads nothing. To open the app under a name of your own, list the whole address, scheme and port included, several separated by commas. With Docker it is a line in `.env` next to `docker-compose.yml`, applied by `docker compose up -d`; a server started from the jar takes the environment variable `JOBS_WEB_ALLOWED_ORIGINS`:

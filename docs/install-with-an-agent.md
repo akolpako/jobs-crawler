@@ -16,11 +16,16 @@ Open the agent in the folder where the copy should live and paste this:
 Install jobs-crawler on this machine and set it up with me.
 
 1. Install. Check that `docker compose version` and `git --version` answer; if one is missing, tell me
-   what to install and stop. Clone https://github.com/akolpako/jobs-crawler into ./jobs-crawler (if the
+   what to install and stop. Before you clone or start anything, look for a copy that is already here:
+   `docker volume ls -q | grep -x jobs-crawler_mongo-data`. If it prints the name, a second copy would
+   take over the database of the first. `docker compose ls -a` shows the folder of the first copy: if it
+   is ./jobs-crawler here, change nothing in it, run `docker compose up -d` there and wait for the
+   health answer below; if it is another folder or none is shown, tell me and stop.
+   Without a copy, check that nothing listens on port 8731 or 27731; if something does, tell me which
+   process and stop. Then clone https://github.com/akolpako/jobs-crawler into ./jobs-crawler (if the
    folder is already a clone, leave it as it is), check out the newest version in it
    (`git checkout "$(git tag --sort=-v:refname | head -n 1)"`) and run `docker compose up -d --build`. The
-   first build takes several minutes. Wait until http://localhost:8731/actuator/health answers UP. If port
-   8731 or 27731 is taken, tell me which process holds it and stop.
+   first build takes several minutes. Wait until http://localhost:8731/actuator/health answers UP.
 
 2. Look before you ask. Read README.md of the clone, and `api/openapi.yaml` for the body of
    `POST /api/onboarding` (OnboardingRequest). Then GET http://localhost:8731/api/onboarding.
@@ -54,9 +59,10 @@ Install jobs-crawler on this machine and set it up with me.
    Settings → Sources; upload my CV on Prepare if I want it checked; enter an API key in Settings → AI
    if I want the built-in evaluation. Then `/jobs run`, or the play button on Collect.
 
-Rules. Send no request to a job site and start no collection. Ask me for no API key and no password.
-After step 5 the settings, sites and criteria change only in the app, by me: do not change them
-through the REST API. What I tell you about myself stays in this conversation and in the copy.
+Rules. Never run `docker compose down -v`: it deletes the database. Send no request
+to a job site and start no collection. Ask me for no API key and no password. After step 5 the settings,
+sites and criteria change only in the app, by me: do not change them through the REST API. What I
+tell you about myself stays in this conversation and in the copy.
 ```
 
 ## What the agent uses

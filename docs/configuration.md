@@ -12,11 +12,11 @@ Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; insid
 
 Compose names a project after its folder, and the containers, the database (`<folder>_mongo-data`) and the [master key](#master-key) (`<folder>_app-secrets`) after the project. Two clones in folders of the same name are therefore one project, wherever they lie: `docker compose up` in the second one asks nothing, replaces the app of the first and opens its database. That is why the [installation](../README.md#install) looks for the database `jobs-crawler_mongo-data` first and starts nothing when it finds one. `docker compose ls -a` shows the folder of the copy it belongs to.
 
-- **It is the folder you are in,** for example after a start that failed: run `docker compose up -d --build`.
+- **It is the folder you are in,** for example after a start that failed: run `docker compose up -d --build`. If the copy already holds your data, this is an update: take a [backup](#backup-and-restore) first.
 - **It is another folder:** delete the new clone and use the copy you have; to bring it to the newest version, [update](#update) it in its own folder. Do not run `docker compose down` in the new clone: it stops the copy you have, and with `-v` it deletes its database and master key.
 - **No folder is shown:** only the data of a removed copy is left. `docker compose up -d --build` in the new clone goes on with that data.
 
-For the same reason a copy whose folder you rename starts empty; its data is still there under the old name.
+For the same reason a copy whose folder you rename starts empty, or fails on the ports while the containers of the old name still run. Its data is still there under the old name: give the folder that name back.
 
 ### Two copies side by side
 

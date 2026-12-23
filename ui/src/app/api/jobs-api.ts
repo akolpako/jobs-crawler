@@ -664,7 +664,10 @@ export class JobsApi {
     );
   }
 
-  /** The spellings the agent could not mark; those waiting for the agent are not among them. */
+  /**
+   * The spellings the agent could not mark and those whose mark the user took off; new ones waiting for the agent are
+   * not among them.
+   */
   unresolvedSpellings() {
     return httpResource<SpellingCount[]>(() => '/api/places/unresolved', { defaultValue: [] });
   }

@@ -7,6 +7,9 @@ public interface QueryPlacesUseCase {
 
     PlaceOverview overview();
 
-    /** The spellings the agent was unsure about or found ambiguous, by key; those waiting for the agent are left out. */
+    /**
+     * The spellings the agent was unsure about or found ambiguous and those whose mark the user took off, by key; new
+     * ones waiting for the agent are left out.
+     */
     List<SpellingEntry> unresolved();
 }

@@ -95,6 +95,8 @@ export interface UnrecognisedRow {
   readonly places: readonly string[];
   readonly placeIds: readonly string[];
   readonly remote: boolean;
+  /** "you removed it from its place"; empty for any other row. */
+  readonly reason: string;
 }
 
 /** A step of the path above a place: a city by its name, a region or a country by its short code. */
@@ -318,8 +320,28 @@ export function duplicatePairs(
 }
 
 /**
+ * The spellings of a list read again, in the order of the rows already shown so none moves; new ones follow. A spelling
+ * marked in this visit stays though the new list leaves it out.
+ */
+export function keepingMarked(
+  fresh: readonly SpellingCount[],
+  before: readonly SpellingCount[],
+  marked: Readonly<Record<string, Spelling>>,
+): SpellingCount[] {
+  const added = new Map(fresh.map((entry) => [entry.spelling.key, entry]));
+  const kept: SpellingCount[] = [];
+  for (const entry of before) {
+    const { key } = entry.spelling;
+    const now = added.get(key) ?? (key in marked ? entry : undefined);
+    added.delete(key);
+    if (now) kept.push(now);
+  }
+  return [...kept, ...added.values()];
+}
+
+/**
  * The spellings waiting for the user as rows. One marked in this visit (`marked`, by key) stays with its places:
- * the list is read once, so the row does not jump away under the user.
+ * so the row does not jump away under the user.
  */
 export function unrecognisedRows(
   w: PlaceWords['w'],
@@ -340,6 +362,7 @@ export function unrecognisedRows(
       places: remote ? [w.remote] : now.placeIds.map((id) => names.get(id) ?? w.aPlace),
       placeIds: now.placeIds,
       remote,
+      reason: now.state === 'pending' && now.by === 'user' ? w.takenOff : '',
     };
   });
 }

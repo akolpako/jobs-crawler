@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Duration;
 import java.time.Instant;
@@ -338,6 +339,21 @@ class SpellingQueueTest {
             assertThat(outcomes).containsExactly(new SpellingOutcome.NotHeld("zug"));
             assertThat(places.getAlias("zug").state())
                     .isEqualTo(new AliasState.Pending(new SpellingLease("b2", BATCH_ONE.until())));
+        }
+
+        @Test
+        void answer_spellingTheUserPlacedMeanwhile_keepsTheMarkOfTheUser() {
+            PlaceAlias held =
+                    spelling(PlaceAliasFixture.create().waitingByUser().leased("b1", BATCH_ONE.until()));
+            places.updateAlias(held.marked(new AliasState.Remote(), Actor.USER, NOW));
+
+            List<SpellingOutcome> outcomes =
+                    queue.answer("b1", List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.NotHeld("zug"));
+            assertThat(places.getAlias("zug"))
+                    .extracting(PlaceAlias::state, PlaceAlias::by)
+                    .containsExactly(new AliasState.Remote(), Actor.USER);
         }
 
         @Test

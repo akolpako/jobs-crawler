@@ -83,7 +83,7 @@ describe('PlaceName', () => {
     const text = element.querySelector('.unrec') as HTMLElement;
     expect(text.textContent).toBe('Région lémanique');
     expect(text.getAttribute('aria-description')).toBe(
-      'Place not recognised yet: shown as the site wrote it',
+      'Place not recognised yet: determined at the evaluation. If the agent cannot tell, set it in Settings → Places',
     );
     expect(element.querySelector('.tag')).toBeNull();
   });

@@ -82,7 +82,7 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
 
     @Override
     public List<SpellingEntry> unresolved() {
-        List<PlaceAlias> spellings = places.findAliasesByKind(Set.of(AliasKind.UNSURE, AliasKind.AMBIGUOUS));
+        List<PlaceAlias> spellings = places.findAliasesLeftToUser();
         Map<String, Long> counts = vacancies.countByPlaceKeys(
                 spellings.stream().map(PlaceAlias::key).toList());
         return spellings.stream()

@@ -8,6 +8,18 @@ Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; insid
 
 `GET /actuator/health` answers `UP` with the one component `mongo` while MongoDB answers a ping, and `503` `DOWN` when it does not; the `healthcheck` of `app` in `docker-compose.yml` calls it, so `docker compose ps` shows `healthy`. No other actuator endpoint is exposed. Without MongoDB at start the server stops after 30 seconds and compose restarts it; when MongoDB goes away while it runs, the REST API answers `500` until it is back. At the end of each run of a source the log has one `INFO` line with its status, counters and marks.
 
+## Another host name
+
+The server answers only under `localhost`, `127.0.0.1` and `[::1]`, on any port. A request to any other host name gets `403`, the interface, the API and `/mcp` alike, so a site whose name is made to point at your machine reads nothing. To open the app under a name of your own, list the whole address, scheme and port included, several separated by commas. With Docker it is a line in `.env` next to `docker-compose.yml`, applied by `docker compose up -d`; a server started from the jar takes the environment variable `JOBS_WEB_ALLOWED_ORIGINS`:
+
+```sh
+JOBS_WEB_ALLOWED_ORIGINS=http://jobs.home.lan:8731,https://jobs.example.com
+```
+
+List the address the browser shows. Behind a proxy that adds HTTPS that is the proxy's address, and the proxy passes the `Host` header on; `X-Forwarded-Host` is not read. An entry that is not such an address stops the server at the start, and the log names it. The setting only allows a name and opens no port: the port stays on localhost, and there is no login ([SECURITY.md](../SECURITY.md)).
+
+No site may show the app in a frame: every answer carries `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
+
 ## Language
 
 The interface speaks the main language of the settings: English, Russian or German (`language`: `en`, `ru`, `de`), English while there are no settings. It is chosen in Settings → Language and applies at once, without a reload; the server's refusals follow it too. Importing a configuration takes the language of the archive. Dates and numbers are written the way the language writes them. The texts of the interface live in `ui/src/app/i18n/` (`en.ts`, `ru.ts`, `de.ts`).

@@ -25,6 +25,9 @@ services:
       # Collections on the schedule of the settings and after a day of downtime; the schedule itself is in the UI.
       # CI sets JOBS_SCHEDULE_ENABLED=false, so its smoke test sends nothing to job sites.
       JOBS_SCHEDULE_ENABLED: "${JOBS_SCHEDULE_ENABLED:-true}"
+      # The addresses under which the app is opened besides localhost, such as http://jobs.home.lan:8731, separated by
+      # commas; set in .env. Every other name is refused. It opens no port: the port above stays on localhost.
+      JOBS_WEB_ALLOWED_ORIGINS: "${JOBS_WEB_ALLOWED_ORIGINS:-}"
       # The master key that encrypts the key of the AI provider in the database; the server creates the file itself.
       JOBS_SECRETS_FILE: /secrets/master.key
     volumes:

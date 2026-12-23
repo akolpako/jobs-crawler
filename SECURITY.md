@@ -14,6 +14,12 @@ money on the key of your AI provider. Do not open that port to a network
 without protection of your own in front of it, such as a reverse proxy with
 authentication or a VPN.
 
+Pages of other sites open in your browser are kept away: the server answers
+only under `localhost` and the addresses you list in
+[`JOBS_WEB_ALLOWED_ORIGINS`](docs/configuration.md#another-host-name),
+refuses calls from pages of other origins and forbids showing it in a frame.
+This is no login: a program that reaches the port can send any header.
+
 ## The key of your AI provider
 
 The key is stored in the database encrypted. The master key is in a file on

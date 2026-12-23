@@ -127,8 +127,9 @@ jobs:
   secrets:
     file: ${user.home}/.jobs-crawler/master.key
 
-# jobs.web.allowed-origins: origins allowed besides the server's own loopback origin
-# (OriginFilter), for example http://jobs.home.lan:8731. Empty by default.
+# jobs.web.allowed-origins: the addresses under which the server is opened besides localhost, 127.0.0.1 and [::1], for
+# example http://jobs.home.lan:8731. A request to any other host name or from a page of any other origin is refused
+# (OriginFilter). Empty by default.
 
 # The OpenAPI document of the REST API is written by OpenApiDocumentTest into api/openapi.yaml; springdoc is a test
 # dependency and the server never serves /v3/api-docs.

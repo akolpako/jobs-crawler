@@ -4,7 +4,7 @@ about: A collection of one site fails, finds nothing or reads vacancies wrong
 labels: site
 ---
 
-**Site**: jobs.ch / SwissDevJobs / LinkedIn / Tecnoempleo
+**Site**: jobs.ch / SwissDevJobs / LinkedIn / Tecnoempleo / hh.ru
 
 **What the run says**: its status, marks and errors from Collect → Runs, word for word.
 

@@ -67,8 +67,8 @@ for (const language of ['en', 'ru', 'de'] as const) {
       await expectRunsRead(page, language);
       const table = page.locator('app-digest-page app-data-table .dt-wrap');
 
-      await expect(table.locator('tbody tr')).toHaveCount(4);
-      await expect(table.getByText('212 / 400')).toHaveCount(4);
+      await expect(table.locator('tbody tr')).toHaveCount(5);
+      await expect(table.getByText('212 / 400')).toHaveCount(5);
       expect(await table.evaluate((wrap) => wrap.scrollWidth - wrap.clientWidth)).toBe(0);
       expect(await sidewaysScroll(page)).toBe(0);
       await expect(table).toHaveScreenshot(`digest-sources-busy-phone-${language}.png`);

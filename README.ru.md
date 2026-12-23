@@ -161,9 +161,9 @@ ln -sf "$PWD"/claude/agents/jobs-*.md ~/.claude/agents/
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Швейцария | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Испания | Tecnoempleo, LinkedIn |
-| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Россия | LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Россия | hh.ru, LinkedIn |
 
-Своего сайта для России пока нет. LinkedIn в России заблокирован, и вакансий для этой страны там почти нет.
+[Условия hh.ru](https://hh.ru/terms) запрещают автоматический сбор: включать ли этот сайт, решаете вы. LinkedIn в России заблокирован, и вакансий для этой страны там почти нет.
 
 Будут и другие страны. [Как добавить страну или сайт](docs/countries.md).
 
@@ -209,7 +209,7 @@ docker compose up -d --build
 
 jobs-crawler — независимый проект с открытым исходным кодом, созданный для поиска работы одного конкретного человека.
 
-- **Нет связи с сайтами.** Проект не связан с LinkedIn, JobCloud (jobs.ch), SwissDevJobs и Cyberempleo S.L. (Tecnoempleo), не авторизован и не одобрен ими; их названия — товарные знаки их владельцев.
+- **Нет связи с сайтами.** Проект не связан с LinkedIn, JobCloud (jobs.ch), SwissDevJobs, Cyberempleo S.L. (Tecnoempleo) и HeadHunter (hh.ru), не авторизован и не одобрен ими; их названия — товарные знаки их владельцев.
 - **Ваша ответственность.** Каждый источник выключен, пока вы его не включите. За соблюдение условий использования сайтов и законов вашей страны отвечаете только вы.
 - **Для личного использования.** То, что собирает программа, остаётся на вашем компьютере и не предназначено для повторной публикации или перепродажи.
 - **Без гарантий.** См. [LICENSE](LICENSE).

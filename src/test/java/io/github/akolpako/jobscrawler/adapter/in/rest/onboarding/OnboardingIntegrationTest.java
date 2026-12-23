@@ -80,7 +80,10 @@ class OnboardingIntegrationTest {
         assertThat(mvc.get().uri("/api/settings")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"titleRules": {"pass": ["java"], "fail": ["junior"]}, "schedule": {"enabled": false}}""");
         assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                [{"id": "jobsch", "enabled": true, "keywords": ["java"], "locations": [], "countries": ["CH"]},
+                [{"id": "hhru", "enabled": false, "keywords": [], "locations": [], "countries": ["RU"],
+                  "limits": {"pagesPerQuery": 2, "textsPerRun": 20, "pauseMs": 5000,
+                             "minIntervalMinutes": 60, "requestsPerDay": 200}},
+                 {"id": "jobsch", "enabled": true, "keywords": ["java"], "locations": [], "countries": ["CH"]},
                  {"id": "linkedin", "enabled": true, "keywords": ["java"],
                   "locations": [{"query": "Switzerland"}], "countries": []},
                  {"id": "swissdevjobs", "enabled": false, "countries": ["CH"]},
@@ -116,7 +119,8 @@ class OnboardingIntegrationTest {
                         "Onboarding, part sources: Source jobsch searches only outside the chosen countries;"
                                 + " its countries: CH");
         assertThat(mvc.get().uri("/api/sources")).bodyJson().isLenientlyEqualTo("""
-                [{"id": "jobsch", "enabled": false, "keywords": []},
+                [{"id": "hhru", "enabled": false},
+                 {"id": "jobsch", "enabled": false, "keywords": []},
                  {"id": "linkedin", "enabled": false, "keywords": [], "locations": []},
                  {"id": "swissdevjobs", "enabled": false},
                  {"id": "tecnoempleo", "enabled": false}]""");

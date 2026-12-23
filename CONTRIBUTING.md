@@ -53,6 +53,11 @@ Right:
 - **Subject of a commit up to 72 characters:** what was done, in English, imperative or a noun phrase, no period at the end: `Undo for a removed hard rule`. Details go in the body, after a blank line, wrapped at 72: what changed for the user, the decisions taken, what old documents do without a migration.
 - **One piece of work, one commit** where possible; a review fix of it is its own commit.
 - **A change a user would notice has a line in `CHANGELOG.md`** under Unreleased, in the same pull request, and under **Updating** what it asks of them: a copy of the skill to make again, a setting to check, a change of the stored documents (a schema step) so that they take the backup seriously. Nothing to do is also an answer. Versions are set by the owner: [docs/development.md](docs/development.md#versions).
+- **`README.md` is the main one; `README.de.md`, `README.ru.md` and `README.es.md` say the same.** A change of its content goes into all three in the same pull request, at the same place; a correction of the English wording alone does not.
+  - Commands, links and pictures are copied as they are. A changed heading changes the `#anchor` links to it in that file.
+  - Text you can translate, you translate. Names of screens and buttons in German and Russian are those of `ui/src/app/i18n/`; Spanish keeps the English ones.
+  - Text you cannot translate goes in as the new English sentence, in place of the old translation: an English sentence is seen, an outdated one is not. A machine translation will do too, except in the warnings, "Your data" and the Disclaimer.
+  - The description of the pull request names each file with English left in it or a machine translation nobody has checked.
 - **Done means merged and green.** A piece of work is finished when its pull request is merged and CI on `main` is green; a red run is fixed before the next one.
 
 ## Checks before a push

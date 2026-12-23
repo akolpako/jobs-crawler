@@ -9,6 +9,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **A second installation no longer takes over the first.** Started from another folder of the same name, it used to replace the app of the first copy and open its database without a word. The commands of the [installation](README.md#install) and the prompt for an agent now look for a copy first and start nothing when there is one. [What to do then, and how to run two copies](docs/configuration.md#a-copy-that-is-already-there).
 - **The [prompt for an agent](docs/install-with-an-agent.md) can be pasted again.** Over a copy in the same folder it now only starts the containers that are there: nothing is built, recreated or updated. It also writes a hard rule as the condition alone, so Criteria no longer reads "Rejects when: Reject if…"; a rule saved that way can be shortened in Settings → Criteria.
 - **The counts of pluses and minuses in the lists are rounded on every side,** also when a vacancy has only one of them.
+- **The README is also in [German](README.de.md), [Russian](README.ru.md) and [Spanish](README.es.md).** The other documents are in English only.
 
 ### Updating
 

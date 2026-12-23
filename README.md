@@ -10,6 +10,13 @@
 </h1>
 
 <p align="center">
+  <b>English</b> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.ru.md">Русский</a> ·
+  <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
   <b>Collects vacancies from job sites, has an AI score them by your criteria, and tracks your applications.</b><br>
   Runs on your own machine. The AI is your own agent, or Claude with your API key.
 </p>

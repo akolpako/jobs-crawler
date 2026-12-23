@@ -11,6 +11,7 @@ import { CardMessage, SourceCard } from './source-card';
       id="jobsch"
       name="jobs.ch"
       [badge]="badge()"
+      [terms]="terms()"
       [adapter]="adapter()"
       [enabled]="enabled()"
       [cardCheck]="cardCheck()"
@@ -31,6 +32,7 @@ import { CardMessage, SourceCard } from './source-card';
 })
 class Host {
   readonly badge = signal<SourceBadge | null>({ name: 'jobs.ch', letter: 'J', color: '#1f4fd1' });
+  readonly terms = signal<string | null>(null);
   readonly adapter = signal(true);
   readonly enabled = signal(true);
   readonly cardCheck = signal(false);
@@ -73,6 +75,26 @@ describe('SourceCard', () => {
     expect(toggle.checked).toBe(true);
     expect(toggle.disabled).toBe(false);
     expect(button('Save')).toBeUndefined();
+  });
+
+  it.each([true, false])('links the terms of the site, switched on: %s', (enabled) => {
+    const { element } = render((host) => {
+      host.terms.set('https://www.example.com/terms');
+      host.enabled.set(enabled);
+    });
+
+    const link = element.querySelector<HTMLAnchorElement>('.head a')!;
+    expect(link.textContent?.trim()).toBe('Terms');
+    expect(link.getAttribute('aria-label')).toBe('Terms of jobs.ch');
+    expect(link.getAttribute('href')).toBe('https://www.example.com/terms');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener');
+  });
+
+  it('has no link for a source that declares no terms', () => {
+    const { element } = render();
+
+    expect(element.querySelector('.head a')).toBeNull();
   });
 
   it('says a switched off source by the switch alone', () => {

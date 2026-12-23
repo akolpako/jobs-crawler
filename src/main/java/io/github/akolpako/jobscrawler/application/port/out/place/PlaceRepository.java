@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Stores places and the spellings of the sites. The code of a place is unique, and so is its name key among the
@@ -80,6 +81,13 @@ public interface PlaceRepository {
 
     /** The spellings in one of the states {@code kinds}, by key. */
     List<PlaceAlias> findAliasesByKind(Collection<AliasKind> kinds);
+
+    /** The spellings {@linkplain PlaceAlias#leftToUser left to the user}, by key. */
+    default List<PlaceAlias> findAliasesLeftToUser() {
+        return findAliasesByKind(Set.of(AliasKind.UNSURE, AliasKind.AMBIGUOUS, AliasKind.PENDING)).stream()
+                .filter(PlaceAlias::leftToUser)
+                .toList();
+    }
 
     /** The spellings resolved to place {@code placeId}, alone or with others, by key. */
     List<PlaceAlias> findAliasesOfPlace(String placeId);

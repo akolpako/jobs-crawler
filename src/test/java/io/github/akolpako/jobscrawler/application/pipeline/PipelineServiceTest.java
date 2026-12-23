@@ -1061,8 +1061,13 @@ class PipelineServiceTest {
                     .withRaw("Remote")
                     .remote()
                     .build());
+            places.insertAlias(PlaceAliasFixture.create()
+                    .unsaved()
+                    .withRaw("Bern")
+                    .waitingByUser()
+                    .build());
 
-            assertThat(service.pipeline().attention()).containsExactly(new PlacesWaiting(2, 0));
+            assertThat(service.pipeline().attention()).containsExactly(new PlacesWaiting(3, 0));
         }
 
         @Test

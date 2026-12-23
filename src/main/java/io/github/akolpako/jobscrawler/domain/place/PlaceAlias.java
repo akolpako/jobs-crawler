@@ -52,6 +52,18 @@ public record PlaceAlias(
         return new PlaceAlias(key, raw, next, who, now, version);
     }
 
+    /**
+     * Whether it is left to the user: the agent could not mark it, or the user took its mark off. The latter also
+     * waits for the next evaluation, unlike a new spelling, which is the agent's alone.
+     */
+    public boolean leftToUser() {
+        return switch (state) {
+            case AliasState.Unsure _, AliasState.Ambiguous _ -> true;
+            case AliasState.Pending _ -> by == Actor.USER;
+            case AliasState.Resolved _, AliasState.Remote _ -> false;
+        };
+    }
+
     /** Whether it waits for the agent and no batch holds it: none took it, or the lease ran out. */
     public boolean free(Instant now) {
         return state instanceof AliasState.Pending(SpellingLease lease) && (lease == null || !lease.unexpired(now));

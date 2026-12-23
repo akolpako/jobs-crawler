@@ -79,7 +79,10 @@ class PlaceController {
         return PlaceSearchResponse.from(search.search(q, asked));
     }
 
-    /** The spellings the agent was unsure about or found ambiguous; those waiting for the agent are not listed. */
+    /**
+     * The spellings the agent was unsure about or found ambiguous and those whose mark the user took off; new ones
+     * waiting for the agent are not listed.
+     */
     @GetMapping("/places/unresolved")
     List<SpellingCountResponse> unresolved() {
         return query.unresolved().stream().map(SpellingCountResponse::from).toList();

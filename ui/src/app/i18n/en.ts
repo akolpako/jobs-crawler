@@ -174,7 +174,7 @@ export const en = {
       schedule:
         'When collections start on their own; evaluation starts from the chat or the play button of Evaluate. Every N hours counts from midnight. Custom takes a cron of six fields, seconds first.',
       places:
-        'The agent recognises each new spelling once; correct it here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
+        'The server recognises clear names itself, the agent the rest at the evaluation; correct them here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
       proposals:
         'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
       ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at the vacancy limit of a step, and at the money limit when you set one; the last batch may go a little over it. The estimates are for 100 new vacancies and follow the switches.',
@@ -575,16 +575,16 @@ export const en = {
     },
     places: {
       title: 'Places',
-      lead: 'The agent recognises each new spelling once. Correct it here.',
       emptyTitle: 'No places yet',
       emptyText:
-        'The agent recognises the places of new vacancies at the next evaluation, and they appear here. You can add one yourself.',
+        'The server recognises clear names as vacancies are collected, the agent the rest at the next evaluation, and they appear here. You can add one yourself.',
       addPlace: 'Add a place',
       duplicates: 'Possible duplicate places',
       looksLikeShort: 'looks like',
       mergeInto: (name: string) => `Merge into ${name}`,
       different: 'Different places',
       unrecognised: 'Unrecognised places',
+      takenOff: 'you removed it from its place',
       changePlaceOf: (raw: string) => `Change the place of ${raw}`,
       setPlaceOf: (raw: string) => `Set the place of ${raw}`,
       all: 'All places',
@@ -623,9 +623,10 @@ export const en = {
         cityAndRegion: 'city and region',
       },
       withOthers: (names: string) => `with ${names}`,
-      marked: (by: string, day: string) => `${by === 'user' ? 'you' : by}, ${day}`,
+      marked: (by: string, day: string) =>
+        `${by === 'user' ? 'you' : by === 'system' ? 'server' : by}, ${day}`,
       created: (by: string, day: string) =>
-        `created by ${by === 'user' ? 'you' : `the ${by}`} on ${day}`,
+        `created by ${by === 'user' ? 'you' : by === 'system' ? 'the server' : `the ${by}`} on ${day}`,
       inName: (name: string) => `in ${name}`,
       inPath: (path: string) => ` in ${path}`,
       forExample: (vacancy: string) => `For example: ${vacancy}`,
@@ -650,7 +651,7 @@ export const en = {
       },
       removeSpelling: {
         title: (raw: string) => `Remove the spelling “${raw}”?`,
-        text: 'Its vacancies become unrecognised again and the spelling waits for the next evaluation, which marks it.',
+        text: 'Its vacancies have no place again. Set it under Unrecognised places, or wait for the next evaluation.',
         confirm: 'Remove',
       },
       updateTownsOf: (country: string) => `Update the towns of ${country}`,
@@ -1121,7 +1122,8 @@ export const en = {
       /** Words that find Remote in the place dialog, besides "remote". */
       remoteWords: [] as readonly string[],
       unrecognized: 'unrecognized',
-      unrecognizedHint: 'Place not recognised yet: shown as the site wrote it',
+      unrecognizedHint:
+        'Place not recognised yet: determined at the evaluation. If the agent cannot tell, set it in Settings → Places',
       inPlaces: (name: string) => `${name} in Settings → Places`,
     },
     placeDialog: {

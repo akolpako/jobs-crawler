@@ -94,6 +94,9 @@
 .uplaces {
   min-width: 0;
 }
+.why {
+  color: var(--muted);
+}
 .nolink {
   display: inline-block;
   padding: 0 6px;

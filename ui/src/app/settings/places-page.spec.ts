@@ -18,6 +18,10 @@ const RENAMED_WINTI: Places = {
   ),
 };
 const WAITING = [waiting('Zürich und/oder Mägenwil', 2), waiting('Buchs', 1, 'ambiguous')];
+const takenOff: SpellingCount = {
+  ...waiting('8005 Zürich', 3),
+  spelling: spelling('8005 Zürich', [], { state: 'pending', by: 'user' }),
+};
 const NOTHING: Places = { places: [] };
 const FOUND_MAGENWIL: PlaceSearch = { known: [], found: [MAGENWIL], more: 0 };
 
@@ -820,13 +824,47 @@ describe('PlacesPage', () => {
 
       expect(asked).toEqual({
         title: 'Remove the spelling “8005 Zürich”?',
-        text: 'Its vacancies become unrecognised again and the spelling waits for the next evaluation, which marks it.',
+        text: 'Its vacancies have no place again. Set it under Unrecognised places, or wait for the next evaluation.',
         confirm: 'Remove',
       });
       const request = http.expectOne('/api/place-aliases/8005%20z%C3%BCrich');
       expect(request.request.method).toBe('DELETE');
-      request.flush(spelling('8005 Zürich', [], { state: 'pending' }));
+      request.flush(spelling('8005 Zürich', [], { state: 'pending', by: 'user' }));
+      await turn();
+      http.expectOne('/api/places/unresolved').flush([takenOff, ...WAITING]);
       await reread();
+
+      expect(rows()[2]).toEqual([
+        '8005 Zürich',
+        'you removed it from its place',
+        'Set the place of 8005 Zürich',
+      ]);
+    });
+
+    it('keeps the row marked in this visit when the spellings are read again', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('Zürich'));
+      await send(button('Save', dialog()));
+      http.expectOne('/api/places/resolve').flush(spelling('Buchs', ['zurich'], { by: 'user' }));
+      await reread();
+      await show('zurich');
+
+      await click(button('Remove spelling 8005 Zürich'));
+      await answer(true);
+      http
+        .expectOne('/api/place-aliases/8005%20z%C3%BCrich')
+        .flush(spelling('8005 Zürich', [], { state: 'pending', by: 'user' }));
+      await turn();
+      expect(rows()).toHaveLength(2);
+      http.expectOne('/api/places/unresolved').flush([takenOff, WAITING[0]]);
+      await reread();
+
+      expect(rows().map((row) => row.slice(0, 2))).toEqual([
+        ['Zürich und/oder Mägenwil', ''],
+        ['Buchs', 'Zürich'],
+        ['8005 Zürich', 'you removed it from its place'],
+      ]);
     });
 
     it('keeps a spelling when the question is answered with Cancel', async () => {

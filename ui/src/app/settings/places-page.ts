@@ -8,11 +8,13 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
-import { Place, PlaceQuery, Spelling, SpellingMark } from '../api/place';
+import { Place, PlaceQuery, Spelling, SpellingCount, SpellingMark } from '../api/place';
 import { problemMessage } from '../api/problem';
 import { failedReads } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -28,6 +30,7 @@ import { PlaceList } from './place-list/place-list';
 import {
   countryGroups,
   deleteQuestion,
+  keepingMarked,
   DuplicatePair,
   duplicatePairs,
   lineOf,
@@ -91,23 +94,33 @@ export class PlacesPage {
   readonly place = input<string>();
 
   protected readonly places = this.api.places();
-  /** Read once: a spelling marked in this visit keeps its row. */
+  /** Read again only when a spelling loses its place; one marked in this visit keeps its row. */
   protected readonly waiting = this.api.unresolvedSpellings();
   private readonly marked = signal<Readonly<Record<string, Spelling>>>({});
+  private readonly listed = linkedSignal<SpellingCount[], SpellingCount[]>({
+    source: () => (this.waiting.hasValue() ? this.waiting.value() : []),
+    computation: (fresh, previous) =>
+      keepingMarked(fresh, previous?.value ?? [], untracked(this.marked)),
+  });
 
   protected readonly failed = failedReads(
     () => this.t().problem,
     () => [this.places, this.waiting],
   );
   /** The page shows its sections once both reads answered, so nothing moves in after them. */
-  protected readonly shown = computed(() => this.places.hasValue() && !this.waiting.isLoading());
+  protected readonly shown = computed(() => this.places.hasValue() && this.answered());
+  /** Whether the spellings were read once: reading them again keeps the page. */
+  private readonly answered = linkedSignal<boolean, boolean>({
+    source: () => !this.waiting.isLoading(),
+    computation: (read, previous) => read || (previous?.value ?? false),
+  });
   private readonly entries = computed(() =>
     this.places.hasValue() ? inCountryNames(this.places.value().places, this.i18n.formats()) : [],
   );
 
   protected readonly pairs = computed(() => duplicatePairs(this.w(), this.entries()));
   protected readonly rows = computed(() =>
-    unrecognisedRows(this.w(), this.waiting.value(), this.marked(), this.entries()),
+    unrecognisedRows(this.w(), this.listed(), this.marked(), this.entries()),
   );
   protected readonly notSet = computed(
     () => this.rows().filter((row) => row.places.length === 0).length,
@@ -350,7 +363,15 @@ export class PlacesPage {
   protected async removeSpelling(spelling: SpellingLine): Promise<void> {
     const agreed = await this.confirmation.ask(spellingRemovalQuestion(this.w(), spelling.raw));
     if (!agreed) return;
-    await this.onPlace(() => this.api.unmarkSpelling(spelling.key));
+    await this.onPlace(async () => {
+      await this.api.unmarkSpelling(spelling.key);
+      this.marked.update((marked) => {
+        const rest = { ...marked };
+        delete rest[spelling.key];
+        return rest;
+      });
+      this.waiting.reload();
+    });
   }
 
   protected async mergePair(pair: DuplicatePair): Promise<void> {

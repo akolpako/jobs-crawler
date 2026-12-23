@@ -85,7 +85,9 @@
                   [tipReach]="!!row.example"
                   >{{ row.raw }}</span
                 >
-                <span class="uplaces">{{ row.places.join(', ') }}</span>
+                <span class="uplaces" [class.why]="row.reason">{{
+                  row.reason || row.places.join(', ')
+                }}</span>
                 <app-icon-button
                   icon="edit"
                   [label]="

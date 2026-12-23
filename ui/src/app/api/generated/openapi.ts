@@ -756,6 +756,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/runs/launches/{launchId}/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post: operations["runStop"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/runs/{id}": {
         readonly parameters: {
             readonly query?: never;
@@ -1448,11 +1464,13 @@ export interface components {
             readonly key: string;
             /** Format: date-time */
             readonly lastRunAt: string | null;
+            readonly launchId: string | null;
             /** Format: int32 */
             readonly merged: number;
             readonly problem: boolean;
             readonly running: boolean;
             readonly sources: readonly components["schemas"]["CollectingSourceBody"][];
+            readonly stopping: boolean;
             /** Format: int32 */
             readonly titleRejected: number;
             /** Format: int32 */
@@ -2051,6 +2069,7 @@ export interface components {
             /** Format: date-time */
             readonly startedAt: string;
             readonly status: components["schemas"]["RunStatus"];
+            readonly stopRequested: boolean;
             readonly trigger: components["schemas"]["RunTrigger"];
         };
         readonly LeaseBody: {
@@ -2719,6 +2738,7 @@ export interface components {
             /** Format: date-time */
             readonly startedAt: string;
             readonly status: components["schemas"]["RunStatus"];
+            readonly stopRequested: boolean;
             readonly trigger: components["schemas"]["RunTrigger"] | null;
         };
         readonly RunSearchBody: {
@@ -5531,6 +5551,46 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CollectResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly runStop: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly launchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Accepted */
+            readonly 202: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LaunchResponse"];
                 };
             };
             /** @description Refused by the server */

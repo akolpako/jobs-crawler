@@ -8,15 +8,17 @@ import org.jspecify.annotations.Nullable;
 public sealed interface RunState {
 
     /** Running without a known next attempt. */
-    RunState RUNNING = new Running(null);
+    RunState RUNNING = new Running(null, false);
 
     RunStatus status();
 
     /**
      * @param next the attempt a collection run waits for or is sending; {@code null} while the last answer is being
      *             stored and for a run that sends no requests
+     * @param stopRequested whether the user asked a collect run to stop; a run of the built-in evaluation keeps its
+     *                      own request in {@link BuiltInEvaluation}
      */
-    record Running(@Nullable NextAttempt next) implements RunState {
+    record Running(@Nullable NextAttempt next, boolean stopRequested) implements RunState {
 
         @Override
         public RunStatus status() {

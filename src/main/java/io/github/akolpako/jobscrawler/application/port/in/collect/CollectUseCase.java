@@ -3,6 +3,8 @@ package io.github.akolpako.jobscrawler.application.port.in.collect;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +37,7 @@ public interface CollectUseCase {
     /**
      * Starts every enabled source on startup when the server missed collections: the latest run of a source that
      * collected started more than a day ago. A dry run, a skipped run and a run that failed or was blocked did not
-     * collect. Nothing starts on a database where no run ever collected, when a collection is running, or when one
+     * collect; a run the user stopped counts as one that did. Nothing starts on a database where no run ever collected, when a collection is running, or when one
      * started in the last minute (another instance starting at the same time).
      *
      * @return ids of the runs, as {@link #start}; empty when nothing started
@@ -44,9 +46,20 @@ public interface CollectUseCase {
     Optional<List<String>> startAfterDowntime();
 
     /**
-     * Fails the runs left {@code running} by a server that stopped in the middle of them. Called once on startup.
+     * Asks a launch to stop, on whatever instance it runs: its sources send nothing more after the request on its way,
+     * those not started yet send nothing at all, and what was collected stays. The runs end ok, marked {@link
+     * io.github.akolpako.jobscrawler.domain.run.RunMark#STOPPED}. A second call changes nothing.
      *
-     * @return how many runs were failed
+     * @return the runs of the launch, ordered by source; empty when there is no such launch
+     * @throws IllegalTransitionException when the launch has ended
+     */
+    Optional<List<Run>> stop(String launchId);
+
+    /**
+     * Closes the runs left {@code running} by a server that stopped in the middle of them: failed, or ended as
+     * stopped when the user had asked for it. Called once on startup.
+     *
+     * @return how many runs were closed
      */
     int failInterruptedRuns();
 }

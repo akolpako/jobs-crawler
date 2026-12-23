@@ -174,7 +174,8 @@ public class MongoRunRepository implements RunRepository {
                         Keys.of(RunMark.THROTTLED),
                         Keys.of(RunMark.BUDGET),
                         Keys.of(RunMark.SKIPPED),
-                        Keys.of(RunMark.EMPTY));
+                        Keys.of(RunMark.EMPTY),
+                        Keys.of(RunMark.STOPPED));
     }
 
     @Override
@@ -185,8 +186,9 @@ public class MongoRunRepository implements RunRepository {
                         .is(false)
                         .and("status")
                         .is(Keys.of(RunStatus.OK))
-                        .and("marks")
-                        .nin(Keys.of(RunMark.SKIPPED), Keys.of(RunMark.BLOCKED)))
+                        .orOperator(
+                                where("marks").nin(Keys.of(RunMark.SKIPPED), Keys.of(RunMark.BLOCKED)),
+                                where("marks").is(Keys.of(RunMark.STOPPED))))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(1);
         return Optional.ofNullable(mongo.findOne(latest, RunDocument.class)).map(RunDocument::toDomain);
@@ -282,6 +284,22 @@ public class MongoRunRepository implements RunRepository {
                 .filter(launch -> !launch.isEmpty())
                 .toList();
         return new ResultPage<>(items, paging, total);
+    }
+
+    @Override
+    public List<Run> findLaunch(String launchId) {
+        Query launch = query(where("stage")
+                        .is(Keys.of(RunStage.COLLECT))
+                        .orOperator(
+                                where("launchId").is(launchId),
+                                where("_id").is(launchId).and("launchId").isNull()))
+                .with(Sort.by("source"));
+        return listed(launch);
+    }
+
+    @Override
+    public boolean isStopRequested(String id) {
+        return mongo.exists(query(where("_id").is(id).and("stopRequested").is(true)), RunDocument.class);
     }
 
     /** Reads only the last of the {@code requests} of each run: a run may have hundreds. */

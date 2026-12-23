@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CollectServiceUnseenTest extends CollectHarness {
 
@@ -93,11 +95,14 @@ class CollectServiceUnseenTest extends CollectHarness {
         VacancyAssert.assertThat(vacancies.get(vacancy)).hasStatus(VacancyStatus.FETCHED);
     }
 
-    @Test
-    void start_searchesDidNotComplete_keepsItInTheQueue() {
+    @ParameterizedTest
+    @EnumSource(
+            value = RunMark.class,
+            names = {"EMPTY", "STOPPED"})
+    void start_searchesDidNotComplete_keepsItInTheQueue(RunMark mark) {
         Vacancy vacancy = waitingForText();
         jobsch.withText("v1", TEXT);
-        searchedDaily("jobsch", 31, RunMark.EMPTY);
+        searchedDaily("jobsch", 31, mark);
 
         serviceAt(DAY_32).start(CollectCommand.ALL);
 

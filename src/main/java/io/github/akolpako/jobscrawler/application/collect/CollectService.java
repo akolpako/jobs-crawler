@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
+import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import java.time.Clock;
 import java.time.Duration;
@@ -75,6 +76,11 @@ public class CollectService implements CollectUseCase {
             return Optional.empty();
         }
         return startUnlessLaunchedSince(new CollectCommand(null, false, RunTrigger.STARTUP), now.minus(SIMULTANEOUS));
+    }
+
+    @Override
+    public Optional<List<Run>> stop(String launchId) {
+        return journal.requestStop(launchId);
     }
 
     @Override

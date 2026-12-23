@@ -30,12 +30,14 @@ import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusalKey;
 import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -81,7 +83,7 @@ class RunControllerTest {
             List.of()));
     private static final String FINISHED_JSON = """
             {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
-             "trigger": "schedule", "status": "ok",
+             "trigger": "schedule", "status": "ok", "stopRequested": false,
              "counters": {"found": 40, "new": 12, "titleRejected": 3, "saved": 9, "fetched": 7, "requests": 25,
                           "closed": 0, "merged": 4, "taken": 0, "submitted": 0, "rejected": null},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
@@ -428,6 +430,59 @@ class RunControllerTest {
     }
 
     @Test
+    void stop_runningLaunch_isAcceptedWithTheLaunch() {
+        given(collect.stop("launch-1"))
+                .willReturn(launchOf(
+                        RunFixture.collect().stopRequested(),
+                        RunFixture.collect().withSource("linkedin").succeeded()));
+
+        assertThat(mvc.post().uri("/api/runs/launches/launch-1/stop"))
+                .hasStatus(HttpStatus.ACCEPTED)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"launchId": "launch-1", "status": "running", "stopRequested": true,
+                 "runs": [{"source": "jobsch", "status": "running", "stopRequested": true},
+                          {"source": "linkedin", "status": "ok", "stopRequested": false}]}""");
+    }
+
+    @Test
+    void stop_oneRunningSourceNotAsked_canBeAskedAgain() {
+        given(collect.stop("launch-1"))
+                .willReturn(launchOf(
+                        RunFixture.collect().stopRequested(),
+                        RunFixture.collect().withSource("linkedin")));
+
+        assertThat(mvc.post().uri("/api/runs/launches/launch-1/stop"))
+                .hasStatus(HttpStatus.ACCEPTED)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"status": "running", "stopRequested": false}""");
+    }
+
+    private static Optional<List<Run>> launchOf(RunFixture... sources) {
+        FakeRunRepository stored = new FakeRunRepository();
+        return Optional.of(
+                Stream.of(sources).map(source -> stored.insert(source.build())).toList());
+    }
+
+    @Test
+    void stop_unknownLaunch_returnsNotFound() {
+        given(collect.stop("launch-9")).willReturn(Optional.empty());
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/runs/launches/launch-9/stop"))
+                .isProblem(HttpStatus.NOT_FOUND, "No run launch-9");
+    }
+
+    @Test
+    void stop_endedLaunch_returnsConflict() {
+        given(collect.stop("launch-1"))
+                .willThrow(new IllegalTransitionException(RunRefusalKey.LAUNCH_NOT_RUNNING.with("launch-1")));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/runs/launches/launch-1/stop"))
+                .isProblem(HttpStatus.CONFLICT, "Launch launch-1 is not running any more");
+    }
+
+    @Test
     void start_noBody_collectsEveryEnabledSource() {
         given(collect.start(CollectCommand.ALL)).willReturn(List.of("r1", "r2"));
 
@@ -487,10 +542,12 @@ class RunControllerTest {
     void requests_waitingRun_returnsThePageAndWhatItWaitsFor() {
         Paging paging = new Paging(0, RunController.REQUESTS_PAGE_SIZE);
         Instant readAt = STARTED_AT.plusSeconds(24);
-        RunState waiting = new RunState.Running(NextAttemptFixture.create()
-                .ofSearch("java", "Zurich", 2)
-                .at(STARTED_AT.plusSeconds(120))
-                .build());
+        RunState waiting = new RunState.Running(
+                NextAttemptFixture.create()
+                        .ofSearch("java", "Zurich", 2)
+                        .at(STARTED_AT.plusSeconds(120))
+                        .build(),
+                false);
         ResultPage<SourceRequest> page = new ResultPage<>(
                 List.of(
                         SourceRequestFixture.create()

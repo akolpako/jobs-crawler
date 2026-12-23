@@ -51,6 +51,15 @@ When a change needs a schema step and which rules it follows: [code-style.md](co
 - **A step must be safe to run again:** one interrupted halfway runs again on the next start.
 - **A database newer than the server stops the start.** An export carries the number in `schemaVersion`, and an archive newer than the server is refused.
 
+## Stopping a collection
+
+The user stops a whole start: its sources share one lock, so stopping one of them would not let the next collection begin. The request is a flag in the document of each running run (`stopRequested`), so the instance that takes it need not be the one that collects.
+
+- **The collector looks for it** between its steps, before each request and every 2 seconds of a wait. A new step or wait of the collection goes through `CollectProgress.requireNotStopped` or `PoliteCaller`.
+- **The flag changes the version of the run.** A write of the collector that loses to it takes the flag over and is repeated; a run that another instance closed is still lost.
+- **`CollectionStoppedException` ends a source.** It is no `SourceException`: those are errors of the source, and the run goes on after some of them.
+- **A stopped run is `ok` with the mark `stopped`.** It is not a complete search, and it counts as a collection for the schedule, so a restart does not start again what the user stopped.
+
 ## Adding a site
 
 A job site is one adapter and its test. The collector, the REST API and the UI find adapters through the beans, so no other code changes.

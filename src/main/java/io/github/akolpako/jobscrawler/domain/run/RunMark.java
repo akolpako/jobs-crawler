@@ -32,6 +32,10 @@ public enum RunMark {
      * next one still reaches back to the last search that found cards.
      */
     EMPTY,
-    /** The user stopped the run of the built-in evaluation; what it evaluated stays, the run ends ok. */
+    /**
+     * The user stopped the run of the built-in evaluation or the collection; what it evaluated or collected stays, the
+     * run ends ok. A stopped collect run does not count as a complete search, so the period of the next one still
+     * reaches back to the last complete search.
+     */
     STOPPED
 }

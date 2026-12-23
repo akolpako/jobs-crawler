@@ -47,6 +47,11 @@ final class SourceCollection {
         }
     }
 
+    /** Whether the user asked to stop this source, however its run ended; for after {@link #run}. */
+    boolean stopAsked() {
+        return progress.stopAsked();
+    }
+
     /** Ends the run as failed without collecting, for a collection that could not be started. */
     void abort(String reason) {
         try {
@@ -58,13 +63,15 @@ final class SourceCollection {
 
     private void collect() {
         try {
-            cards.run();
+            step(cards::run);
             if (!progress.dryRun()) {
-                expiry.run();
-                cardCheck.run();
-                texts.run();
-                openCheck.run();
+                step(expiry::run);
+                step(cardCheck::run);
+                step(texts::run);
+                step(openCheck::run);
             }
+            succeed();
+        } catch (CollectionStoppedException e) {
             succeed();
         } catch (SourceBlockedException e) {
             progress.blocked(e);
@@ -80,6 +87,11 @@ final class SourceCollection {
         } catch (RuntimeException e) {
             fail(e);
         }
+    }
+
+    private void step(Runnable step) {
+        progress.requireNotStopped();
+        step.run();
     }
 
     private void succeed() {

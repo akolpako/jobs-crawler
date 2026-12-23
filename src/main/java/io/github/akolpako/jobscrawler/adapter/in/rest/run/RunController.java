@@ -83,4 +83,17 @@ class RunController {
         CollectCommand command = request == null ? CollectCommand.ALL : request.toCommand();
         return new CollectResponse(collect.start(command));
     }
+
+    /**
+     * Asks a start of the collector to stop, its sources not started yet included; what was collected stays. The
+     * request to a site on its way is finished first, so the answer comes before the end. A second call changes
+     * nothing. Answers 409 when the launch has ended.
+     */
+    @PostMapping("/launches/{launchId}/stop")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    LaunchResponse stop(@PathVariable String launchId) {
+        return collect.stop(launchId)
+                .map(LaunchResponse::from)
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_RUN.with(launchId)));
+    }
 }

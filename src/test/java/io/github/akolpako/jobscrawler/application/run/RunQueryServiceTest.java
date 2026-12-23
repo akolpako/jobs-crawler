@@ -40,7 +40,7 @@ class RunQueryServiceTest {
         assertThat(service.requests(run.id(), new Paging(0, 2)))
                 .get()
                 .extracting(RunRequests::state, RunRequests::readAt)
-                .containsExactly(new RunState.Running(next), NOW);
+                .containsExactly(new RunState.Running(next, false), NOW);
     }
 
     @Test

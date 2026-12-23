@@ -8,13 +8,17 @@ import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusalKey;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,30 +46,91 @@ public final class CollectJournal {
     }
 
     /**
-     * Fails the collect runs left {@code running}. Called with the collect lock held: nobody is collecting, so they
-     * were interrupted. Evaluation runs are left alone, their leases end them.
+     * Closes the collect runs left {@code running}: as stopped when the user asked them to stop, as failed otherwise.
+     * Called with the collect lock held: nobody is collecting, so they were interrupted. Evaluation runs are left
+     * alone, their leases end them.
      */
     public int failRunning() {
-        int failed = 0;
+        int closed = 0;
         for (Run found : runs.findByStatus(RunStatus.RUNNING)) {
-            if (found.stage() == RunStage.COLLECT && failInterrupted(found)) {
-                failed++;
+            if (found.stage() == RunStage.COLLECT
+                    && changeRunning(found, this::closeInterrupted).isPresent()) {
+                closed++;
             }
         }
-        return failed;
+        return closed;
     }
 
-    private boolean failInterrupted(Run found) {
+    private void closeInterrupted(Run run) {
+        if (!run.stopRequested()) {
+            run.fail(CollectService.INTERRUPTED, clock.instant());
+            return;
+        }
+        if (sentNothing(run)) {
+            run.mark(RunMark.SKIPPED);
+        }
+        run.succeed(clock.instant());
+    }
+
+    /** A request planned but not recorded may have been sent before the instance died. */
+    private static boolean sentNothing(Run run) {
+        return run.counters().requests() == 0 && run.state().equals(new RunState.Running(null, true));
+    }
+
+    /**
+     * Changes a run that is still running and stores it; when it was changed meanwhile, for example by a request to
+     * stop, changes the stored copy instead.
+     *
+     * @return the run as stored; empty when it is no longer running
+     */
+    private Optional<Run> changeRunning(Run found, Consumer<Run> change) {
         String id = Objects.requireNonNull(found.id(), "stored run has no id");
         boolean[] first = {true};
         return OptimisticRetry.call(() -> {
             Run run = first[0] ? found : runs.findById(id).orElse(null);
             first[0] = false;
-            if (run == null || run.status() != RunStatus.RUNNING) {
+            if (run == null || !run.isRunning()) {
+                return Optional.empty();
+            }
+            change.accept(run);
+            return Optional.of(runs.update(run));
+        });
+    }
+
+    /**
+     * Asks every running run of a launch to stop; a run asked already is left as it is. A run stored before launches
+     * existed is never running any more.
+     *
+     * @return the runs of the launch after that, ordered by source; empty when there is no such launch
+     * @throws IllegalTransitionException when no run of the launch is running
+     */
+    Optional<List<Run>> requestStop(String launchId) {
+        List<Run> launch = runs.findLaunch(launchId);
+        if (launch.isEmpty()) {
+            return Optional.empty();
+        }
+        long asked = launch.stream()
+                .filter(run -> run.launchId() != null && run.isRunning())
+                .filter(this::requestStop)
+                .count();
+        if (asked == 0) {
+            throw new IllegalTransitionException(RunRefusalKey.LAUNCH_NOT_RUNNING.with(launchId));
+        }
+        return Optional.of(runs.findLaunch(launchId));
+    }
+
+    /** @return whether the run is running and asked to stop now */
+    private boolean requestStop(Run listed) {
+        String id = Objects.requireNonNull(listed.id(), "stored run has no id");
+        return OptimisticRetry.call(() -> {
+            Run run = runs.findById(id).filter(Run::isRunning).orElse(null);
+            if (run == null) {
                 return false;
             }
-            run.fail(CollectService.INTERRUPTED, clock.instant());
-            runs.update(run);
+            if (!run.stopRequested()) {
+                run.requestStop();
+                runs.update(run);
+            }
             return true;
         });
     }
@@ -102,8 +167,8 @@ public final class CollectJournal {
 
     /** Ends a run that will not collect. */
     Run skip(Run run, NextRun next, int minIntervalMinutes, String reason, Instant now) {
-        run.skipPaused(next, minIntervalMinutes, reason, now);
-        Run skipped = runs.update(run);
+        Run skipped = changeRunning(run, running -> running.skipPaused(next, minIntervalMinutes, reason, now))
+                .orElseThrow(() -> new IllegalStateException("Run " + run.id() + " ended before it was skipped"));
         log.info(RunEndLine.of(skipped));
         return skipped;
     }
@@ -115,11 +180,10 @@ public final class CollectJournal {
     void abandon(List<Run> inserted, RuntimeException cause, Instant now) {
         for (Run run : inserted) {
             try {
-                if (run.status() == RunStatus.RUNNING) {
-                    run.mark(RunMark.SKIPPED);
-                    run.fail("The collection did not start: " + cause, now);
-                    runs.update(run);
-                }
+                changeRunning(run, running -> {
+                    running.mark(RunMark.SKIPPED);
+                    running.fail("The collection did not start: " + cause, now);
+                });
             } catch (RuntimeException e) {
                 cause.addSuppressed(e);
             }

@@ -296,7 +296,7 @@ class CollectServiceThrottleTest extends CollectHarness {
     }
 
     private static void interruptedOnRepeat(Duration duration) throws InterruptedException {
-        if (duration.equals(Duration.ofSeconds(15))) {
+        if (duration.equals(PoliteCaller.SLICE)) {
             throw new InterruptedException("server stopping");
         }
     }

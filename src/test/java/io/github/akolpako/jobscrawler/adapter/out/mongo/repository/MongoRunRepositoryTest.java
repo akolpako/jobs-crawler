@@ -536,6 +536,14 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     }
 
     @Test
+    void find_runningStoredBeforeStops_isNotAskedToStop() {
+        ObjectId id = insertWithOldRequests(document -> document.append("status", "running"));
+
+        assertThat(repository.findById(id.toHexString())).get(RunAssert.RUN).isCollecting(false);
+        assertThat(repository.isStopRequested(id.toHexString())).isFalse();
+    }
+
+    @Test
     void find_runningStoredBeforeNextAttemptAndSearch_readsNeither() {
         ObjectId id = insertWithOldRequests(document -> document.append("status", "running"));
 

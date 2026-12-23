@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 public final class FakeRunRepository implements RunRepository {
 
     private static final Set<RunMark> INCOMPLETE_SEARCH =
-            Set.of(RunMark.BLOCKED, RunMark.THROTTLED, RunMark.BUDGET, RunMark.SKIPPED, RunMark.EMPTY);
+            Set.of(RunMark.BLOCKED, RunMark.THROTTLED, RunMark.BUDGET, RunMark.SKIPPED, RunMark.EMPTY, RunMark.STOPPED);
     private static final Set<RunMark> NOT_COLLECTED = Set.of(RunMark.SKIPPED, RunMark.BLOCKED);
 
     private final Map<String, Run> runs = new LinkedHashMap<>();
@@ -127,7 +127,8 @@ public final class FakeRunRepository implements RunRepository {
     public synchronized Optional<Run> findLatestCollected() {
         return runs.values().stream()
                 .filter(run -> run.stage() == RunStage.COLLECT && !run.dryRun() && run.status() == RunStatus.OK)
-                .filter(run -> Collections.disjoint(run.marks(), NOT_COLLECTED))
+                .filter(run ->
+                        run.marks().contains(RunMark.STOPPED) || Collections.disjoint(run.marks(), NOT_COLLECTED))
                 .reduce((first, second) -> second.startedAt().isBefore(first.startedAt()) ? first : second)
                 .map(FakeRunRepository::copy);
     }
@@ -185,6 +186,23 @@ public final class FakeRunRepository implements RunRepository {
                         .toList())
                 .toList();
         return new ResultPage<>(items, paging, launches.size());
+    }
+
+    @Override
+    public synchronized List<Run> findLaunch(String launchId) {
+        return runs.entrySet().stream()
+                .filter(entry -> entry.getValue().stage() == RunStage.COLLECT)
+                .filter(entry -> launchId.equals(
+                        Objects.requireNonNullElse(entry.getValue().launchId(), entry.getKey())))
+                .map(entry -> listed(entry.getValue()))
+                .sorted(Comparator.comparing(run -> Objects.requireNonNullElse(run.source(), "")))
+                .toList();
+    }
+
+    @Override
+    public synchronized boolean isStopRequested(String id) {
+        Run run = runs.get(id);
+        return run != null && run.stopRequested();
     }
 
     /** On equal starts, the run stored last wins, as the later id does in Mongo. */

@@ -11,6 +11,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **The counts of pluses and minuses in the lists are rounded on every side,** also when a vacancy has only one of them.
 - **The README is also in [German](README.de.md), [Russian](README.ru.md) and [Spanish](README.es.md).** The other documents are in English only.
 - **The link to an employer's page is no longer followed to `localhost` or a numeric local address** such as `127.0.0.1` or `192.168.…`, directly or by a redirect; names ending in `.localhost`, `.local` or `.internal` are refused too, and the text counts as not received. This does not cover every address of your network: other names, for example one without a dot, and some IPv6 addresses are still asked.
+- **The server can stop a running collection,** also one started by the schedule: `POST /api/runs/launches/{launchId}/stop` of the [REST API](docs/api.md). It sends no new request to a site, also in the middle of a long pause, and what it found stays. The next collection searches from the last complete one. The schedule itself does not change.
 
 ### Updating
 

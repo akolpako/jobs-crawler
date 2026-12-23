@@ -73,6 +73,8 @@ class PipelineControllerTest {
                 .willReturn(new Pipeline(
                         new Pipeline.Collect(
                                 true,
+                                null,
+                                false,
                                 List.of(new Pipeline.CollectingSource(
                                         "jobsch", new SourceBadge("jobs.ch", "J", "#e30613"))),
                                 false,
@@ -125,7 +127,7 @@ class PipelineControllerTest {
     void pipeline_funnel_givesStepsWithBranchesAndWhetherTheyWait() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, null, 0, 0, 0),
+                        new Pipeline.Collect(false, null, false, List.of(), false, 0, null, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -152,7 +154,8 @@ class PipelineControllerTest {
     void pipeline_blockedSource_givesBlocksInARowAndEndOfCooldown() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -177,7 +180,8 @@ class PipelineControllerTest {
     void pipeline_placesWaiting_givesBothCounts() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -195,7 +199,8 @@ class PipelineControllerTest {
     void pipeline_closedInPreparationAtRenamedCompany_namesTheCompanyRecord() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -219,7 +224,8 @@ class PipelineControllerTest {
     void pipeline_proposalsWaiting_givesTheirCount() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -236,7 +242,8 @@ class PipelineControllerTest {
     void pipeline_sourceAnsweredEmpty_givesItsRun() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -255,7 +262,8 @@ class PipelineControllerTest {
     void pipeline_builtInStopping_givesItsRunAndNoStart() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(
                                 true,
                                 false,
@@ -295,7 +303,8 @@ class PipelineControllerTest {
     void pipeline_builtInIdleWithoutKey_givesBlocker() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(
                                 false,
                                 false,
@@ -333,7 +342,8 @@ class PipelineControllerTest {
     void pipeline_builtInIdleAfterRun_givesLastEndedAndUnpricedModel() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(
                                 false,
                                 false,
@@ -379,7 +389,8 @@ class PipelineControllerTest {
     void pipeline_builtInFailed_givesReasonAndError() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
-                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(true, true, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),

@@ -46,6 +46,7 @@ public final class FakeVacancySource implements VacancySource {
     private final List<Duration> searchPeriods = new ArrayList<>();
     private int sessions;
     private final Map<String, Deque<SiteAnswer>> answers = new HashMap<>();
+    private final Map<String, Runnable> meanwhile = new HashMap<>();
     private AnswerLog heardBy = AnswerLog.NONE;
     private Set<String> countries = Set.of();
     private Optional<URI> termsUrl = Optional.empty();
@@ -112,6 +113,12 @@ public final class FakeVacancySource implements VacancySource {
     /** The next calls of {@code request} throw these errors in turn, the calls after them succeed. */
     public FakeVacancySource failOn(String request, RuntimeException... errors) {
         failures.computeIfAbsent(request, key -> new ArrayDeque<>()).addAll(Arrays.asList(errors));
+        return this;
+    }
+
+    /** What happens elsewhere while the next call of {@code request} is on its way. */
+    public FakeVacancySource during(String request, Runnable action) {
+        meanwhile.put(request, action);
         return this;
     }
 
@@ -212,6 +219,10 @@ public final class FakeVacancySource implements VacancySource {
 
     private void request(String request) {
         requests.add(request);
+        Runnable action = meanwhile.remove(request);
+        if (action != null) {
+            action.run();
+        }
         Deque<RuntimeException> queued = failures.getOrDefault(request, new ArrayDeque<>());
         Deque<SiteAnswer> given = answers.getOrDefault(request, new ArrayDeque<>());
         if (!given.isEmpty()) {

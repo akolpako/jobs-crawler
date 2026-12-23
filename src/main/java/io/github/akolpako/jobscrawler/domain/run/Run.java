@@ -47,7 +47,7 @@ public final class Run {
     private @Nullable BuiltInEvaluation builtIn;
     private @Nullable CvAdviceRun cvAdvice;
     private @Nullable CardCheckRun cardCheck;
-    private final @Nullable Long version;
+    private @Nullable Long version;
     private List<SourceRequest> requests = List.of();
 
     private Run(
@@ -413,7 +413,7 @@ public final class Run {
      */
     public void planNext(@Nullable NextAttempt next) {
         requireRunning();
-        state = new RunState.Running(next);
+        state = new RunState.Running(next, stopRequested());
     }
 
     /** Records an error the run survived, such as one vacancy whose text could not be read. */
@@ -423,12 +423,16 @@ public final class Run {
     }
 
     /**
-     * Ends the run.
+     * Ends the run. A collect run asked to stop ends marked {@link RunMark#STOPPED}, also when the stop came after its
+     * last check.
      *
      * @throws IllegalStateException for a run of the built-in evaluation, which ends through {@link #end}
      */
     public void succeed(Instant now) {
         requireNotBuiltIn();
+        if (stopRequested()) {
+            mark(RunMark.STOPPED);
+        }
         finish(RunStatus.OK, now);
     }
 
@@ -514,8 +518,18 @@ public final class Run {
         cvAdvice = requireCvAdvice().withModel(model, fallback);
     }
 
-    /** Whether the user asked a run of the built-in evaluation to stop; a call for CV advice is never stopped. */
+    public boolean isRunning() {
+        return status() == RunStatus.RUNNING;
+    }
+
+    /**
+     * Whether the user asked a run of the built-in evaluation or a running collect run to stop; a call for CV advice
+     * is never stopped.
+     */
     public boolean stopRequested() {
+        if (state instanceof RunState.Running running && running.stopRequested()) {
+            return true;
+        }
         BuiltInEvaluation evaluation = builtIn;
         return evaluation != null && evaluation.stopRequested();
     }
@@ -547,13 +561,37 @@ public final class Run {
     }
 
     /**
-     * Asks a run of the built-in evaluation to stop: it ends after the call to the provider in progress.
+     * Asks a run of the built-in evaluation or a collect run to stop: it ends after the call to the provider or the
+     * request to the site in progress.
      *
      * @throws IllegalTransitionException when the run is over already
      */
     public void requestStop() {
         requireRunning();
+        if (state instanceof RunState.Running(NextAttempt next, boolean ignored) && stage == RunStage.COLLECT) {
+            state = new RunState.Running(next, true);
+            return;
+        }
         builtIn = requireBuiltIn().stopping();
+    }
+
+    /**
+     * Takes over a stop another copy of this collect run stored meanwhile, with the version of that copy, so that this
+     * copy can be written again. A copy that has already ended ok is marked {@link RunMark#STOPPED}; a failure stays
+     * as it is.
+     *
+     * @param stored the stored copy, still running and asked to stop
+     */
+    public void takeOverStop(Run stored) {
+        if (!Objects.equals(id(), stored.id()) || !stored.isRunning() || !stored.stopRequested()) {
+            throw new IllegalArgumentException("Run " + id + " has no stop to take over from " + stored.id());
+        }
+        version = stored.version;
+        if (isRunning()) {
+            requestStop();
+        } else if (status() == RunStatus.OK) {
+            marks.add(RunMark.STOPPED);
+        }
     }
 
     /**

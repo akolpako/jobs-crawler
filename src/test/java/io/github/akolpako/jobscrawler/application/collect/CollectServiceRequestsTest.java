@@ -37,7 +37,7 @@ class CollectServiceRequestsTest extends CollectHarness {
     void watchTheStoredRunWhileItWaits() {
         sleeper = duration -> {
             storedDuringWaits.addAll(runs.findByStatus(RunStatus.RUNNING));
-            sleeps.add(duration);
+            recordSlice(duration);
             clock.advance(duration);
         };
     }

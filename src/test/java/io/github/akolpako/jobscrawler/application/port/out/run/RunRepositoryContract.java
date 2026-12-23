@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class RunRepositoryContract {
 
@@ -622,6 +623,12 @@ public abstract class RunRepositoryContract {
                         .startedAt(STARTED_AT.plusSeconds(480))
                         .succeededAt(STARTED_AT.plusSeconds(510))
                         .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .withMarks(RunMark.STOPPED)
+                        .startedAt(STARTED_AT.plusSeconds(540))
+                        .succeededAt(STARTED_AT.plusSeconds(570))
+                        .build());
 
         assertThat(repository().findRecentSearched("jobsch", 2))
                 .extracting(Run::id)
@@ -733,6 +740,12 @@ public abstract class RunRepositoryContract {
                 .insert(RunFixture.collect()
                         .startedAt(STARTED_AT.plusSeconds(240))
                         .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .withMarks(RunMark.STOPPED)
+                        .startedAt(STARTED_AT.plusSeconds(300))
+                        .succeededAt(STARTED_AT.plusSeconds(330))
+                        .build());
 
         assertThat(repository().findSearchedSince("jobsch", STARTED_AT)).isEmpty();
     }
@@ -781,7 +794,7 @@ public abstract class RunRepositoryContract {
     @ParameterizedTest
     @EnumSource(
             value = RunMark.class,
-            names = {"EMPTY", "THROTTLED", "BUDGET"})
+            names = {"EMPTY", "THROTTLED", "BUDGET", "STOPPED"})
     void findLatestCollected_okRunStoppedShortOrEmpty_returnsIt(RunMark mark) {
         Run run = repository()
                 .insert(RunFixture.collect()
@@ -1106,5 +1119,67 @@ public abstract class RunRepositoryContract {
                 .blockedBy(new RunRefusal(2, 9, List.of(), 2))
                 .succeeded()
                 .build();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RunMark.class,
+            names = {"SKIPPED", "BLOCKED"})
+    void findLatestCollected_stoppedRunWithoutASearch_returnsIt(RunMark mark) {
+        Run run = repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT)
+                        .withMarks(RunMark.STOPPED, mark)
+                        .succeededAt(FINISHED_AT)
+                        .build());
+
+        assertThat(repository().findLatestCollected()).map(Run::id).contains(run.id());
+    }
+
+    @Test
+    void findLaunch_runsOfSeveralLaunches_returnsItsOwnOrderedBySource() {
+        launched("linkedin", "launch-1", RunTrigger.MANUAL, STARTED_AT);
+        launched("jobsch", "launch-1", RunTrigger.MANUAL, STARTED_AT);
+        launched("jobsch", "launch-2", RunTrigger.MANUAL, FINISHED_AT);
+
+        assertThat(repository().findLaunch("launch-1"))
+                .extracting(run -> run.launchId() + " " + run.source())
+                .containsExactly("launch-1 jobsch", "launch-1 linkedin");
+    }
+
+    @Test
+    void findLaunch_oldRunWithoutLaunch_isFoundByItsId() {
+        Run old = repository()
+                .insert(RunFixture.collect().withoutLaunch().succeeded().build());
+
+        assertThat(repository().findLaunch(old.id())).extracting(Run::id).containsExactly(old.id());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {UNKNOWN_ID, "launch-9"})
+    void findLaunch_unknownLaunch_isEmpty(String launchId) {
+        assertThat(repository().findLaunch(launchId)).isEmpty();
+    }
+
+    @Test
+    void isStopRequested_runNotAsked_isFalse() {
+        Run run = repository().insert(RunFixture.collect().build());
+
+        assertThat(repository().isStopRequested(run.id())).isFalse();
+    }
+
+    @Test
+    void update_collectRunAskedToStop_isFoundAsked() {
+        NextAttempt next = NextAttemptFixture.create().build();
+        Run run = repository().insert(RunFixture.collect().waitingFor(next).build());
+        run.requestStop();
+
+        repository().update(run);
+
+        assertThat(repository().isStopRequested(run.id())).isTrue();
+        assertThat(repository().findById(run.id()))
+                .get(RunAssert.RUN)
+                .isCollecting(true)
+                .isWaitingFor(next);
     }
 }

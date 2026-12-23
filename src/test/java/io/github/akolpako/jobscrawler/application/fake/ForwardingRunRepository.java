@@ -97,4 +97,14 @@ public abstract class ForwardingRunRepository implements RunRepository {
     public ResultPage<List<Run>> findLaunches(Paging paging) {
         return delegate.findLaunches(paging);
     }
+
+    @Override
+    public List<Run> findLaunch(String launchId) {
+        return delegate.findLaunch(launchId);
+    }
+
+    @Override
+    public boolean isStopRequested(String id) {
+        return delegate.isStopRequested(id);
+    }
 }

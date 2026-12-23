@@ -101,7 +101,8 @@ abstract class CollectHarness {
     RunRepository journal = runs;
     RequestBudget budgetInUse = budget;
     Executor executor = DIRECT;
-    Sleeper sleeper = sleeps::add;
+    Sleeper sleeper = this::recordSlice;
+    private int sentBeforeTheWait = -1;
     RandomGenerator random = NO_JITTER;
 
     @BeforeEach
@@ -150,6 +151,16 @@ abstract class CollectHarness {
                 model,
                 new EvaluationGuides(),
                 new CityPlacesService(placesInUse));
+    }
+
+    void recordSlice(Duration slice) {
+        int sent = jobsch.requests().size() + swissdevjobs.requests().size();
+        if (sent == sentBeforeTheWait) {
+            sleeps.addLast(sleeps.removeLast().plus(slice));
+        } else {
+            sleeps.add(slice);
+        }
+        sentBeforeTheWait = sent;
     }
 
     CollectService serviceAt(Instant now) {

@@ -360,6 +360,58 @@ class RunTest {
     }
 
     @Test
+    void requestStop_collectRun_keepsGoingUntilItEnds() {
+        Run run = RunFixture.collect().build();
+
+        run.requestStop();
+
+        RunAssert.assertThat(run).isCollecting(true).hasMarks();
+    }
+
+    @Test
+    void requestStop_endedCollectRun_throws() {
+        Run run = RunFixture.collect().succeeded().build();
+
+        assertThatThrownBy(run::requestStop).isInstanceOf(IllegalTransitionException.class);
+    }
+
+    @Test
+    void planNext_stopRequested_keepsTheRequest() {
+        Run run = RunFixture.collect().stopRequested().build();
+
+        run.planNext(NextAttemptFixture.create().build());
+
+        RunAssert.assertThat(run).isCollecting(true);
+    }
+
+    @Test
+    void succeed_stopRequested_isMarkedStopped() {
+        Run run = RunFixture.collect().stopRequested().build();
+
+        run.succeed(FINISHED_AT);
+
+        RunAssert.assertThat(run).isOk().hasMarks(RunMark.STOPPED);
+        assertThat(run.stopRequested()).isFalse();
+    }
+
+    @Test
+    void fail_stopRequested_isNotMarkedStopped() {
+        Run run = RunFixture.collect().stopRequested().build();
+
+        run.fail("database went away", FINISHED_AT);
+
+        RunAssert.assertThat(run).hasFailedWith("database went away").hasMarks();
+    }
+
+    @Test
+    void takeOverStop_storedCopyNotAsked_throws() {
+        Run run = RunFixture.collect().build();
+        Run stored = RunFixture.collect().build();
+
+        assertThatThrownBy(() -> run.takeOverStop(stored)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void takenBy_secondModel_keepsFirst() {
         Run run = RunFixture.evaluation(RunStage.FILTER).withModel(HAIKU).build();
 

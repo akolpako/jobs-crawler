@@ -21,6 +21,14 @@ describe('ListNav', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
+  function windowOfWidth(width: number): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: width <= Number(/^\(max-width: (\d+)px\)$/.exec(query)![1]),
+    }));
+  }
+
   function tabs(): HTMLButtonElement[] {
     return [...fixture.nativeElement.querySelectorAll('[role=tab]')];
   }
@@ -82,6 +90,8 @@ describe('ListNav', () => {
   });
 
   it('moves between the tabs with the arrow keys, around the ends', () => {
+    windowOfWidth(1180);
+
     tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
@@ -179,12 +189,11 @@ describe('ListNav', () => {
     });
 
     it('moves only between the groups with the arrow keys', () => {
-      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      windowOfWidth(1179);
 
       tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
 
       expect(selected).toEqual(['B']);
-      vi.unstubAllGlobals();
     });
   });
 });

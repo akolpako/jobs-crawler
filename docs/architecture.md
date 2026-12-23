@@ -69,7 +69,7 @@ A job site is one adapter and its test. The collector, the REST API and the UI f
 | Method | What it gives |
 |---|---|
 | `id()`, `badge()`, `countries()` | the name, letter and colour in the UI; an empty set of countries means the whole world |
-| `termsUrl()`, optional | the page of the site's terms, linked in Onboarding; declared only once the owner has read the terms at that address |
+| `termsUrl()`, optional | the page of the site's terms, linked in Onboarding and in Settings → Sources; declared only once the owner has read the terms at that address |
 | `defaultConfig()` | switched off, the limits the site tolerates, no keywords: what to search is the user's choice |
 | `search` | one page of cards. It gets the period to look back over (from the start of the last complete search, a day to 30 days; a week before the first); a site that lists every open posting ignores it |
 | `fetchText` | the text of a posting |

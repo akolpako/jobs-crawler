@@ -19,8 +19,10 @@ Install jobs-crawler on this machine and set it up with me.
    what to install and stop. Before you clone or start anything, look for a copy that is already here:
    `docker volume ls -q | grep -x jobs-crawler_mongo-data`. If it prints the name, a second copy would
    take over the database of the first. `docker compose ls -a` shows the folder of the first copy: if it
-   is ./jobs-crawler here, change nothing in it, run `docker compose up -d` there and wait for the
-   health answer below; if it is another folder or none is shown, tell me and stop.
+   is ./jobs-crawler here, change nothing in it (updating it is my own step, under Update in its README):
+   run only `docker compose start` there, which neither builds nor recreates anything, and wait for the
+   health answer below. Ports 8731 and 27731 are then busy with that copy itself: that is fine. If it is
+   another folder or none is shown, tell me and stop.
    Without a copy, check that nothing listens on port 8731 or 27731; if something does, tell me which
    process and stop. Then clone https://github.com/akolpako/jobs-crawler into ./jobs-crawler (if the
    folder is already a clone, leave it as it is), check out the newest version in it
@@ -37,7 +39,8 @@ Install jobs-crawler on this machine and set it up with me.
    - one to five search words (the countries' answer offers some in their languages);
    - the title filter: words a job title must contain, and words that drop it;
    - hard rules: what is unacceptable to me (level, languages, country, kind of employment…),
-     each as a label and a sentence "reject if…";
+     each as a label and the condition that rejects, such as "Junior, internship". Write no "reject if"
+     in front of it, in any language: Criteria puts "Rejects when" there itself;
    - pluses and minuses, each with a weight: positive for a plus, negative for a minus
      (the app's own defaults go from 1 to 3);
    - whether to collect every day.

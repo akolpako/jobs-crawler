@@ -1877,6 +1877,13 @@ export const ru: Catalog = {
     dryRunSuffix: ', пробный',
     wouldBeNew: (count) => `новых было бы: ${num(count)}`,
     fresh: (count) => `новых: ${num(count)}`,
+    allKnown: (found) => {
+      if (found === 1) return 'найдена 1, уже известна';
+      // 21, 101: «все 21» does not agree in Russian, so the number stands after the words.
+      return word(found, 'one', 'few', 'many') === 'one'
+        ? `все уже известны: ${num(found)}`
+        : `все ${num(found)} уже известны`;
+    },
     sourceBlocked: (name) => `${name} заблокирован`,
     sourceThrottled: (name) => `${name} остановлен: слишком много запросов`,
     sourceFailed: (name) => `${name}: сбой`,

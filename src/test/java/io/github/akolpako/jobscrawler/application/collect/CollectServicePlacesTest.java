@@ -20,6 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class CollectServicePlacesTest extends CollectHarness {
 
@@ -120,6 +121,27 @@ class CollectServicePlacesTest extends CollectHarness {
         VacancyAssert.assertThat(collected()).hasPlaces("p1");
     }
 
+    @ParameterizedTest
+    @MethodSource("statesWithoutPlaces")
+    void start_placeTakenFromTheSpellingWhileThePageIsStored_leavesTheCardWithoutPlaces(AliasState state) {
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Opportunity")
+                .resolved("p1")
+                .build());
+        placesInUse = new ChangedAfterTheLook(places, state);
+        cardIn("Opportunity");
+
+        service().start(CollectCommand.ALL);
+
+        VacancyAssert.assertThat(collected()).hasPlaces();
+        assertThat(places.getAlias("opportunity").state()).isEqualTo(state);
+    }
+
+    private static List<AliasState> statesWithoutPlaces() {
+        return List.of(new AliasState.NoPlace(), new AliasState.Remote(), new AliasState.Pending());
+    }
+
     @Test
     void start_cardOfNewSpelling_storesTheSpellingWaitingForTheAgent() {
         cardIn("Cham");
@@ -199,6 +221,27 @@ class CollectServicePlacesTest extends CollectHarness {
             PlaceAlias stored = places.insertAlias(alias);
             places.updateAlias(stored.marked(new AliasState.Resolved(List.of("p1")), Actor.AGENT, alias.at()));
             return stored;
+        }
+    }
+
+    private static final class ChangedAfterTheLook extends ForwardingPlaceRepository {
+
+        private final FakePlaceRepository places;
+        private final AliasState state;
+
+        ChangedAfterTheLook(FakePlaceRepository places, AliasState state) {
+            super(places);
+            this.places = places;
+            this.state = state;
+        }
+
+        @Override
+        public List<PlaceAlias> findAliasesByKeys(Collection<String> keys) {
+            List<PlaceAlias> looked = places.findAliasesByKeys(keys);
+            looked.stream()
+                    .filter(alias -> alias.state() instanceof AliasState.Resolved)
+                    .forEach(alias -> places.updateAlias(alias.marked(state, Actor.USER, alias.at())));
+            return looked;
         }
     }
 

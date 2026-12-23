@@ -81,7 +81,7 @@ class PlaceLocatorTest {
                 .resolved("p1")
                 .build());
 
-        locator.catchUp(List.of("6300 Zug"));
+        locator.catchUp(List.of("6300 Zug"), Map.of());
 
         VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces("p1");
     }
@@ -96,7 +96,7 @@ class PlaceLocatorTest {
                 .noPlace()
                 .build());
 
-        locator.catchUp(List.of("Opportunity"));
+        locator.catchUp(List.of("Opportunity"), Map.of("opportunity", List.of("p1")));
 
         VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
     }

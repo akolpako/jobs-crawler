@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 
@@ -88,5 +93,27 @@ class GeoNamesTownsTest {
             GeoNamesTowns.read(Objects.requireNonNull(zip), 500, towns::addAll);
         }
         return towns;
+    }
+
+    @Test
+    void readDetails_sectionOfACityAndATown_tellsThemApartWithTheirNamesInOtherScripts() throws IOException {
+        List<GeoNamesTowns.Details> details = new ArrayList<>();
+
+        GeoNamesTowns.readDetails(
+                zipped(MAGENWIL, MAGENWIL.replace("2659836", "9000001").replace("\tPPL\t", "\tPPLX\t")), details::add);
+
+        assertThat(details)
+                .containsExactly(
+                        new GeoNamesTowns.Details("2659836", false, List.of("Мегенвиль")),
+                        new GeoNamesTowns.Details("9000001", true, List.of("Мегенвиль")));
+    }
+
+    private static InputStream zipped(String... rows) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("CH.txt"));
+            zip.write(String.join("\n", rows).getBytes(StandardCharsets.UTF_8));
+        }
+        return new ByteArrayInputStream(bytes.toByteArray());
     }
 }

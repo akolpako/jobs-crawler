@@ -17,12 +17,16 @@ import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Turns paths into stored places: finds the places a path names and makes only the missing ones. A region is known
@@ -36,6 +40,8 @@ import org.jspecify.annotations.Nullable;
  * download of its towns.
  */
 final class PlacePaths {
+
+    private static final Logger log = LoggerFactory.getLogger(PlacePaths.class);
 
     private final PlaceRepository places;
     private final SpellingMarks marks;
@@ -57,15 +63,38 @@ final class PlacePaths {
      */
     List<String> placesOf(List<List<PlaceStep>> paths, Actor by) {
         paths.forEach(PlacePaths::requireKnownRegions);
-        PlaceTree tree = new PlaceTree(places.findAll(), places.findAliasesByKind(Set.of(AliasKind.RESOLVED)));
-        Walk walk = new Walk(tree, new PlaceDirectory(towns.repository()), by, new LinkedHashSet<>());
-        List<String> ids = paths.stream()
-                .map(path ->
-                        Objects.requireNonNull(tree.settled(walk(path, walk)).id(), "a stored place has an id"))
-                .distinct()
-                .toList();
+        Walk walk = start(by);
+        List<String> ids =
+                paths.stream().map(path -> placeOf(path, walk)).distinct().toList();
         walk.countries().forEach(towns::requestIfDue);
         return ids;
+    }
+
+    /**
+     * The id of the place of each path, by the keys of {@code paths}. A path the stored places refuse, because the
+     * user arranged them in another way, is left out.
+     */
+    Map<String, String> placesByKey(Map<String, List<PlaceStep>> paths, Actor by) {
+        Walk walk = start(by);
+        Map<String, String> ids = new LinkedHashMap<>();
+        paths.forEach((key, path) -> {
+            try {
+                ids.put(key, placeOf(path, walk));
+            } catch (InvalidValueException e) {
+                log.info("The path of spelling {} does not fit the stored places: {}", key, e.getMessage());
+            }
+        });
+        walk.countries().forEach(towns::requestIfDue);
+        return ids;
+    }
+
+    private Walk start(Actor by) {
+        PlaceTree tree = new PlaceTree(places.findAll(), places.findAliasesByKind(Set.of(AliasKind.RESOLVED)));
+        return new Walk(tree, new PlaceDirectory(towns.repository()), by, new LinkedHashSet<>());
+    }
+
+    private String placeOf(List<PlaceStep> path, Walk walk) {
+        return Objects.requireNonNull(walk.tree().settled(walk(path, walk)).id(), "a stored place has an id");
     }
 
     private static void requireKnownRegions(List<PlaceStep> path) {
@@ -199,8 +228,8 @@ final class PlacePaths {
         PlaceTree tree = walk.tree();
         Place stored;
         try {
-            stored = places.insert(
-                    candidate.likely(tree.similarTo(candidate).map(Place::id).orElse(null)));
+            stored = places.insert(candidate.likely(
+                    likelyDuplicate(candidate, walk).map(Place::id).orElse(null)));
         } catch (DuplicatePlaceException e) {
             stored = places.findSame(candidate).orElseThrow(() -> e);
         }
@@ -208,6 +237,37 @@ final class PlacePaths {
         takeOverRegion(stored, tree);
         Optional.ofNullable(tree.path(stored).getLast().code()).ifPresent(walk.countries()::add);
         return stored;
+    }
+
+    /**
+     * The stored place {@code candidate} may be the same as. Of a place the server makes it knows what it is, so
+     * another town or region of the directory with a similar name ({@code Omsk} and {@code Tomsk}) is none.
+     */
+    private static Optional<Place> likelyDuplicate(Place candidate, Walk walk) {
+        PlaceTree tree = walk.tree();
+        if (candidate.by() != Actor.SYSTEM) {
+            return tree.similarTo(candidate);
+        }
+        if (candidate.kind() == PlaceKind.REGION) {
+            return Optional.empty();
+        }
+        Optional<String> own = townId(candidate, walk);
+        return tree.similarTo(candidate, stored -> {
+            Optional<String> other = townId(stored, walk);
+            return own.isEmpty() || other.isEmpty() || own.equals(other);
+        });
+    }
+
+    /** The id of the directory's town a city stands for; empty when the directory does not have it. */
+    private static Optional<String> townId(Place city, Walk walk) {
+        List<Place> path = walk.tree().path(city);
+        String country = path.getLast().code();
+        String region = path.size() > 1 && path.get(1).kind() == PlaceKind.REGION
+                ? path.get(1).code()
+                : null;
+        return country == null
+                ? Optional.empty()
+                : walk.directory().town(country, region, city.nameKey()).map(Town::id);
     }
 
     private void takeOverRegion(Place city, PlaceTree tree) {

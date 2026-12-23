@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.collect;
 
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
+import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -19,7 +20,8 @@ import org.slf4j.LoggerFactory;
  * Stores the runs of one start of the collector under a shared launch id. A source whose previous run started less
  * than {@code limits.minIntervalMinutes} ago, or that is cooling down after blocks, ends skipped at once and sends no
  * request, unless the command forces the collection. After the last source of a collection that is not a dry run, the logos its postings showed are
- * downloaded for the companies that have none, still under the collect lock.
+ * downloaded for the companies that have none, still under the collect lock. Beside such a collection the spellings of
+ * places stored before and still waiting are looked up in the directory again.
  */
 public final class LaunchRuns {
 
@@ -28,11 +30,17 @@ public final class LaunchRuns {
     private final CollectJournal journal;
     private final SourceCollections collections;
     private final CompanyLogoService logos;
+    private final RecognizeSpellingsUseCase spellings;
 
-    public LaunchRuns(CollectJournal journal, SourceCollections collections, CompanyLogoService logos) {
+    public LaunchRuns(
+            CollectJournal journal,
+            SourceCollections collections,
+            CompanyLogoService logos,
+            RecognizeSpellingsUseCase spellings) {
         this.journal = journal;
         this.collections = collections;
         this.logos = logos;
+        this.spellings = spellings;
     }
 
     /** When storing fails midway, the runs stored so far end failed and skipped. */
@@ -66,8 +74,9 @@ public final class LaunchRuns {
             journal.abandon(inserted, e, now);
             throw e;
         }
-        Runnable afterwards = command.dryRun() || ready.isEmpty() ? () -> {} : this::fetchLogos;
-        return new PreparedLaunch(runIds, ready, afterwards);
+        return command.dryRun() || ready.isEmpty()
+                ? new PreparedLaunch(runIds, ready, () -> {}, () -> {})
+                : new PreparedLaunch(runIds, ready, spellings::recognizeWaiting, this::fetchLogos);
     }
 
     /**

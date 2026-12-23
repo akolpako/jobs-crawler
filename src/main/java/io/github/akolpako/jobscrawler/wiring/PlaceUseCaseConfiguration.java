@@ -5,9 +5,12 @@ import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.place.PlaceSearchService;
 import io.github.akolpako.jobscrawler.application.place.PlaceService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SourceNames;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.place.SpellingRecognition;
 import io.github.akolpako.jobscrawler.application.place.TownFileService;
+import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
@@ -18,6 +21,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,8 +31,20 @@ import org.springframework.context.annotation.Configuration;
 class PlaceUseCaseConfiguration {
 
     @Bean
-    PlaceLocator placeLocator(PlaceRepository places, VacancyRepository vacancies, Clock clock) {
-        return new PlaceLocator(places, vacancies, clock);
+    PlaceLocator placeLocator(
+            PlaceRepository places, VacancyRepository vacancies, SpellingRecognition recognition, Clock clock) {
+        return new PlaceLocator(places, vacancies, recognition, clock);
+    }
+
+    @Bean
+    SpellingRecognition spellingRecognition(
+            PlaceStores stores, TownFileService towns, List<VacancySource> adapters, Clock clock) {
+        return new SpellingRecognition(
+                stores,
+                towns,
+                new SourceCountries(
+                        adapters.stream().collect(Collectors.toMap(VacancySource::id, VacancySource::countries))),
+                clock);
     }
 
     @Bean
@@ -38,13 +54,16 @@ class PlaceUseCaseConfiguration {
 
     /** Downloads run on Spring Boot's application task executor. */
     @Bean
-    TownFileService townFileService(
-            PlaceRepository places,
-            TownRepository towns,
-            TownFileSource source,
+    TownDownloads townDownloads(
             @Qualifier("applicationTaskExecutor") Executor executor,
-            Clock clock) {
-        return new TownFileService(places, towns, source, executor, clock);
+            ObjectProvider<RecognizeSpellingsUseCase> spellings) {
+        return new TownDownloads(executor, spellings::getObject);
+    }
+
+    @Bean
+    TownFileService townFileService(
+            PlaceRepository places, TownRepository towns, TownFileSource source, TownDownloads downloads, Clock clock) {
+        return new TownFileService(places, towns, source, downloads::run, clock);
     }
 
     @Bean

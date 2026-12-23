@@ -17,7 +17,7 @@ public sealed interface AliasState {
     }
 
     /**
-     * Waits for the agent to mark it.
+     * Waits for a place: from the server when its directory leaves no doubt, otherwise from the agent.
      *
      * @param lease the batch of the agent it was handed to; {@code null} when no batch took it yet
      */

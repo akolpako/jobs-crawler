@@ -27,6 +27,9 @@ import java.util.zip.ZipInputStream;
  */
 public final class GeoNamesTowns {
 
+    /** The feature code of a section of a city ({@code Oerlikon}). */
+    private static final String SECTION = "PPLX";
+
     private static final Pattern TAB = Pattern.compile("\t");
     private static final Pattern COMMA = Pattern.compile(",");
     private static final int COLUMNS = 15;
@@ -42,23 +45,11 @@ public final class GeoNamesTowns {
      * @throws IOException when the stream is no zip with a dump in it
      */
     public static int read(InputStream zip, int size, Consumer<List<Town>> batches) throws IOException {
-        ZipInputStream entries = new ZipInputStream(zip, StandardCharsets.UTF_8);
-        ZipEntry entry;
-        while ((entry = entries.getNextEntry()) != null) {
-            String name = entry.getName().toLowerCase(Locale.ROOT);
-            if (name.endsWith(".txt") && !name.startsWith("readme")) {
-                return readRows(entries, size, batches);
-            }
-        }
-        throw new IOException("The file has no list of places");
-    }
-
-    private static int readRows(InputStream rows, int size, Consumer<List<Town>> batches) throws IOException {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(rows, StandardCharsets.UTF_8));
+        BufferedReader rows = rows(zip);
         List<Town> batch = new ArrayList<>(size);
         int count = 0;
         String line;
-        while ((line = reader.readLine()) != null) {
+        while ((line = rows.readLine()) != null) {
             Optional<Town> town = parse(line);
             if (town.isEmpty()) {
                 continue;
@@ -76,12 +67,39 @@ public final class GeoNamesTowns {
         return count;
     }
 
+    /**
+     * Hands over what a {@link Town} leaves out, for each town of the zipped dump.
+     *
+     * @throws IOException when the stream is no zip with a dump in it
+     */
+    static void readDetails(InputStream zip, Consumer<Details> details) throws IOException {
+        BufferedReader rows = rows(zip);
+        String line;
+        while ((line = rows.readLine()) != null) {
+            String[] columns = TAB.split(line, -1);
+            if (isTown(columns)) {
+                details.accept(new Details(columns[0], SECTION.equals(columns[7]), inOtherScripts(columns[3])));
+            }
+        }
+    }
+
+    /** The rows of the dump in the zip. */
+    private static BufferedReader rows(InputStream zip) throws IOException {
+        ZipInputStream entries = new ZipInputStream(zip, StandardCharsets.UTF_8);
+        ZipEntry entry;
+        while ((entry = entries.getNextEntry()) != null) {
+            String name = entry.getName().toLowerCase(Locale.ROOT);
+            if (name.endsWith(".txt") && !name.startsWith("readme")) {
+                return new BufferedReader(new InputStreamReader(entries, StandardCharsets.UTF_8));
+            }
+        }
+        throw new IOException("The file has no list of places");
+    }
+
     /** A row of a dump; empty for a row of another feature class or one without a name. */
     static Optional<Town> parse(String line) {
         String[] columns = TAB.split(line, -1);
-        if (columns.length < COLUMNS
-                || !"P".equals(columns[6])
-                || PlaceKey.of(columns[1]).isEmpty()) {
+        if (!isTown(columns)) {
             return Optional.empty();
         }
         String name = columns[1].strip();
@@ -96,6 +114,22 @@ public final class GeoNamesTowns {
                 Regions.ofAdmin1(country, columns[10].strip()).orElse(null),
                 population(columns[14]),
                 otherNames(country, name, columns[2] + "," + columns[3])));
+    }
+
+    private static boolean isTown(String[] columns) {
+        return columns.length >= COLUMNS
+                && "P".equals(columns[6])
+                && PlaceKey.of(columns[1]).isPresent();
+    }
+
+    private static List<String> inOtherScripts(String column) {
+        return COMMA.splitAsStream(column)
+                .map(String::strip)
+                .filter(name -> !name.isEmpty()
+                        && name.length() < Place.MAX_NAME
+                        && !Character.isLowerCase(name.codePointAt(0))
+                        && !writtenIn(name, UnicodeScript.LATIN))
+                .toList();
     }
 
     private static List<String> otherNames(String country, String name, String column) {
@@ -136,4 +170,12 @@ public final class GeoNamesTowns {
             return 0;
         }
     }
+
+    /**
+     * What a {@link Town} leaves out: the search of places has no use for it.
+     *
+     * @param section        whether it is a section of a city, not a town of its own
+     * @param inOtherScripts its names in other scripts than the Latin one, whatever its country
+     */
+    record Details(String id, boolean section, List<String> inOtherScripts) {}
 }

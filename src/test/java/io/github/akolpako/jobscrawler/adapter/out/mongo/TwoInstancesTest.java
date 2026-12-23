@@ -74,7 +74,9 @@ import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.place.SpellingRecognition;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.PresetLoad;
@@ -95,12 +97,15 @@ import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.place.AliasState;
+import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -114,6 +119,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -125,6 +131,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -280,6 +287,22 @@ class TwoInstancesTest {
                 .extracting(StatusChange::to)
                 .contains(VacancyStatus.FILTERED)
                 .matches(statuses -> statuses.contains(VacancyStatus.PASSED) == verdictStored);
+    }
+
+    @RepeatedTest(5)
+    void recognizeWaiting_bothAtOnce_makeOnePlace() throws Exception {
+        first.sources.save(SourceConfigFixture.create().withId("hhru").build());
+        Stream.of("Москва", "Moscow", "Санкт-Петербург")
+                .forEach(raw -> first.places.insertAlias(
+                        PlaceAliasFixture.create().unsaved().withRaw(raw).build()));
+
+        together(first::recognizeSpellings, second::recognizeSpellings);
+
+        assertThat(first.places.findAll())
+                .extracting(Place::name)
+                .containsExactlyInAnyOrder("Russia", "Moscow", "Moscow", "Saint Petersburg", "Saint Petersburg");
+        assertThat(first.places.findAliasesByKind(Set.of(AliasState.AliasKind.RESOLVED)))
+                .hasSize(3);
     }
 
     @Test
@@ -441,6 +464,11 @@ class TwoInstancesTest {
         final MongoRunRepository runs = new MongoRunRepository(mongo);
         final MongoSettingsRepository settings = new MongoSettingsRepository(mongo);
         final MongoSourceConfigRepository sources = new MongoSourceConfigRepository(mongo, id -> id);
+        final SpellingRecognition recognition = new SpellingRecognition(
+                new PlaceStores(places, vacancies, sources),
+                new FakeTownRepository().downloads(places, Clock.systemUTC()),
+                new SourceCountries(Map.of("hhru", Set.of("RU"))),
+                Clock.systemUTC());
         final MongoCompanyLogoStore logos = new MongoCompanyLogoStore(mongo);
         final MongoLimitResets resets = new MongoLimitResets(mongo);
         final ShedLocks locks = new ShedLocks(databases);
@@ -513,13 +541,18 @@ class TwoInstancesTest {
                     executor);
         }
 
+        Boolean recognizeSpellings() {
+            recognition.recognizeWaiting();
+            return true;
+        }
+
         CollectService collect(java.util.concurrent.Executor executor) {
             CollectJournal journal = new CollectJournal(runs, resets, Clock.systemUTC());
             SourceCollections collections = new SourceCollections(
                     new CollectStores(vacancies, runs, criteria),
                     new Registries(
                             new CompanyRegistry(companies),
-                            new PlaceLocator(places, vacancies, Clock.systemUTC()),
+                            new PlaceLocator(places, vacancies, recognition, Clock.systemUTC()),
                             new DuplicateChecks(vacancies, places, new MongoDuplicateDecisionRepository(mongo))),
                     new SourcePacing(
                             new MongoRequestBudget(mongo),
@@ -547,7 +580,8 @@ class TwoInstancesTest {
                                     new FakeLogoDownloader(),
                                     new FakeHomePageReader(),
                                     new PipelineClock(settings, Clock.systemUTC()),
-                                    duration -> {})));
+                                    duration -> {}),
+                            recognition));
             return new CollectService(collectLock, journal, preparation, executor, Clock.systemUTC());
         }
 

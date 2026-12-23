@@ -8,6 +8,8 @@ import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -46,6 +48,26 @@ final class SpellingMarks {
                 .map(alias -> places.updateAlias(alias.marked(state, Actor.AGENT, clock.instant()))));
         stored.ifPresent(alias -> vacancies.locate(key, state.placeIds()));
         return stored;
+    }
+
+    /**
+     * Marks a spelling with the place the server's directory has for it, only while it waits free and nobody decided
+     * on it: a mark of the agent or the user, a batch that holds it, and a spelling the user made wait again stay.
+     *
+     * @return whether it was marked
+     */
+    boolean markWaiting(String key, String placeId) {
+        AliasState state = new AliasState.Resolved(List.of(placeId));
+        Optional<PlaceAlias> stored = OptimisticRetry.call(() -> places.findAlias(key)
+                .filter(alias -> undecided(alias, clock.instant()))
+                .map(alias -> places.updateAlias(alias.marked(state, Actor.SYSTEM, clock.instant()))));
+        stored.ifPresent(alias -> vacancies.locate(key, state.placeIds()));
+        return stored.isPresent();
+    }
+
+    /** Whether the spelling waits as it was first stored: no batch holds it and the user did not take its mark off. */
+    static boolean undecided(PlaceAlias alias, Instant now) {
+        return alias.by() == Actor.SYSTEM && alias.free(now);
     }
 
     /** Every spelling of place {@code from} names {@code to} instead, and so do its vacancies. */

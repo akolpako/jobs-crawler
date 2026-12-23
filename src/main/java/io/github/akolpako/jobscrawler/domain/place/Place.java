@@ -21,8 +21,9 @@ import org.jspecify.annotations.Nullable;
  * @param code                {@code null} for a city or a district
  * @param parentId            {@code null} for a country
  * @param possibleDuplicateOf a place of the same kind in the same country with a similar name when this one was
- *                            made; {@code null} when there was none or the user said they differ
- * @param by                  who made it: the agent or the user
+ *                            made; {@code null} when there was none, the user said they differ, or the server
+ *                            made this one and its directory has them as two cities
+ * @param by                  who made it: the agent, the user, or the server for a spelling it recognised itself
  * @param version             {@code null} until stored
  */
 public record Place(

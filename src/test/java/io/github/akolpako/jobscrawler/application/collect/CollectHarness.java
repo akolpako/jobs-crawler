@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
@@ -33,6 +34,9 @@ import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
+import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
+import io.github.akolpako.jobscrawler.application.place.SpellingRecognition;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
@@ -55,6 +59,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.random.RandomGenerator;
@@ -89,6 +94,7 @@ abstract class CollectHarness {
     final FakeVacancySource jobsch = new FakeVacancySource("jobsch");
     final FakeVacancySource swissdevjobs = new FakeVacancySource("swissdevjobs");
     final MutableClock clock = new MutableClock(NOW);
+    final FakeTownRepository towns = new FakeTownRepository();
     final FakeModelKeyRepository keys = new FakeModelKeyRepository();
     final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
     final FakeModelTables tables =
@@ -113,11 +119,12 @@ abstract class CollectHarness {
 
     CollectService service() {
         CollectJournal collectJournal = new CollectJournal(journal, resets, clock);
+        SpellingRecognition recognition = recognition();
         SourceCollections collections = new SourceCollections(
                 new CollectStores(vacancies, journal, criteria),
                 new Registries(
                         registry,
-                        new PlaceLocator(placesInUse, vacancies, clock),
+                        new PlaceLocator(placesInUse, vacancies, recognition, clock),
                         new DuplicateChecks(vacancies, placesInUse, decisionsInUse)),
                 new SourcePacing(budgetInUse, sleeper, random, new PipelineClock(settingsInUse, clock)),
                 cardParts(),
@@ -135,8 +142,17 @@ abstract class CollectHarness {
                                 logoDownloader,
                                 new FakeHomePageReader(),
                                 new PipelineClock(settingsInUse, clock),
-                                sleeper)));
+                                sleeper),
+                        recognition));
         return new CollectService(collectLock, collectJournal, preparation, executor, clock);
+    }
+
+    private SpellingRecognition recognition() {
+        return new SpellingRecognition(
+                new PlaceStores(placesInUse, vacancies, sourceConfigs),
+                towns.downloads(placesInUse, clock),
+                new SourceCountries(Map.of(jobsch.id(), jobsch.countries())),
+                clock);
     }
 
     private CardScreeningParts cardParts() {

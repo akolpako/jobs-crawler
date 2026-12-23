@@ -54,6 +54,13 @@ public final class PlaceAliasFixture {
         return this;
     }
 
+    /** A spelling whose mark the user took off. */
+    public PlaceAliasFixture waitingByUser() {
+        this.state = new AliasState.Pending();
+        this.by = Actor.USER;
+        return this;
+    }
+
     public PlaceAliasFixture remote() {
         return markedByAgent(new AliasState.Remote());
     }

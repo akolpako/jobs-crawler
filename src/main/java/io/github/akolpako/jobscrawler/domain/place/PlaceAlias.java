@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param key     the key of the spelling, unique
  * @param raw     the spelling as first met
- * @param by      who set the state: the system for a new spelling, the agent or the user
+ * @param by      who set the state: the system for a new spelling and for one the server found the place of, the
+ *                agent or the user
  * @param at      when the state was set
  * @param version {@code null} until stored
  */
@@ -37,7 +38,7 @@ public record PlaceAlias(
     }
 
     /**
-     * A spelling met for the first time, waiting for the agent.
+     * A spelling met for the first time, waiting for a place.
      *
      * @throws InvalidValueException when {@code raw} has no letter
      */

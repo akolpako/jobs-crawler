@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -28,6 +29,12 @@ public final class FakeTownRepository implements TownRepository {
     /** The downloads of town files into this repository from the saved files, run at once on the caller's thread. */
     public TownFileService downloads(PlaceRepository places, Clock clock) {
         return new TownFileService(places, this, new FakeTownFileSource(), Runnable::run, clock);
+    }
+
+    /** Stores {@code found} as the downloaded towns of {@code country}, all it has. */
+    public void ready(String country, Instant at, Town... found) {
+        insertFile(TownFile.loading(country, at).ready(at, found.length));
+        insertTowns(List.of(found));
     }
 
     @Override

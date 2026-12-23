@@ -102,6 +102,10 @@ class SpellingRecognitionTest {
             Санкт-Петербург | COUNTRY Russia, REGION Saint Petersburg, CITY Saint Petersburg
             Zürich          | COUNTRY Switzerland, REGION Zürich, CITY Zürich
             Aargau          | COUNTRY Switzerland, REGION Aargau
+            Basel, Basel, Switzerland     | COUNTRY Switzerland, REGION Basel-Stadt, CITY Basel
+            Buchs, Aargau, Switzerland    | COUNTRY Switzerland, REGION Aargau, CITY Buchs
+            Одинцово (Московская область) | COUNTRY Russia, REGION Moscow Province, CITY Odintsovo
+            Freiburg, Dresden, Germany    | waits
             Киров           | waits
             Берлин          | waits
             """)

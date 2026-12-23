@@ -124,15 +124,19 @@ The server knows the first-level regions of every country (ISO 3166-2) with thei
 
 ### How a spelling gets its place
 
-The server compares the whole spelling of a site with the names of its directory, in every language and script it has them in, and gives it a place only when one of these rules holds. "Your countries" are the countries of the sites that are switched on and of their locations; the towns of other countries are not downloaded for this.
+The server compares a spelling of a site with the names of its directory, in every language and script it has them in, and gives it a place only when one of these rules holds. It compares the whole spelling; only a town followed by its region, its country or both is read by its parts. "Your countries" are the countries of the sites that are switched on and of their locations; the towns of other countries are not downloaded for this.
 
 | Rule | The place | Example |
 |---|---|---|
 | a large city | a city of your countries with 100,000 people or more, when every other town of the name in them that has 5000 people or more is at least 50 times smaller | `Москва`, `8005 Zürich` |
 | the only town | a smaller city from 5000 people up, when the towns of all your countries are downloaded, none of them has the same name, and no city abroad of the name is larger | `Luzern` |
 | a region | a region without a city of its own name, when no city of your countries has the name | `Aargau` |
+| a town with its country | what the rules above find in the named country alone: only its towns must be downloaded, and cities of the name abroad do not matter. The country is one of yours | `Baden, Switzerland`, `Basel, Basel, Switzerland` |
+| a town with its region | the city of that region from 5000 people up, when every other town of the name there that has 5000 people or more is at least 50 times smaller. The towns need not be downloaded. The region is written exactly by one of its names, before the country or in brackets | `Buchs, Aargau, Switzerland`, `Одинцово (Московская область)` |
 
-The place shows under the name the directory has for it: `Москва` is Moscow. Everything else waits for the evaluation, where the AI marks it, or for you: a name of several towns, a part of a city, several places in one spelling, words besides the name (`Zürich und Umgebung`, `Zürich, Schweiz`), and the only town of a name that a larger city abroad has too. A wrong place is worse than a spelling that waits.
+The place shows under the name the directory has for it: `Москва` is Moscow. Everything else waits for the evaluation, where the AI marks it, or for you: a name of several towns, a part of a city, several places in one spelling, words besides the name (`Zürich und Umgebung`), a short form of a region or country (`Olten, CH`), a named country that is not one of yours, and the only town of a name that a larger city abroad has too. A wrong place is worse than a spelling that waits.
+
+One mistake is possible: `Winterthur, Zurich, Switzerland` is read as the town Winterthur in the region of Zürich, also when a site means the two cities. Settings → Places corrects such a spelling.
 
 New spellings are compared when a vacancy is collected; those that wait are compared again after every start, when the towns of a country are downloaded, and at the beginning of a collection. What the agent or you decided is never changed, and a spelling whose place you took off stays without one until the agent or you mark it: until then Settings → Places lists it under Unrecognised places, beside those the agent was unsure of or found ambiguous.
 

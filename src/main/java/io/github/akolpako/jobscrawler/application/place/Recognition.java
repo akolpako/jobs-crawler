@@ -28,6 +28,8 @@ sealed interface Recognition {
     enum Rule {
         LARGE_CITY,
         ONLY_TOWN,
-        REGION
+        REGION,
+        NAMED_REGION,
+        NAMED_COUNTRY
     }
 }

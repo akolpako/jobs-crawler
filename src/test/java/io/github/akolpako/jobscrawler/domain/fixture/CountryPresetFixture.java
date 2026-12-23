@@ -69,11 +69,11 @@ public final class CountryPresetFixture {
         fixture.languages = List.of("ru");
         fixture.searchWords = List.of("разработчик", "программист", "инженер-программист", "backend-разработчик");
         fixture.passWords = List.of("разработчик", "программист", "инженер", "архитектор");
-        fixture.levelFailWords = List.of("стажер*", "стажёр*", "стажиров*", "практикант*");
-        fixture.firstFail = List.of("стажер*", "стажёр*", "стажиров*", "практикант*");
+        fixture.levelFailWords = List.of("стажер*", "стажёр*", "стажиров*", "практикант*", "ученик*");
+        fixture.firstFail = List.of("стажер*", "стажёр*", "стажиров*", "практикант*", "ученик*");
         fixture.companySuffixes =
                 List.of("ООО", "АО", "ПАО", "ЗАО", "ОАО", "НАО", "ИП", "LLC", "JSC", "PJSC", "Ltd", "Inc");
-        fixture.dedupLevelWords = List.of("стажер", "стажёр", "стажировка", "практикант");
+        fixture.dedupLevelWords = List.of("стажер", "стажёр", "стажировка", "практикант", "ученик");
         fixture.dedupReferenceLabels = List.of("Номер вакансии", "Код вакансии", "Референс");
         return fixture;
     }

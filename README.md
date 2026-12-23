@@ -161,9 +161,9 @@ The interface speaks English, German and Russian, has a light and a dark theme, 
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Switzerland | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Spain | Tecnoempleo, LinkedIn |
-| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russia | LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russia | hh.ru, LinkedIn |
 
-Russia has no site of its own yet. LinkedIn is blocked in Russia and has almost no vacancies for the country.
+The [terms of hh.ru](https://hh.ru/terms) forbid automated collection: whether to switch it on is your decision. LinkedIn is blocked in Russia and has almost no vacancies for the country.
 
 More countries will follow. [How to add a country or a site](docs/countries.md).
 
@@ -209,7 +209,7 @@ Found a bug, or a site stopped working? [Open an issue](https://github.com/akolp
 
 jobs-crawler is an independent open-source project, built for one person's own job search.
 
-- **No affiliation.** It is not affiliated with, authorized or endorsed by LinkedIn, JobCloud (jobs.ch), SwissDevJobs or Cyberempleo S.L. (Tecnoempleo); their names are trademarks of their owners.
+- **No affiliation.** It is not affiliated with, authorized or endorsed by LinkedIn, JobCloud (jobs.ch), SwissDevJobs, Cyberempleo S.L. (Tecnoempleo) or HeadHunter (hh.ru); their names are trademarks of their owners.
 - **Your responsibility.** Every source is off until you switch it on. Complying with the terms of use of the sites and with the law of your country is your sole responsibility.
 - **Your own use.** What the tool collects stays on your machine and is not meant to be republished or resold.
 - **No warranty.** See [LICENSE](LICENSE).

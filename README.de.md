@@ -161,9 +161,9 @@ Die Oberfläche gibt es auf Englisch, Deutsch und Russisch, mit hellem und dunkl
 |---|---|
 | <img src="docs/images/country-ch.svg" width="20" height="15" alt=""> Schweiz | jobs.ch, SwissDevJobs, LinkedIn |
 | <img src="docs/images/country-es.svg" width="20" height="15" alt=""> Spanien | Tecnoempleo, LinkedIn |
-| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russland | LinkedIn |
+| <img src="docs/images/country-ru.svg" width="20" height="15" alt=""> Russland | hh.ru, LinkedIn |
 
-Eine eigene Website für Russland gibt es noch nicht. LinkedIn ist in Russland gesperrt und hat fast keine Stellen für das Land.
+Die [Nutzungsbedingungen von hh.ru](https://hh.ru/terms) verbieten das automatisierte Sammeln: Ob Sie die Website einschalten, entscheiden Sie. LinkedIn ist in Russland gesperrt und hat fast keine Stellen für das Land.
 
 Weitere Länder folgen. [So fügen Sie ein Land oder ein Jobportal hinzu](docs/countries.md).
 
@@ -209,7 +209,7 @@ Einen Fehler gefunden, oder ein Jobportal funktioniert nicht mehr? [Eröffnen Si
 
 jobs-crawler ist ein unabhängiges Open-Source-Projekt, entstanden für die eigene Stellensuche einer einzelnen Person.
 
-- **Keine Verbindung.** Das Projekt ist mit LinkedIn, JobCloud (jobs.ch), SwissDevJobs und Cyberempleo S.L. (Tecnoempleo) nicht verbunden und von ihnen weder autorisiert noch unterstützt; ihre Namen sind Marken der jeweiligen Inhaber.
+- **Keine Verbindung.** Das Projekt ist mit LinkedIn, JobCloud (jobs.ch), SwissDevJobs, Cyberempleo S.L. (Tecnoempleo) und HeadHunter (hh.ru) nicht verbunden und von ihnen weder autorisiert noch unterstützt; ihre Namen sind Marken der jeweiligen Inhaber.
 - **Ihre Verantwortung.** Jede Quelle ist ausgeschaltet, bis Sie sie einschalten. Für die Einhaltung der Nutzungsbedingungen der Jobportale und der Gesetze Ihres Landes sind allein Sie verantwortlich.
 - **Ihr eigener Gebrauch.** Was das Tool sammelt, bleibt auf Ihrem Rechner und ist weder zur Wiederveröffentlichung noch zum Weiterverkauf bestimmt.
 - **Keine Gewährleistung.** Siehe [LICENSE](LICENSE).

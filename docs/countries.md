@@ -6,9 +6,12 @@ The server is not tied to one country. A user chooses one or several in the onbo
 |---|---|---|
 | Switzerland (`CH`) | jobs.ch, SwissDevJobs | LinkedIn |
 | Spain (`ES`) | Tecnoempleo | LinkedIn |
-| Russia (`RU`) | none yet | LinkedIn |
+| Russia (`RU`) | hh.ru | LinkedIn |
 
-LinkedIn is blocked in Russia and has almost no vacancies for the country, and a job site of the country is not there yet: Russia can be chosen, with its words and places, but the app brings few vacancies for it.
+LinkedIn is blocked in Russia and has almost no vacancies for the country, so the vacancies come from hh.ru. Two things to know about it:
+
+- **The [terms of hh.ru](https://hh.ru/terms) forbid automated collection.** The site is off, like every other; whether to switch it on is your decision and your responsibility. The server names itself in its requests and does not get around a refusal: when the site refuses or shows a check, the source stops as blocked.
+- **It is searched in all of Russia or in one region.** Moscow, Saint Petersburg and most of the large regions are known by name, in Russian and in English; a town or any other region is refused when you enter it, with the advice to enter Russia.
 
 ## What a country brings
 

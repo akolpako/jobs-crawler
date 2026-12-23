@@ -21,7 +21,7 @@ Initial release. jobs-crawler collects vacancies from job sites, has an AI evalu
 
 - **There is no login.** The app is made for one person and listens on `localhost` only: whoever reaches its port can read your data and spend money on your AI key ([SECURITY](SECURITY.md)).
 - **Every site is off until you switch it on.** Some sites forbid automated access in their terms of use: read them first.
-- **Evaluating needs an AI, collecting does not.** Your own agent does it over MCP, or the server does it with your Anthropic API key, which you pay for per token ([how to choose](README.md#choose-who-evaluates)). A built-in run has no money limit until you set one in Settings → AI.
+- **Evaluating needs an AI, collecting does not.** Your own agent does it over MCP, or the server does it with your Anthropic API key, which you pay for per token ([how to choose](README.md#connect-an-ai)). A built-in run has no money limit until you set one in Settings → AI.
 
 **What it does**
 

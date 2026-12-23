@@ -10,6 +10,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **The [prompt for an agent](docs/install-with-an-agent.md) can be pasted again.** Over a copy in the same folder it now only starts the containers that are there: nothing is built, recreated or updated. It also writes a hard rule as the condition alone, so Criteria no longer reads "Rejects when: Reject if…"; a rule saved that way can be shortened in Settings → Criteria.
 - **The counts of pluses and minuses in the lists are rounded on every side,** also when a vacancy has only one of them.
 - **The README is also in [German](README.de.md), [Russian](README.ru.md) and [Spanish](README.es.md).** The other documents are in English only.
+- **The link to an employer's page is no longer followed to `localhost` or a numeric local address** such as `127.0.0.1` or `192.168.…`, directly or by a redirect; names ending in `.localhost`, `.local` or `.internal` are refused too, and the text counts as not received. This does not cover every address of your network: other names, for example one without a dot, and some IPv6 addresses are still asked.
 
 ### Updating
 

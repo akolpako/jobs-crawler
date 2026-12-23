@@ -17,7 +17,8 @@ import org.springframework.web.client.RestClientException;
 /**
  * The posting on the employer's own site, for a source whose text is empty or only points there. The employer's host
  * is not the source's: whatever goes wrong there, a refusal or an outage included, is a text not received
- * ({@link SourceException}), never a block of the source or a reason to repeat the source's request.
+ * ({@link SourceException}), never a block of the source or a reason to repeat the source's request. The address
+ * comes from a posting, so none that {@link LocalHosts} calls local is asked, at first or after a redirect.
  */
 @Component
 public class EmployerPage {
@@ -40,7 +41,7 @@ public class EmployerPage {
      *
      * @param request what the source was asked, for the message of an error
      * @return the text of the page, empty when it has none
-     * @throws SourceException when the address is not a web address or the page cannot be read
+     * @throws SourceException when the address is not a web address or a local one, or the page cannot be read
      */
     public String text(String url, String request) {
         URI target = webAddress(url, request);
@@ -68,6 +69,10 @@ public class EmployerPage {
         String scheme = uri.getScheme();
         if (scheme == null || !SCHEMES.contains(scheme.toLowerCase(Locale.ROOT)) || uri.getHost() == null) {
             throw new SourceException(request + ": employer page '" + uri + "' is not a web address");
+        }
+        if (LocalHosts.isLocal(uri.getHost())) {
+            throw new SourceException(
+                    request + ": employer page '" + uri + "' points into this machine or its network");
         }
         return uri;
     }

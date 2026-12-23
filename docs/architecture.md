@@ -72,7 +72,7 @@ What the adapter must keep to:
 
 - **Facts.** Those of the search card (salary, language, workplace, employment type) go into the card's `Attrs`. Those that come only with the text go into `PostingText`: they fill the vacancy's empty facts and never replace the card's.
 - **Redirects are not followed** (`spring.http.clients.redirects: dont-follow`). A 3xx reaches the adapter, which maps it by its code and `Location` and never asks that address.
-- **A posting that only links to the employer's page:** `fetchText` may read it through the shared `EmployerPage`. It is one more request, to another host; whatever fails there is a `SourceException`, never a block of the source.
+- **A posting that only links to the employer's page:** `fetchText` may read it through the shared `EmployerPage`. It is one more request, to another host; whatever fails there is a `SourceException`, never a block of the source. It does not ask `localhost`, a name ending in `.localhost`, `.local` or `.internal`, or a numeric loopback, private IPv4, link-local, unspecified or multicast address, neither first nor as the target of a redirect (`LocalHosts`, the rule of logos and home pages too). The rule is not complete: other names (one without a dot or with a trailing dot, a public name that resolves to a local address) and some other addresses (IPv6 `fd00::/8`) pass.
 - **An unknown answer is not an empty page.** When the first page is not a search result the adapter knows (another layout, no field that tells an empty result, not a list), it throws `SourceException`.
 - **No guess about a closed posting.** When the answer does not tell, `isOpen` throws `SourceException`, and the vacancy is not closed.
 

@@ -51,6 +51,18 @@ function startFormLayout(page: Page) {
   });
 }
 
+/** The newest launch as if every card it found had been seen before. */
+async function bringNothingNew(page: Page): Promise<void> {
+  await page.route(/\/api\/runs\?stage=collect/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const run of body.items[0].runs) {
+      Object.assign(run.counters, { new: 0, titleRejected: 0, merged: 0, fetched: 0 });
+    }
+    await route.fulfill({ response, json: body });
+  });
+}
+
 test.describe('The start of a run', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/sources', async (route) => {
@@ -136,14 +148,7 @@ test.describe('Collect, runs', () => {
   });
 
   test('a start that brought nothing new says that all it found is known', async ({ page }) => {
-    await page.route(/\/api\/runs\?stage=collect/, async (route) => {
-      const response = await route.fetch();
-      const body = await response.json();
-      for (const run of body.items[0].runs) {
-        Object.assign(run.counters, { new: 0, titleRejected: 0, merged: 0, fetched: 0 });
-      }
-      await route.fulfill({ response, json: body });
-    });
+    await bringNothingNew(page);
     await page.goto('/collect/runs');
 
     const row = page.locator('app-runs-page app-run-list li.is-current');
@@ -257,6 +262,24 @@ test.describe('Collect on a phone', () => {
     await expect(current.locator('.details h2')).toBeVisible();
     await expect(current.locator('.by-source-lines li')).toHaveCount(3);
     await expect(current.locator('.by-source-lines li').last()).toContainText('found 141');
+    await expectAccessible(page, 'app-runs-page');
+  });
+});
+
+test.describe('Collect on a phone, dark', () => {
+  test.use({ viewport: PHONE, colorScheme: 'dark' });
+
+  test('says under each source that all it found is known', async ({ page, request }) => {
+    expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
+    await bringNothingNew(page);
+    await page.goto('/collect/runs');
+
+    const current = page.locator('app-runs-page app-run-list li.is-current');
+    await expect(current.locator('.sub')).toHaveText('all 141 already known');
+    await expect(current.locator('.by-source-lines li .known')).toHaveText([
+      'all 124 already known',
+      'all 17 already known',
+    ]);
     await expectAccessible(page, 'app-runs-page');
   });
 });

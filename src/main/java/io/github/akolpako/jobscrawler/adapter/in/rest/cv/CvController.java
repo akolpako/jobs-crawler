@@ -92,7 +92,6 @@ class CvController {
         return ResponseEntity.ok()
                 .contentType(pdf ? MediaType.APPLICATION_PDF : DOCX)
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .header("X-Content-Type-Options", "nosniff")
                 .body(file.bytes());
     }
 

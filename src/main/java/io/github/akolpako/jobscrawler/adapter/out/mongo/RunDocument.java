@@ -66,6 +66,8 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                        existed
  * @param nextAttempt     the attempt a running collect run waits for; absent in every other run, between two attempts
  *                        and in runs stored before it existed
+ * @param stopRequested   {@code true} in a running collect run the user asked to stop; absent in every other run and in
+ *                        runs stored before it existed
  * @param pause           exactly in a collect run skipped because its source was paused; absent in every other run and
  *                        in runs skipped before it existed
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
@@ -95,6 +97,7 @@ public record RunDocument(
         @Nullable CardCheckDocument cardCheck,
         @Nullable List<RequestDocument> requests,
         @Nullable NextAttemptDocument nextAttempt,
+        @Nullable Boolean stopRequested,
         @Nullable PauseDocument pause,
         @Version @Nullable Long version) {
 
@@ -126,6 +129,7 @@ public record RunDocument(
                         ? null
                         : run.requests().stream().map(RequestDocument::from).toList(),
                 NextAttemptDocument.from(run.state()),
+                run.state() instanceof RunState.Running running && running.stopRequested() ? true : null,
                 PauseDocument.from(run.state()),
                 run.version());
     }
@@ -146,7 +150,7 @@ public record RunDocument(
             return paused == null ? new RunState.Finished(parsed, end) : paused.toDomain(end);
         }
         NextAttemptDocument next = nextAttempt;
-        return new RunState.Running(next == null ? null : next.toDomain());
+        return new RunState.Running(next == null ? null : next.toDomain(), Boolean.TRUE.equals(stopRequested));
     }
 
     public Run toDomain() {
@@ -721,7 +725,7 @@ public record RunDocument(
             int attempt) {
 
         static @Nullable NextAttemptDocument from(RunState state) {
-            if (!(state instanceof RunState.Running(NextAttempt next)) || next == null) {
+            if (!(state instanceof RunState.Running(NextAttempt next, boolean ignored)) || next == null) {
                 return null;
             }
             Duration pause = next.pause();

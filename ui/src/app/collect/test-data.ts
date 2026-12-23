@@ -24,6 +24,7 @@ export function run(overrides: Partial<Run> = {}): Run {
     launchId: 'l1',
     trigger: 'schedule',
     status: 'ok',
+    stopRequested: false,
     counters: {
       found: 251,
       new: 9,
@@ -82,6 +83,7 @@ export function launch(overrides: Partial<Launch> = {}): Launch {
     launchId: 'l1',
     trigger: 'schedule',
     status: 'ok',
+    stopRequested: false,
     dryRun: false,
     startedAt: at(6),
     finishedAt: at(6, 4),

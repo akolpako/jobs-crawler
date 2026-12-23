@@ -262,7 +262,8 @@ class PipelineServiceTest {
 
             Pipeline pipeline = service.pipeline();
 
-            assertThat(pipeline.collect()).isEqualTo(new Pipeline.Collect(false, List.of(), false, 1, null, 1, 1, 1));
+            assertThat(pipeline.collect())
+                    .isEqualTo(new Pipeline.Collect(false, null, false, List.of(), false, 1, null, 1, 1, 1));
             assertThat(pipeline.evaluate())
                     .isEqualTo(new Pipeline.Evaluate(
                             false,
@@ -462,10 +463,41 @@ class PipelineServiceTest {
         }
 
         @Test
+        void pipeline_collectionInProgress_givesItsLaunchToStop() {
+            collectLock.tryAcquire();
+            runs.insert(RunFixture.collect().startedAt(NOW).build());
+
+            Pipeline.Collect collect = service.pipeline().collect();
+
+            assertThat(collect.launchId()).isEqualTo("launch-1");
+            assertThat(collect.stopping()).isFalse();
+        }
+
+        @Test
+        void pipeline_everyRunningSourceAskedToStop_isStopping() {
+            collectLock.tryAcquire();
+            runs.insert(RunFixture.collect().startedAt(NOW).stopRequested().build());
+
+            assertThat(service.pipeline().collect().stopping()).isTrue();
+        }
+
+        @Test
+        void pipeline_oneRunningSourceNotAskedToStop_isNotStopping() {
+            collectLock.tryAcquire();
+            runs.insert(RunFixture.collect().startedAt(NOW).stopRequested().build());
+            runs.insert(
+                    RunFixture.collect().withSource("linkedin").startedAt(NOW).build());
+
+            assertThat(service.pipeline().collect().stopping()).isFalse();
+        }
+
+        @Test
         void pipeline_runningRecordWithoutLock_isNotRunning() {
             runs.insert(RunFixture.collect().startedAt(NOW).build());
 
-            assertThat(service.pipeline().collect().running()).isFalse();
+            assertThat(service.pipeline().collect())
+                    .returns(false, Pipeline.Collect::running)
+                    .returns(null, Pipeline.Collect::launchId);
         }
 
         @Test

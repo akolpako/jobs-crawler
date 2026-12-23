@@ -28,6 +28,8 @@ export const PIPELINE: Pipeline = {
   collect: {
     key: 'collect',
     running: true,
+    launchId: 'l1',
+    stopping: false,
     problem: true,
     waitingForUser: 0,
     waitingForAgent: null,

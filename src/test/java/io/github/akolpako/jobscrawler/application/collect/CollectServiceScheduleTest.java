@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
+import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.fake.SourceRequestsAssert;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
@@ -108,6 +110,60 @@ class CollectServiceScheduleTest extends CollectHarness {
             serviceAt(DUE.plusSeconds(1)).startScheduled(DUE);
 
             assertThat(collectLock.tryAcquire()).isPresent();
+        }
+
+        @Test
+        void startScheduled_collectionOfTheMomentStopped_startsNothing() {
+            QueuedExecutor queued = new QueuedExecutor();
+            executor = queued;
+            stopTheLaunchOf(serviceAt(DUE.plusSeconds(1)).startScheduled(DUE).orElseThrow());
+            queued.runAll();
+
+            Optional<List<String>> runIds = serviceAt(DUE.plusSeconds(30)).startScheduled(DUE);
+
+            assertThat(runIds).isEmpty();
+        }
+
+        @Test
+        void startAfterDowntime_collectionStoppedBeforeItsFirstRequest_startsNothing() {
+            collectedLongAgo();
+            QueuedExecutor queued = new QueuedExecutor();
+            executor = queued;
+            stopTheLaunchOf(serviceAt(LATER).start(CollectCommand.ALL));
+            queued.runAll();
+
+            Optional<List<String>> runIds =
+                    serviceAt(LATER.plus(Duration.ofMinutes(5))).startAfterDowntime();
+
+            assertThat(runIds).isEmpty();
+        }
+
+        @Test
+        void startAfterDowntime_serverDiedWhileStopping_startsNothing() {
+            collectedLongAgo();
+            Run stopping = runs.insert(RunFixture.collect()
+                    .startedAt(LATER)
+                    .withRequests(3)
+                    .stopRequested()
+                    .build());
+            serviceAt(LATER.plus(Duration.ofMinutes(4))).failInterruptedRuns();
+
+            Optional<List<String>> runIds =
+                    serviceAt(LATER.plus(Duration.ofMinutes(5))).startAfterDowntime();
+
+            assertThat(runIds).isEmpty();
+            RunAssert.assertThat(runs.get(stopping.id())).isOk().hasMarks(RunMark.STOPPED);
+        }
+
+        private void stopTheLaunchOf(List<String> runIds) {
+            service().stop(runs.get(runIds.getFirst()).launchId());
+        }
+
+        private void collectedLongAgo() {
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(50)))
+                    .succeeded()
+                    .build());
         }
 
         @Test

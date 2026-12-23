@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param launchId   shared by the runs; the run's id for a run stored before launches existed
  * @param status     {@code running} while a run is, else {@code failed} when a run failed, else {@code ok}
+ * @param stopRequested the user asked the launch to stop and every run still {@code running} knows it; {@code false} once
+ *                   it ended. While a run does not know it, the stop can be asked for again
  * @param dryRun     whether the start saved nothing
  * @param finishedAt when the last run ended; {@code null} while one is running
  * @param runs       ordered by source
@@ -25,6 +27,7 @@ record LaunchResponse(
         String launchId,
         @KeysOf(RunTrigger.class) String trigger,
         @KeysOf(RunStatus.class) String status,
+        boolean stopRequested,
         boolean dryRun,
         Instant startedAt,
         @Nullable Instant finishedAt,
@@ -34,7 +37,7 @@ record LaunchResponse(
         Run first = runs.getFirst();
         String launchId = first.launchId();
         RunTrigger trigger = first.trigger();
-        boolean running = runs.stream().anyMatch(run -> run.status() == RunStatus.RUNNING);
+        boolean running = runs.stream().anyMatch(Run::isRunning);
         RunStatus status = running
                 ? RunStatus.RUNNING
                 : runs.stream().anyMatch(run -> run.status() == RunStatus.FAILED) ? RunStatus.FAILED : RunStatus.OK;
@@ -42,6 +45,7 @@ record LaunchResponse(
                 launchId == null ? Objects.requireNonNull(first.id(), "stored run has no id") : launchId,
                 ApiKeys.of(trigger == null ? RunTrigger.MANUAL : trigger),
                 ApiKeys.of(status),
+                running && runs.stream().filter(Run::isRunning).allMatch(Run::stopRequested),
                 first.dryRun(),
                 runs.stream().map(Run::startedAt).min(Comparator.naturalOrder()).orElseThrow(),
                 running

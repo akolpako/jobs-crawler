@@ -102,6 +102,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.vacancy.StatusChange;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -355,6 +356,19 @@ class TwoInstancesTest {
 
         assertThatThrownBy(() -> second.limitsReset().resetLimits("jobsch"))
                 .isInstanceOf(CollectionInProgressException.class);
+    }
+
+    @Test
+    void stop_takenByTheOther_endsTheCollectionStopped() {
+        QueuedExecutor queued = new QueuedExecutor();
+        String runId =
+                first.collect(queued).start(new CollectCommand("jobsch", false)).getFirst();
+        String launchId = first.runs.findById(runId).orElseThrow().launchId();
+
+        second.collect(queued).stop(launchId);
+        queued.runAll();
+
+        assertThat(first.runs.findById(runId)).get(RunAssert.RUN).isOk().hasMarks(RunMark.STOPPED, RunMark.SKIPPED);
     }
 
     @Test

@@ -58,7 +58,9 @@ final class CollectLaunch {
             return;
         }
         try {
-            afterwards.run();
+            if (collections.stream().noneMatch(SourceCollection::stopAsked)) {
+                afterwards.run();
+            }
         } finally {
             held.release();
         }

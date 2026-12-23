@@ -72,8 +72,9 @@ public interface RunRepository {
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#THROTTLED},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BUDGET},
-     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
-     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY}. A list.
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED},
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY} or
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#STOPPED}. A list.
      */
     List<Run> findRecentSearched(String source, int limit);
 
@@ -86,7 +87,9 @@ public interface RunRepository {
     /**
      * The latest collect run of any source that collected: not a dry run, ended {@code ok} and not marked
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
-     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED}. A run that found nothing counts.
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED}. A run that found nothing counts, and
+     * so does every run marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#STOPPED}, whatever its other
+     * marks: the user stopped it, so nothing starts it again.
      */
     Optional<Run> findLatestCollected();
 
@@ -105,4 +108,16 @@ public interface RunRepository {
      * A list.
      */
     ResultPage<List<Run>> findLaunches(Paging paging);
+
+    /**
+     * The collect runs of one launch, ordered by source; empty when there is none. A run stored before launches
+     * existed is found by its own id. A list.
+     */
+    List<Run> findLaunch(String launchId);
+
+    /**
+     * Whether the user asked the running collect run {@code id} to stop, read without the rest of the run; {@code
+     * false} also when the run has ended or is not stored.
+     */
+    boolean isStopRequested(String id);
 }

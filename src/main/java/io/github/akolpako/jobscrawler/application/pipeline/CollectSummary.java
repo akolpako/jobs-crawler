@@ -65,7 +65,8 @@ public final class CollectSummary {
             List<Attention> attention) {
         ZoneId zone = clock.zone();
         LocalDate today = LocalDate.ofInstant(clock.now(), zone);
-        List<CollectingSource> collecting = collecting();
+        List<Run> running = running();
+        List<CollectingSource> collecting = collecting(running);
         boolean problem = false;
         for (SourceConfig config : sources.findAll()) {
             if (!config.enabled()) {
@@ -81,6 +82,12 @@ public final class CollectSummary {
                 runs.findLatest(RunStage.COLLECT).map(Run::startedAt).orElse(null);
         return new Pipeline.Collect(
                 !collecting.isEmpty(),
+                running.stream()
+                        .map(Run::launchId)
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .orElse(null),
+                !running.isEmpty() && running.stream().allMatch(Run::stopRequested),
                 collecting,
                 problem,
                 byStatus.getOrDefault(VacancyStatus.DISCOVERED, 0),
@@ -90,12 +97,17 @@ public final class CollectSummary {
                 byStatus.getOrDefault(VacancyStatus.MERGED, 0));
     }
 
-    private List<CollectingSource> collecting() {
+    private List<Run> running() {
         if (!collectLock.held()) {
             return List.of();
         }
         return runs.findByStatus(RunStatus.RUNNING).stream()
                 .filter(run -> run.stage() == RunStage.COLLECT)
+                .toList();
+    }
+
+    private List<CollectingSource> collecting(List<Run> running) {
+        return running.stream()
                 .map(Run::source)
                 .filter(Objects::nonNull)
                 .distinct()

@@ -36,6 +36,8 @@ public record PipelineResponse(
                 new CollectStageBody(
                         collect.key(),
                         collect.running(),
+                        collect.launchId(),
+                        collect.stopping(),
                         collect.problem(),
                         collect.waitingForUser(),
                         collect.waitingForAgent(),

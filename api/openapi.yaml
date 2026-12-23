@@ -1751,6 +1751,36 @@ paths:
           description: A fault of the server
       tags:
       - run-controller
+  /api/runs/launches/{launchId}/stop:
+    post:
+      operationId: runStop
+      parameters:
+      - in: path
+        name: launchId
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaunchResponse"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - run-controller
   /api/runs/{id}:
     get:
       operationId: runGet
@@ -3600,6 +3630,10 @@ components:
           - string
           - "null"
           format: date-time
+        launchId:
+          type:
+          - string
+          - "null"
         merged:
           type: integer
           format: int32
@@ -3611,6 +3645,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CollectingSourceBody"
+        stopping:
+          type: boolean
         titleRejected:
           type: integer
           format: int32
@@ -3629,10 +3665,12 @@ components:
       - companyBlocked
       - key
       - lastRunAt
+      - launchId
       - merged
       - problem
       - running
       - sources
+      - stopping
       - titleRejected
       - waitingForAgent
       - waitingForText
@@ -5428,6 +5466,8 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/RunStatus"
+        stopRequested:
+          type: boolean
         trigger:
           $ref: "#/components/schemas/RunTrigger"
       required:
@@ -5437,6 +5477,7 @@ components:
       - runs
       - startedAt
       - status
+      - stopRequested
       - trigger
     LeaseBody:
       type: object
@@ -7367,6 +7408,8 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/RunStatus"
+        stopRequested:
+          type: boolean
         trigger:
           oneOf:
           - $ref: "#/components/schemas/RunTrigger"
@@ -7390,6 +7433,7 @@ components:
       - stage
       - startedAt
       - status
+      - stopRequested
       - trigger
     RunSearchBody:
       type: object

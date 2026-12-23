@@ -69,6 +69,8 @@ public record Pipeline(
     }
 
     /**
+     * @param launchId       the launch collecting now; {@code null} when nothing runs
+     * @param stopping       the user asked every run still going to stop
      * @param sources        the sources collecting now
      * @param waitingForText {@code discovered}: stored cards whose text is not downloaded yet
      * @param lastRunAt      start of the latest collect run; {@code null} before the first one
@@ -78,6 +80,8 @@ public record Pipeline(
      */
     public record Collect(
             boolean running,
+            @Nullable String launchId,
+            boolean stopping,
             List<CollectingSource> sources,
             boolean problem,
             int waitingForText,

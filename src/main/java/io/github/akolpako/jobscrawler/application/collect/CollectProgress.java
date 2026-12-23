@@ -27,7 +27,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The record of one collection run of one source: its counters, its requests and the attempt it waits for. The record
  * is written with its version: a refused write means another instance holding the collect lock has closed the run as
- * interrupted, and this one stops without writing or sending anything more.
+ * interrupted, and this one stops without writing or sending anything more. The one other change of a running record is
+ * the user's request to stop: a write takes it over and goes through.
  *
  * <p>A run that ends without sending a single request gets the mark {@code skipped}, whatever its status: it does
  * not hold off the next run.
@@ -47,6 +48,7 @@ final class CollectProgress {
     private int fetched;
     private int closed;
     private int merged;
+    private boolean stopAsked;
 
     /** @param requests the attempts of the run, which go into the record with every write */
     CollectProgress(Run run, RunRepository runs, RequestLog requests, Clock clock) {
@@ -76,11 +78,35 @@ final class CollectProgress {
     /**
      * Writes the attempts finished so far, the counters and the attempt that follows after {@code wait}.
      *
-     * @throws LostCollectRun when another instance closed the run: the attempt must not be sent
+     * @throws LostCollectRun             when another instance closed the run: the attempt must not be sent
+     * @throws CollectionStoppedException when the write found that the user asked the collection to stop
      */
     void await(SiteRequest<?> request, int attempt, WaitReason reason, Duration wait) {
         requests.plan(request, attempt, reason, wait);
         progress();
+        if (stopAsked) {
+            throw new CollectionStoppedException();
+        }
+    }
+
+    /**
+     * Looks up whether the user asked the collection to stop.
+     *
+     * @throws CollectionStoppedException when the user did
+     */
+    void requireNotStopped() {
+        if (!stopAsked && runs.isStopRequested(runId())) {
+            run.requestStop();
+            stopAsked = true;
+        }
+        if (stopAsked) {
+            throw new CollectionStoppedException();
+        }
+    }
+
+    /** Whether this record has seen the user's request to stop, however the run ended. */
+    boolean stopAsked() {
+        return stopAsked;
     }
 
     /** Sends one attempt and records what came back; the next write stores it. */
@@ -214,6 +240,21 @@ final class CollectProgress {
     }
 
     private void store() {
+        try {
+            run = runs.update(run);
+        } catch (ConcurrentUpdateException e) {
+            storeStopped(e);
+        }
+    }
+
+    /** Writes the run again over the user's request to stop, when that is what the write met. */
+    private void storeStopped(ConcurrentUpdateException conflict) {
+        Run stored = runs.findById(runId())
+                .filter(Run::isRunning)
+                .filter(Run::stopRequested)
+                .orElseThrow(() -> new LostCollectRun(conflict));
+        stopAsked = true;
+        run.takeOverStop(stored);
         try {
             run = runs.update(run);
         } catch (ConcurrentUpdateException e) {

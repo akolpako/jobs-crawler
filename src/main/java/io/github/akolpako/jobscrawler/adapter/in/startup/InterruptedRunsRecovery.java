@@ -30,9 +30,9 @@ class InterruptedRunsRecovery implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        int failed = collect.failInterruptedRuns() + builtIn.failInterruptedRuns();
-        if (failed > 0) {
-            log.warn("Marked {} interrupted run(s) as failed", failed);
+        int closed = collect.failInterruptedRuns() + builtIn.failInterruptedRuns();
+        if (closed > 0) {
+            log.warn("Closed {} interrupted run(s)", closed);
         }
     }
 }

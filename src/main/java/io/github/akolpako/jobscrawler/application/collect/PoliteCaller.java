@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * host, so this is the host's request queue.
  *
  * <p>Between the budget and the wait the record of the run is written with the attempt that follows, see
- * {@link CollectProgress#await}; a run closed by another instance ends there, before it sends anything.
+ * {@link CollectProgress#await}; a run closed by another instance ends there, before it sends anything. Every wait is cut
+ * into {@link #SLICE slices}, so that a stop asked for by the user ends it soon.
  */
 final class PoliteCaller {
 
@@ -41,6 +42,9 @@ final class PoliteCaller {
             Duration.ofSeconds(120),
             Duration.ofSeconds(120),
             Duration.ofSeconds(120));
+
+    /** The longest sleep without looking whether the user asked the collection to stop. */
+    static final Duration SLICE = Duration.ofSeconds(2);
 
     private final SourceThrottle throttle;
     private final Duration pause;
@@ -72,6 +76,7 @@ final class PoliteCaller {
      * @throws RequestBudgetExhaustedException when the daily budget runs out before an attempt
      * @throws CollectionInterruptedException  when the thread is interrupted while waiting
      * @throws LostCollectRun                  when another instance closed the run before an attempt
+     * @throws CollectionStoppedException      when the user asked the collection to stop before an attempt
      */
     <T> T call(SiteRequest<T> request) {
         Duration gap = gap(Duration.ZERO);
@@ -135,14 +140,17 @@ final class PoliteCaller {
     }
 
     private void sleep(Duration duration) {
-        if (duration.isZero()) {
-            return;
-        }
-        try {
-            sleeper.sleep(duration);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new CollectionInterruptedException(e);
+        Duration left = duration;
+        while (left.isPositive()) {
+            Duration slice = left.compareTo(SLICE) > 0 ? SLICE : left;
+            try {
+                sleeper.sleep(slice);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CollectionInterruptedException(e);
+            }
+            left = left.minus(slice);
+            progress.requireNotStopped();
         }
     }
 

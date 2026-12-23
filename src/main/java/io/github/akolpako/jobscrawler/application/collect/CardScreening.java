@@ -101,6 +101,7 @@ final class CardScreening {
         if (cards.isEmpty()) {
             return CardCheckOutcome.DONE;
         }
+        run.progress().requireNotStopped();
         Set<String> offered;
         try {
             offered = parts.models().keyModels().refreshModels(provider, key).stream()
@@ -172,6 +173,7 @@ final class CardScreening {
         CardBudget budget = batches.budget();
         int next = 0;
         while (next < cards.size()) {
+            run.progress().requireNotStopped();
             Optional<CardCheckOutcome> limit = budget.reached(now());
             if (limit.isPresent()) {
                 return limit.get();

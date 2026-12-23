@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
  * @param launchId   the start of the collector a collect run belongs to; {@code null} for an evaluation run and a
  *                   collect run stored before launches existed
  * @param trigger    what started a collection; {@code null} for an evaluation run
+ * @param stopRequested the user asked the run to stop and it goes on until the request to the site or the call to the
+ *                   model in progress is over; {@code false} once it ended
  * @param finishedAt {@code null} while the run is {@code running}
  * @param refusal    the answer that blocked or throttled the run; {@code null} unless a site did, and for a run
  *                   blocked before refusals were recorded
@@ -43,6 +45,7 @@ public record RunResponse(
         @Nullable String launchId,
         @KeysOf(RunTrigger.class) @Nullable String trigger,
         @KeysOf(RunStatus.class) String status,
+        boolean stopRequested,
         RunCountersBody counters,
         @KeysOf(RunMark.class) List<String> marks,
         List<String> errors,
@@ -65,6 +68,7 @@ public record RunResponse(
                 run.launchId(),
                 ApiKeys.ofNullable(run.trigger()),
                 ApiKeys.of(run.status()),
+                run.isRunning() && run.stopRequested(),
                 RunCountersBody.from(run.counters()),
                 run.marks().stream().map(ApiKeys::of).toList(),
                 run.errors(),

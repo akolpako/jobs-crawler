@@ -171,6 +171,7 @@ public final class RunFixture {
         return withCardCheck();
     }
 
+    /** Asked to stop while it was running: a run of the built-in evaluation or a collect run. */
     public RunFixture stopRequested() {
         this.stopRequested = true;
         return this;
@@ -355,6 +356,9 @@ public final class RunFixture {
         }
         if (cardsChecked) {
             checkCards(run);
+        }
+        if (stopRequested) {
+            run.requestStop();
         }
         Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
         String failure = error;

@@ -69,6 +69,16 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return hasErrors();
     }
 
+    /** A collect run that goes, with or without a request to stop. */
+    public RunAssert isCollecting(boolean stopRequested) {
+        hasStage(RunStage.COLLECT);
+        hasStatus(RunStatus.RUNNING);
+        Assertions.assertThat(actual.stopRequested())
+                .as("request to stop %s", subject())
+                .isEqualTo(stopRequested);
+        return this;
+    }
+
     public RunAssert hasMerged(int expected) {
         isNotNull();
         Assertions.assertThat(actual.counters().merged())
@@ -131,7 +141,9 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     /** Running and waiting for {@code expected}; {@code null} when it knows no next attempt. */
     public RunAssert isWaitingFor(@Nullable NextAttempt expected) {
         isNotNull();
-        Assertions.assertThat(actual.state()).as("state of %s", subject()).isEqualTo(new RunState.Running(expected));
+        Assertions.assertThat(actual.state())
+                .as("state of %s", subject())
+                .isEqualTo(new RunState.Running(expected, actual.stopRequested()));
         return this;
     }
 

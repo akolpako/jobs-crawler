@@ -35,7 +35,7 @@ record RunNextAttemptBody(
         int attempt) {
 
     static @Nullable RunNextAttemptBody from(RunRequests run) {
-        return run.state() instanceof RunState.Running(NextAttempt next) && next != null
+        return run.state() instanceof RunState.Running(NextAttempt next, boolean ignored) && next != null
                 ? new RunNextAttemptBody(
                         ApiKeys.of(next.reason()),
                         next.at(),

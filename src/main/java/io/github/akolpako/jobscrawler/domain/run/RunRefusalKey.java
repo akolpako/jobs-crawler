@@ -6,7 +6,8 @@ import java.util.Locale;
 /** Refusals of a run; not to be confused with {@link RunRefusal}, a refusal of a source recorded in a run. */
 public enum RunRefusalKey implements MessageKey {
     MODEL_TOO_LONG,
-    ALREADY_FINISHED;
+    ALREADY_FINISHED,
+    LAUNCH_NOT_RUNNING;
 
     @Override
     public String key() {

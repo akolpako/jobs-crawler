@@ -215,6 +215,22 @@ class ArchiveImportIntegrationTest {
     }
 
     @Test
+    void importArchive_fullWithASpellingThatGetsNoPlace_keepsTheDecisionOfTheUser() throws IOException {
+        PlaceAlias decided = places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Opportunity")
+                .noPlace()
+                .build());
+        byte[] archive = exportFull();
+        deleteEveryDocument();
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        assertThat(places.findAlias("opportunity")).contains(decided);
+    }
+
+    @Test
     void importArchive_fullOfOlderSchema_runsStepsFromIt() throws IOException {
         byte[] archive = ofSchema4WithoutPlaceKeys(exportFull());
         deleteEveryDocument();
@@ -222,7 +238,7 @@ class ArchiveImportIntegrationTest {
         mvc.post().uri("/api/import").contentType(ZIP).content(archive).exchange();
 
         assertThat(mongo.findById(vacancy.id(), Document.class, "vacancies")).containsEntry("placeKey", "bern");
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 15);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 16);
     }
 
     @Test
@@ -265,7 +281,7 @@ class ArchiveImportIntegrationTest {
 
         assertThat(mongo.findById(application.id(), Document.class, "applications"))
                 .containsEntry("version", 0L);
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 15);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 16);
     }
 
     @Test
@@ -411,7 +427,7 @@ class ArchiveImportIntegrationTest {
         files.put(
                 MANIFEST,
                 files.get(MANIFEST)
-                        .replace("\"schemaVersion\": 15", "\"schemaVersion\": 4")
+                        .replace("\"schemaVersion\": 16", "\"schemaVersion\": 4")
                         .replace("\"settings\": 1", "\"settings\": 0"));
         return ZipFiles.zip(files);
     }
@@ -447,13 +463,13 @@ class ArchiveImportIntegrationTest {
                 application.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 15", "\"schemaVersion\": 8"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 8"));
         return ZipFiles.zip(files);
     }
 
     private static byte[] ofSchema13(byte[] archive) throws IOException {
         SequencedMap<String, String> files = ZipFiles.unzip(archive);
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 15", "\"schemaVersion\": 13"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 13"));
         return ZipFiles.zip(files);
     }
 
@@ -466,7 +482,7 @@ class ArchiveImportIntegrationTest {
                 vacancy.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 15", "\"schemaVersion\": 4"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 4"));
         return ZipFiles.zip(files);
     }
 }

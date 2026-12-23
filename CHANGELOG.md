@@ -21,7 +21,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ### Updating
 
-Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 15), so an older version does not start on this database afterwards.
+Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 16), so an older version does not start on this database afterwards.
 
 Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting, and now shows under Unrecognised places.
 

@@ -27,6 +27,8 @@ import org.jspecify.annotations.Nullable;
  * @param places   the places its city stands for; empty while the spelling of the city is not recognised or means
  *                 remote work
  * @param remoteSpelling the key of the spelling of its city when it means remote work; {@code null} otherwise
+ * @param noPlaceSpelling the key of the spelling of its city when the user decided it gets no place; {@code null}
+ *                        otherwise
  * @param group    the band; {@code null} without a rating, which does not happen in a list
  * @param raw      the sum of the weights of {@code plus} and {@code minus}; {@code null} for a rating stored without a
  *                 score
@@ -48,6 +50,7 @@ record ReviewRowBody(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
+        @Nullable String noPlaceSpelling,
         @Nullable LocalDate postedAt,
         List<VacancySourceBody> sources,
         AttrsBody attrs,
@@ -106,6 +109,7 @@ record ReviewRowBody(
                 vacancy.city(),
                 VacancyPlaceBody.listOf(located),
                 VacancyPlaceBody.remoteSpelling(located),
+                VacancyPlaceBody.noPlaceSpelling(located),
                 vacancy.postedAt(),
                 vacancy.sources().stream().map(VacancySourceBody::from).toList(),
                 AttrsBody.from(vacancy.attrs()),

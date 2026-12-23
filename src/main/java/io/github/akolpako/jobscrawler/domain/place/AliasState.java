@@ -85,12 +85,24 @@ public sealed interface AliasState {
         }
     }
 
+    /**
+     * Gets no place, by the user's decision: it names none ({@code Nice} cut out of {@code Nice to have}), or where it
+     * is does not matter to the user. Its vacancies count as vacancies without a city wherever a place is judged.
+     */
+    record NoPlace() implements AliasState {
+        @Override
+        public AliasKind kind() {
+            return AliasKind.NO_PLACE;
+        }
+    }
+
     /** The state of a spelling without its data, as stored and as queries select it. */
     enum AliasKind {
         PENDING,
         RESOLVED,
         REMOTE,
         UNSURE,
-        AMBIGUOUS
+        AMBIGUOUS,
+        NO_PLACE
     }
 }

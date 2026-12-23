@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class CardCheckTest {
     }
 
     private static CardVerdict checked(CardVerdict verdict) {
-        return CardCheck.checked(CARD, ROLE, verdict, CRITERIA);
+        return CardCheck.checked(CARD, ROLE, verdict, CRITERIA, CityPlaces.UNRECOGNISED);
     }
 
     @ParameterizedTest
@@ -42,6 +43,16 @@ class CardCheckTest {
         CardVerdict verdict = rejectedBy(new RuleBreach("role", quote, "Frontend role"));
 
         assertThat(checked(verdict)).isEqualTo(verdict);
+    }
+
+    @Test
+    void reject_quoteFromACityThatGetsNoPlace_waitsForText() {
+        CardVerdict verdict = rejectedBy(new RuleBreach("role", "Switzerland", "Frontend role"));
+
+        CardVerdict checked =
+                CardCheck.checked(CARD, ROLE, verdict, CRITERIA, new CityPlaces.NoPlace("zug switzerland"));
+
+        assertThat(checked).isEqualTo(CardVerdict.LATER);
     }
 
     @Test
@@ -82,7 +93,8 @@ class CardCheckTest {
 
     @Test
     void roleOfAnotherCard_isRefused() {
-        assertThatThrownBy(() -> CardCheck.checked(CARD, "Backend Engineer", CardVerdict.LATER, CRITERIA))
+        assertThatThrownBy(() -> CardCheck.checked(
+                        CARD, "Backend Engineer", CardVerdict.LATER, CRITERIA, CityPlaces.UNRECOGNISED))
                 .isInstanceOf(InvalidValueException.class);
     }
 }

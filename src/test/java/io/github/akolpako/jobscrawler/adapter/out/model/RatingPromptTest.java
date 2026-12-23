@@ -79,9 +79,12 @@ class RatingPromptTest {
                 List.of(),
                 List.of());
 
-        assertThat(RatingPrompt.batch(call, JSON)).contains("""
+        String sent = RatingPrompt.batch(call, JSON);
+
+        assertThat(sent).contains("""
                         "city":"Köniz","places":[{"country":"CH","region":"CH-BE","city":"Köniz"}],"postedAt":""", """
                         "city":"Remote","remote":true,"postedAt":""", """
                         "city":"Atlantis","postedAt":""");
+        assertThat(sent).contains("v-no-place").doesNotContain("Opportunity", "opportunity");
     }
 }

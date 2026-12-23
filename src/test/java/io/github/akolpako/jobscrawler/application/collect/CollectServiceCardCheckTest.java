@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
@@ -73,6 +74,11 @@ class CollectServiceCardCheckTest extends CollectHarness {
         Vacancy stored = StoredVacancies.store(vacancies, fixture);
         jobsch.withText(stored.id(), "Java and Spring.");
         return stored;
+    }
+
+    private void decidedToGetNoPlace(String spelling) {
+        places.insertAlias(
+                PlaceAliasFixture.create().unsaved().withRaw(spelling).noPlace().build());
     }
 
     private List<Vacancy> waitingCards(int count) {
@@ -141,6 +147,29 @@ class CollectServiceCardCheckTest extends CollectHarness {
             model.thenScreens(call -> cardsAnswered(List.of(cardReject(card, "level", "Mid-level"))));
 
             collect().singleElement().hasCardCounters(new CardCheckCounters(1, 0, 1, 0));
+            VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_rejectQuotingACityThatGetsNoPlace_putsItOff() {
+            decidedToGetNoPlace("Opportunity");
+            Vacancy card = waiting(VacancyFixture.create().discovered().withCity("Opportunity"));
+            model.thenScreens(call -> cardsAnswered(List.of(cardReject(card, "level", "Opportunity"))));
+
+            collect().singleElement().hasCardCounters(new CardCheckCounters(1, 0, 1, 0));
+            VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_userDecidesDuringTheCallThatTheCityGetsNoPlace_putsItOff() {
+            Vacancy card = waiting(VacancyFixture.create().discovered().withCity("Opportunity"));
+            model.thenScreens(call -> {
+                decidedToGetNoPlace("Opportunity");
+                return cardsAnswered(List.of(cardReject(card, "level", "Opportunity")));
+            });
+
+            service().start(CollectCommand.ALL);
+
             VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
         }
 

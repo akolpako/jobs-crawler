@@ -189,6 +189,16 @@ class SpellingQueueTest {
         }
 
         @Test
+        void lease_spellingThatGetsNoPlace_isLeftOut() {
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+            vacancyIn("v1", "Opportunity");
+
+            SpellingBatch batch = queue.lease(BATCH_ONE, TEN);
+
+            assertThat(batch).isEqualTo(SpellingBatch.NONE);
+        }
+
+        @Test
         void lease_moreThanTheLimit_takesTheLimit() {
             waiting("Zug");
             waiting("Bern");
@@ -354,6 +364,19 @@ class SpellingQueueTest {
             assertThat(places.getAlias("zug"))
                     .extracting(PlaceAlias::state, PlaceAlias::by)
                     .containsExactly(new AliasState.Remote(), Actor.USER);
+        }
+
+        @Test
+        void answer_userDecidedMeanwhileItGetsNoPlace_keepsTheirDecision() {
+            PlaceAlias held = spelling(PlaceAliasFixture.create().withRaw("Mon").leased("b1", BATCH_ONE.until()));
+            places.updateAlias(held.marked(new AliasState.NoPlace(), Actor.USER, NOW));
+            Vacancy vacancy = vacancyIn("v1", "Mon");
+
+            List<SpellingOutcome> outcomes = queue.answer("b1", List.of(locatedIn("mon", PlaceStep.country("CH"))));
+
+            assertThat(outcomes).containsExactly(new SpellingOutcome.NotHeld("mon"));
+            assertThat(places.getAlias("mon").state()).isEqualTo(new AliasState.NoPlace());
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
         }
 
         @Test

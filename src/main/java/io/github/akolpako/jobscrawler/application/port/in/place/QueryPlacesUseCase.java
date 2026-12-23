@@ -12,4 +12,7 @@ public interface QueryPlacesUseCase {
      * ones waiting for the agent are left out.
      */
     List<SpellingEntry> unresolved();
+
+    /** The spellings the user decided get no place, by key. */
+    List<SpellingEntry> withoutPlace();
 }

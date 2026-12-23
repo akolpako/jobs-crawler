@@ -243,6 +243,7 @@ class SpellingRecognitionTest {
                     PlaceAliasFixture.create().unsure(),
                     PlaceAliasFixture.create().ambiguous(),
                     PlaceAliasFixture.create().remote(),
+                    PlaceAliasFixture.create().noPlace(),
                     PlaceAliasFixture.create().resolved("place-agent"),
                     PlaceAliasFixture.create().resolvedByUser("place-user"),
                     PlaceAliasFixture.create().waitingByUser(),

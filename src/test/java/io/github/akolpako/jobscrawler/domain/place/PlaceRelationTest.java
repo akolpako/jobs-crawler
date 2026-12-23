@@ -66,6 +66,10 @@ class PlaceRelationTest {
         return PlaceSide.of(city, new AliasState.Pending());
     }
 
+    private static PlaceSide withoutPlace(String city) {
+        return PlaceSide.of(city, new AliasState.NoPlace());
+    }
+
     private static PlaceRelation between(PlaceSide one, PlaceSide other) {
         return PlaceRelation.between(one, other, TREE);
     }
@@ -134,6 +138,18 @@ class PlaceRelationTest {
         @Test
         void oneRemote() {
             assertThat(between(PlaceSide.of("Remote", new AliasState.Remote()), resolved("Bern", BERN)))
+                    .isEqualTo(PlaceRelation.UNKNOWN);
+        }
+
+        @Test
+        void oneSpellingThatGetsNoPlace() {
+            assertThat(between(withoutPlace("Opportunity"), resolved("Bern", BERN)))
+                    .isEqualTo(PlaceRelation.UNKNOWN);
+        }
+
+        @Test
+        void bothTheSameSpellingThatGetsNoPlace() {
+            assertThat(between(withoutPlace("Opportunity"), withoutPlace("Opportunity")))
                     .isEqualTo(PlaceRelation.UNKNOWN);
         }
     }

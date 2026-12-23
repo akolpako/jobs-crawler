@@ -40,7 +40,7 @@ record BatchVacancyView(
                 companies.nameOf(vacancy.companyId(), vacancy.company()),
                 vacancy.companyId(),
                 vacancy.role(),
-                vacancy.city(),
+                cityPlaces.judgedCity(vacancy.city()),
                 cityPlaces instanceof CityPlaces.Located located
                         ? located.places().stream().map(BatchPlaceView::from).toList()
                         : null,

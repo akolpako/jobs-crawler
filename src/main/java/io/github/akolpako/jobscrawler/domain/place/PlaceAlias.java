@@ -60,7 +60,7 @@ public record PlaceAlias(
         return switch (state) {
             case AliasState.Unsure _, AliasState.Ambiguous _ -> true;
             case AliasState.Pending _ -> by == Actor.USER;
-            case AliasState.Resolved _, AliasState.Remote _ -> false;
+            case AliasState.Resolved _, AliasState.Remote _, AliasState.NoPlace _ -> false;
         };
     }
 

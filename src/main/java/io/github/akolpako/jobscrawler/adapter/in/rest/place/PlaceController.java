@@ -88,6 +88,12 @@ class PlaceController {
         return query.unresolved().stream().map(SpellingCountResponse::from).toList();
     }
 
+    /** The spellings the user decided get no place, by key; one leaves the list when it is resolved or unmarked. */
+    @GetMapping("/places/no-place")
+    List<SpellingCountResponse> noPlace() {
+        return query.withoutPlace().stream().map(SpellingCountResponse::from).toList();
+    }
+
     @PostMapping("/places/resolve")
     SpellingBody resolve(@RequestBody ResolveRequest request) {
         String key = Requests.required(request.key(), "key");

@@ -1344,6 +1344,32 @@ paths:
           description: A fault of the server
       tags:
       - place-controller
+  /api/places/no-place:
+    get:
+      operationId: placeNoPlace
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SpellingCountResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
   /api/places/resolve:
     post:
       operationId: placeResolve
@@ -2700,6 +2726,7 @@ components:
       - remote
       - unsure
       - ambiguous
+      - no_place
     ApplicationMetricsResponse:
       type: object
       properties:
@@ -4664,6 +4691,10 @@ components:
           - "null"
         id:
           type: string
+        noPlaceSpelling:
+          type:
+          - string
+          - "null"
         places:
           type: array
           items:
@@ -4692,6 +4723,7 @@ components:
       - city
       - company
       - id
+      - noPlaceSpelling
       - places
       - postedAt
       - remoteSpelling
@@ -4819,6 +4851,10 @@ components:
           format: date-time
         id:
           type: string
+        noPlaceSpelling:
+          type:
+          - string
+          - "null"
         places:
           type: array
           items:
@@ -4846,6 +4882,7 @@ components:
       - companyId
       - discoveredAt
       - id
+      - noPlaceSpelling
       - places
       - postedAt
       - remoteSpelling
@@ -6715,6 +6752,10 @@ components:
           type:
           - string
           - "null"
+        noPlace:
+          type:
+          - boolean
+          - "null"
         paths:
           type:
           - array
@@ -6869,6 +6910,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JudgedRuleBody"
+        noPlaceSpelling:
+          type:
+          - string
+          - "null"
         places:
           type: array
           items:
@@ -6928,6 +6973,7 @@ components:
       - group
       - id
       - minus
+      - noPlaceSpelling
       - places
       - plus
       - postedAt
@@ -8387,6 +8433,10 @@ components:
           type:
           - string
           - "null"
+        noPlaceSpelling:
+          type:
+          - string
+          - "null"
         places:
           type: array
           items:
@@ -8460,6 +8510,7 @@ components:
       - lease
       - marks
       - mergedInto
+      - noPlaceSpelling
       - places
       - postedAt
       - postedCompany
@@ -8605,6 +8656,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JudgedRuleBody"
+        noPlaceSpelling:
+          type:
+          - string
+          - "null"
         places:
           type: array
           items:
@@ -8665,6 +8720,7 @@ components:
       - id
       - marks
       - minus
+      - noPlaceSpelling
       - places
       - plus
       - postedAt

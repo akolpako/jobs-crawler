@@ -73,6 +73,13 @@ public final class PlaceAliasFixture {
         return markedByAgent(new AliasState.Ambiguous());
     }
 
+    /** A spelling the user decided gets no place. */
+    public PlaceAliasFixture noPlace() {
+        this.state = new AliasState.NoPlace();
+        this.by = Actor.USER;
+        return this;
+    }
+
     public PlaceAlias build() {
         return new PlaceAlias(PlaceKey.of(raw).orElseThrow(), raw, state, by, MET_AT, version);
     }

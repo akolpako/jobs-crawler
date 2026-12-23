@@ -201,11 +201,15 @@ class EvaluationToolsTest {
                   {"id": "v-koeniz", "city": "Köniz",
                    "places": [{"country": "CH", "region": "CH-BE", "city": "Köniz"}]},
                   {"id": "v-remote", "city": "Remote", "remote": true},
-                  {"id": "v-unrecognised", "city": "Atlantis"}]}""")
+                  {"id": "v-unrecognised", "city": "Atlantis"},
+                  {"id": "v-no-place"}]}""")
                 .hasNothingAt("/vacancies/0/remote")
                 .hasNothingAt("/vacancies/1/places")
                 .hasNothingAt("/vacancies/2/places")
-                .hasNothingAt("/vacancies/2/remote");
+                .hasNothingAt("/vacancies/2/remote")
+                .hasNothingAt("/vacancies/3/city")
+                .hasNothingAt("/vacancies/3/places")
+                .hasNothingAt("/vacancies/3/remote");
     }
 
     @Test

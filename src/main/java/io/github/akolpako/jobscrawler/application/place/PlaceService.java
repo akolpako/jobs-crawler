@@ -82,7 +82,15 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
 
     @Override
     public List<SpellingEntry> unresolved() {
-        List<PlaceAlias> spellings = places.findAliasesLeftToUser();
+        return entriesOf(places.findAliasesLeftToUser());
+    }
+
+    @Override
+    public List<SpellingEntry> withoutPlace() {
+        return entriesOf(places.findAliasesByKind(Set.of(AliasKind.NO_PLACE)));
+    }
+
+    private List<SpellingEntry> entriesOf(List<PlaceAlias> spellings) {
         Map<String, Long> counts = vacancies.countByPlaceKeys(
                 spellings.stream().map(PlaceAlias::key).toList());
         return spellings.stream()
@@ -100,6 +108,7 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
             case PlaceAnswer.Remote _ -> new AliasState.Remote();
             case PlaceAnswer.Unsure _ -> new AliasState.Unsure();
             case PlaceAnswer.Ambiguous _ -> new AliasState.Ambiguous();
+            case PlaceAnswer.NoPlace _ -> new AliasState.NoPlace();
         };
         return marks.mark(key, state, by);
     }

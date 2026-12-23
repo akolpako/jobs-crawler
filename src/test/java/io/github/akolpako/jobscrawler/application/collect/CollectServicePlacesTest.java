@@ -97,6 +97,20 @@ class CollectServicePlacesTest extends CollectHarness {
     }
 
     @Test
+    void start_cardOfSpellingThatGetsNoPlace_getsNoneAndAsksNobody() {
+        jobsch.withCountries("CH");
+        PlaceAlias decided = places.insertAlias(
+                PlaceAliasFixture.create().unsaved().withRaw("Zürich").noPlace().build());
+        cardIn("8001 Zürich");
+
+        service().start(CollectCommand.ALL);
+
+        VacancyAssert.assertThat(collected()).hasPlaces();
+        assertThat(collected().city()).isEqualTo("8001 Zürich");
+        assertThat(places.getAlias("zurich")).isEqualTo(decided);
+    }
+
+    @Test
     void start_spellingMarkedWhileThePageIsStored_givesTheCardItsPlaces() {
         placesInUse = new MarkedAfterTheLook(places);
         cardIn("Cham");

@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What the city of a vacancy stands for, as the prompts carry it next to the city, in the JSON of the batch the agent
- * reads. Both are left out when the city was not recognised.
+ * reads. Both are left out when the city was not recognised; with a spelling that gets
+ * no place the city is left out too ({@link CityPlaces#judgedCity}).
  *
  * @param places the places of the city; {@code null} unless it was recognised as places
  * @param remote {@code true} when the city means remote work; {@code null} otherwise
@@ -23,7 +24,7 @@ record PromptPlaces(
             case CityPlaces.Located located ->
                 new PromptPlaces(located.places().stream().map(PlaceJson::from).toList(), null);
             case CityPlaces.Remote _ -> new PromptPlaces(null, true);
-            case CityPlaces.Unrecognised _ -> new PromptPlaces(null, null);
+            case CityPlaces.NoPlace _, CityPlaces.Unrecognised _ -> new PromptPlaces(null, null);
         };
     }
 

@@ -50,6 +50,20 @@ class CityPlacesServiceTest {
     }
 
     @Test
+    void placesOf_citySpellingThatGetsNoPlace_givesTheKeyOfTheSpelling() {
+        places.insertAlias(PlaceAliasFixture.create()
+                .withRaw("Opportunity")
+                .noPlace()
+                .unsaved()
+                .build());
+
+        Map<String, CityPlaces> located =
+                service.placesOf(List.of(new VacancyCity("vacancy-1", "Opportunity", List.of())));
+
+        assertThat(located).containsExactly(Map.entry("vacancy-1", new CityPlaces.NoPlace("opportunity")));
+    }
+
+    @Test
     void placesOf_spellingTheAgentIsUnsureAbout_isUnrecognised() {
         places.insertAlias(
                 PlaceAliasFixture.create().withRaw("Baar").unsure().unsaved().build());

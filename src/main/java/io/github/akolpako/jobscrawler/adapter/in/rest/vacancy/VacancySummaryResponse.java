@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param places         the places its city stands for; empty while the spelling of the city is not recognised or
  *                       means remote work
  * @param remoteSpelling the key of the spelling of its city when it means remote work; {@code null} otherwise
+ * @param noPlaceSpelling the key of the spelling of its city when the user decided it gets no place; {@code null}
+ *                        otherwise
  * @param postedAt       the earliest date of its sources
  * @param group          the band of the score; {@code null} until rated
  * @param score          the score from 0 to 100; {@code null} until rated
@@ -47,6 +49,7 @@ record VacancySummaryResponse(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
+        @Nullable String noPlaceSpelling,
         @KeysOf(VacancyStatus.class) String status,
         List<VacancySourceBody> sources,
         AttrsBody attrs,
@@ -75,6 +78,7 @@ record VacancySummaryResponse(
                 vacancy.city(),
                 VacancyPlaceBody.listOf(places),
                 VacancyPlaceBody.remoteSpelling(places),
+                VacancyPlaceBody.noPlaceSpelling(places),
                 ApiKeys.of(vacancy.status()),
                 vacancy.sources().stream().map(VacancySourceBody::from).toList(),
                 AttrsBody.from(vacancy.attrs()),

@@ -142,7 +142,7 @@ class VacancyControllerTest {
                             "role": "Senior Java Engineer", "city": "Bern",
                             "places": [{"id": "place-ch", "name": "Switzerland", "code": "CH",
                                         "path": ["Switzerland"]}],
-                            "remoteSpelling": null, "status": "filtered", "sources": %s,
+                            "remoteSpelling": null, "noPlaceSpelling": null, "status": "filtered", "sources": %s,
                             "attrs": %s, "postedAt": "2026-11-13", "group": null, "score": null,
                             "breakdown": null, "rules": ["language", "employment"],
                             "rulesFound": {"language": "German required"},
@@ -282,7 +282,7 @@ class VacancyControllerTest {
 
         assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"id": "v1", "company": null, "postedCompany": null, "companyId": null, "role": "Senior Java Engineer",
-                 "city": null, "places": [], "remoteSpelling": null, "status": "fetched", "sources": %s, "attrs": %s, "postedAt": "2026-11-13",
+                 "city": null, "places": [], "remoteSpelling": null, "noPlaceSpelling": null, "status": "fetched", "sources": %s, "attrs": %s, "postedAt": "2026-11-13",
                  "text": "We build payment systems in Java.", "translation": null, "filter": null, "rating": null,
                          "marks": [], "flags": [],
                  "criteriaVersion": null, "evaluatedAt": null, "rejectReason": null, "rejectLabel": null,
@@ -447,6 +447,18 @@ class VacancyControllerTest {
 
         assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"city": "Remote", "places": [], "remoteSpelling": "remote"}""");
+    }
+
+    @Test
+    void get_cityThatGetsNoPlace_returnsTheKeyOfItsSpelling() {
+        given(vacancies.find("v1"))
+                .willReturn(Optional.of(
+                        VacancyFixture.create().withCity("Opportunity").build()));
+        given(places.placesOf(List.of(new VacancyCity("v1", "Opportunity", List.of()))))
+                .willReturn(Map.of("v1", new CityPlaces.NoPlace("opportunity")));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"city": "Opportunity", "places": [], "remoteSpelling": null, "noPlaceSpelling": "opportunity"}""");
     }
 
     @Test

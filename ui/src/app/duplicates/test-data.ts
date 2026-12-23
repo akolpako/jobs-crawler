@@ -18,6 +18,7 @@ export function duplicateVacancy(overrides: Partial<DuplicateVacancy> = {}): Dup
     city: 'Zurich',
     places: [vacancyPlace('zurich', 'Zurich', 'Zurich')],
     remoteSpelling: null,
+    noPlaceSpelling: null,
     status: 'new',
     sources: [
       {

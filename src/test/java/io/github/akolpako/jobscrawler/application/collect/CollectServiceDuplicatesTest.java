@@ -82,6 +82,11 @@ class CollectServiceDuplicatesTest extends CollectHarness {
                 .withRaw("Zug")
                 .resolved("place-zug")
                 .build());
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Opportunity")
+                .noPlace()
+                .build());
     }
 
     static Stream<Scenario> everyVerdictAndRule() {
@@ -129,6 +134,14 @@ class CollectServiceDuplicatesTest extends CollectHarness {
                 Scenario.sameSite("one text in another city, no longer listed")
                         .withCity("Zug")
                         .expect(PairVerdict.NONE, PairRule.NONE_PLACE),
+                Scenario.sameSite("one text in a city that gets no place, no longer listed")
+                        .withCity("Opportunity")
+                        .expect(PairVerdict.REPOSTED, PairRule.STRONG_TEXT),
+                Scenario.otherSite("another title and text in a city that gets no place")
+                        .withCity("Opportunity")
+                        .withRole(OTHER_ROLE)
+                        .withTexts(OTHER_POSTING, POSTING)
+                        .expect(PairVerdict.NONE, PairRule.NONE_BELOW),
                 Scenario.sameSite("one text for another level, no longer listed")
                         .withRole(LEAD_ROLE)
                         .expect(PairVerdict.NONE, PairRule.NONE_VETO));

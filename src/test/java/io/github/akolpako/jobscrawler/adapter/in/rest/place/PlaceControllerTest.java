@@ -42,6 +42,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -310,16 +312,55 @@ class PlaceControllerTest {
     }
 
     @Test
-    void resolve_neitherPathsNorRemote_isRefused() {
+    void resolve_noAnswer_isRefused() {
         ProblemAssert.assertThat(resolve("{\"key\": \"cham\", \"paths\": []}"))
-                .isProblem(HttpStatus.BAD_REQUEST, "Give either paths or remote");
+                .isProblem(HttpStatus.BAD_REQUEST, "Give exactly one of paths, remote and noPlace");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"remote\": true, \"paths\": [[{\"id\": \"place-zug\"}]]",
+                "\"noPlace\": true, \"paths\": [[{\"id\": \"place-zug\"}]]",
+                "\"noPlace\": true, \"remote\": true"
+            })
+    void resolve_severalAnswers_isRefused(String answers) {
+        ProblemAssert.assertThat(resolve("{\"key\": \"cham\", " + answers + "}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Give exactly one of paths, remote and noPlace");
+        verifyNoInteractions(manage);
     }
 
     @Test
-    void resolve_pathsAndRemote_isRefused() {
-        ProblemAssert.assertThat(resolve("""
-                {"key": "cham", "remote": true, "paths": [[{"id": "place-zug"}]]}""")).isProblem(HttpStatus.BAD_REQUEST, "Give either paths or remote");
-        verifyNoInteractions(manage);
+    void resolve_noPlace_marksTheSpellingAsTheUser() {
+        given(manage.resolve("opportunity", new PlaceAnswer.NoPlace(), Actor.USER))
+                .willReturn(PlaceAliasFixture.create()
+                        .withRaw("Opportunity")
+                        .noPlace()
+                        .build());
+
+        assertThat(resolve("{\"key\": \"opportunity\", \"noPlace\": true}"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("{\"key\": \"opportunity\", \"state\": \"no_place\", \"by\": \"user\"}");
+    }
+
+    @Test
+    void withoutPlace_spellings_returnsThemWithAnExample() {
+        given(query.withoutPlace())
+                .willReturn(List.of(new SpellingEntry(
+                        PlaceAliasFixture.create()
+                                .withRaw("Opportunity")
+                                .noPlace()
+                                .build(),
+                        3L,
+                        VacancyFixture.create().withCity("Opportunity").build())));
+
+        assertThat(mvc.get().uri("/api/places/no-place"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                [{"spelling": {"key": "opportunity", "raw": "Opportunity", "state": "no_place"}, "vacancies": 3,
+                  "example": {"id": "v1", "role": "Senior Software Engineer", "company": "Example AG"}}]""");
     }
 
     @Test

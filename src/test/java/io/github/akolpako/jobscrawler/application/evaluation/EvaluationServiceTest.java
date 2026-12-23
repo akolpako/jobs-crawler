@@ -1535,6 +1535,51 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void nextBatch_spellingThatGetsNoPlace_isNoQuestionToTheAgent() {
+            places.insertAlias(PlaceAliasFixture.create()
+                    .unsaved()
+                    .withRaw("Opportunity")
+                    .noPlace()
+                    .build());
+            store(vacancies, VacancyFixture.create().withCity("Opportunity").fetched());
+
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThat(batch.vacancies()).hasSize(1);
+            assertThat(batch.places()).isEqualTo(SpellingBatch.NONE);
+        }
+
+        @Test
+        void submitFilter_userDecidedWhileTheBatchHeldTheSpelling_keepsTheDecisionAndPassesTheRejectByCity() {
+            criteria.insert(criteria.findActive()
+                    .orElseThrow()
+                    .next(CriteriaFixture.create().withCountryRule("CH").build(), NOW));
+            waiting("Opportunity");
+            String id = store(
+                            vacancies,
+                            VacancyFixture.create().withCity("Opportunity").fetched())
+                    .id();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            places.updateAlias(places.getAlias("opportunity").marked(new AliasState.NoPlace(), Actor.USER, NOW));
+            FilterVerdict rejectByCity = new FilterVerdict(
+                    Verdict.REJECT, List.of(FilterResultFixture.rule("country", "Opportunity")), List.of());
+
+            Submitted submitted = service.submitFilter(
+                    batch.id(),
+                    List.of(new FilterSubmission(id, VacancyFixture.ROLE, rejectByCity)),
+                    List.of(new SpellingAnswer(
+                            "opportunity", new PlaceAnswer.Located(List.of(List.of(PlaceStep.country("DE")))))));
+
+            assertThat(submitted.places()).containsExactly(new SpellingOutcome.NotHeld("opportunity"));
+            assertThat(places.getAlias("opportunity").state()).isEqualTo(new AliasState.NoPlace());
+            VacancyAssert.assertThat(vacancies.get(id))
+                    .hasStatus(VacancyStatus.PASSED)
+                    .hasPlaces()
+                    .evaluation()
+                    .hasFlags("quote_not_found");
+        }
+
+        @Test
         void submitFilter_verdictsAndWrongPlace_storesTheVerdicts() {
             waiting("Bern");
             String id = fetched();

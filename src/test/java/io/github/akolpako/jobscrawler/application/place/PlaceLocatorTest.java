@@ -87,6 +87,21 @@ class PlaceLocatorTest {
     }
 
     @Test
+    void catchUp_spellingDecidedMeanwhileToGetNoPlace_takesThePlacesOff() {
+        Vacancy vacancy =
+                store(vacancies, VacancyFixture.create().withCity("Opportunity").withPlaceIds("p1"));
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Opportunity")
+                .noPlace()
+                .build());
+
+        locator.catchUp(List.of("Opportunity"));
+
+        VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
+    }
+
+    @Test
     void locate_newSpellingNotRecognized_isStoredWaitingForTheAgent() {
         locator.locate(List.of("8005 Musterdorf"));
 

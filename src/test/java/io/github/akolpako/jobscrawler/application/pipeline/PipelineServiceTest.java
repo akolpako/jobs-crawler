@@ -1063,6 +1063,11 @@ class PipelineServiceTest {
                     .build());
             places.insertAlias(PlaceAliasFixture.create()
                     .unsaved()
+                    .withRaw("Opportunity")
+                    .noPlace()
+                    .build());
+            places.insertAlias(PlaceAliasFixture.create()
+                    .unsaved()
                     .withRaw("Bern")
                     .waitingByUser()
                     .build());

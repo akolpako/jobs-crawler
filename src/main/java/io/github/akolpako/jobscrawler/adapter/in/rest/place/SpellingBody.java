@@ -13,7 +13,8 @@ import java.util.List;
  *
  * @param key      the key of the spelling, which finds it
  * @param raw      the spelling as first met
- * @param state    {@code pending}, {@code resolved}, {@code remote}, {@code unsure} or {@code ambiguous}
+ * @param state    {@code pending}, {@code resolved}, {@code remote}, {@code unsure}, {@code ambiguous} or
+ *                 {@code no_place}
  * @param placeIds the places of a resolved spelling; empty otherwise
  * @param by       who set the state
  * @param at       when the state was set

@@ -192,8 +192,7 @@ final class CardScreening {
 
     /** Sends one batch and stores its verdicts; the outcome that ends the step, or {@code null} to go on. */
     private @Nullable CardCheckOutcome batch(List<Vacancy> batch, Batches batches) {
-        Map<String, CityPlaces> places =
-                parts.places().placesOf(batch.stream().map(VacancyCity::of).toList());
+        Map<String, CityPlaces> places = placesOf(batch);
         CardReply reply;
         try {
             reply = ask(batch, batches, places, List.of());
@@ -214,10 +213,14 @@ final class CardScreening {
             }
             case CardReply.Answered answered -> {
                 run.progress()
-                        .cardCounts(store(batch, answered, batches.filter().active(), places));
+                        .cardCounts(store(batch, answered, batches.filter().active()));
                 yield null;
             }
         };
+    }
+
+    private Map<String, CityPlaces> placesOf(List<Vacancy> batch) {
+        return parts.places().placesOf(batch.stream().map(VacancyCity::of).toList());
     }
 
     private CardReply ask(
@@ -242,8 +245,9 @@ final class CardScreening {
         return new CardCheckCounters(0, 0, 0, batch.size());
     }
 
-    private CardCheckCounters store(
-            List<Vacancy> batch, CardReply.Answered answered, CriteriaVersion active, Map<String, CityPlaces> places) {
+    /** The places are looked up again: the user may have decided on a spelling while the model answered. */
+    private CardCheckCounters store(List<Vacancy> batch, CardReply.Answered answered, CriteriaVersion active) {
+        Map<String, CityPlaces> places = placesOf(batch);
         Map<String, CardSubmission> byCard = answered.verdicts().stream()
                 .collect(Collectors.toMap(CardSubmission::vacancyId, Function.identity(), (first, more) -> first));
         Instant now = now();
@@ -264,7 +268,7 @@ final class CardScreening {
         }
         CardVerdict verdict;
         try {
-            verdict = CardCheck.checked(card, submission.role(), submission.verdict(), active.criteria());
+            verdict = CardCheck.checked(card, submission.role(), submission.verdict(), active.criteria(), city);
         } catch (InvalidValueException e) {
             return UNANSWERED;
         }

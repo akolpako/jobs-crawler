@@ -11,6 +11,7 @@ const ORIGINAL: DuplicateOriginal = {
   city: 'Bern',
   places: [vacancyPlace('bern', 'Bern', 'Bern')],
   remoteSpelling: null,
+  noPlaceSpelling: null,
   status: 'new',
   postedAt: '2026-11-11',
   sources: [

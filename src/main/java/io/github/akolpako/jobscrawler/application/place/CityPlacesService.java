@@ -32,25 +32,22 @@ public final class CityPlacesService implements LocateVacanciesUseCase {
         boolean located =
                 vacancies.stream().anyMatch(vacancy -> !vacancy.placeIds().isEmpty());
         PlaceTree tree = new PlaceTree(located ? places.findAll() : List.of(), List.of());
-        Set<String> remote = remoteKeys(vacancies);
+        Map<String, AliasState> states = statesOf(vacancies);
         Map<String, CityPlaces> result = new LinkedHashMap<>();
         for (VacancyCity vacancy : vacancies) {
-            result.put(vacancy.vacancyId(), CityPlaces.of(vacancy.city(), vacancy.placeIds(), tree, remote));
+            result.put(vacancy.vacancyId(), CityPlaces.of(vacancy.city(), vacancy.placeIds(), tree, states));
         }
         return result;
     }
 
-    private Set<String> remoteKeys(Collection<VacancyCity> vacancies) {
+    private Map<String, AliasState> statesOf(Collection<VacancyCity> vacancies) {
         Set<String> keys = vacancies.stream()
                 .filter(vacancy -> vacancy.placeIds().isEmpty())
                 .flatMap(vacancy -> PlaceKey.of(vacancy.city()).stream())
                 .collect(Collectors.toSet());
         if (keys.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
-        return places.findAliasesByKeys(keys).stream()
-                .filter(alias -> alias.state() instanceof AliasState.Remote)
-                .map(PlaceAlias::key)
-                .collect(Collectors.toSet());
+        return places.findAliasesByKeys(keys).stream().collect(Collectors.toMap(PlaceAlias::key, PlaceAlias::state));
     }
 }

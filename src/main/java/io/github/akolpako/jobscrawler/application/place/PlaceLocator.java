@@ -55,7 +55,8 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
 
     /**
      * Gives the stored vacancies of {@code cities} the places of the spellings marked since {@link #locate} found
-     * none for them: a mark made between the look and the insert of a vacancy does not reach that vacancy.
+     * none for them, and takes the places off those whose spelling the user decided gets none: a mark made between
+     * the look and the insert of a vacancy does not reach that vacancy.
      */
     public void catchUp(Collection<String> cities) {
         Set<String> keys =
@@ -64,8 +65,8 @@ public final class PlaceLocator implements RecordSpellingsUseCase {
             return;
         }
         for (PlaceAlias alias : places.findAliasesByKeys(keys)) {
-            if (alias.state() instanceof AliasState.Resolved resolved) {
-                vacancies.locate(alias.key(), resolved.placeIds());
+            if (alias.state() instanceof AliasState.Resolved || alias.state() instanceof AliasState.NoPlace) {
+                vacancies.locate(alias.key(), alias.state().placeIds());
             }
         }
     }

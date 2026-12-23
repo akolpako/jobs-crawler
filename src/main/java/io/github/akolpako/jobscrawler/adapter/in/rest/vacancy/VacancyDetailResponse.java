@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
  * @param places          the places its city stands for; empty while the spelling of the city is not recognised or
  *                        means remote work
  * @param remoteSpelling  the key of the spelling of its city when it means remote work; {@code null} otherwise
+ * @param noPlaceSpelling the key of the spelling of its city when the user decided it gets no place; {@code null}
+ *                        otherwise
  * @param text            {@code null} until the text is downloaded
  * @param translation     the agent's translation of the text; {@code null} until it made one
  * @param filter          {@code null} until the hard rules judged it
@@ -56,6 +58,7 @@ record VacancyDetailResponse(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
+        @Nullable String noPlaceSpelling,
         @KeysOf(VacancyStatus.class) String status,
         List<VacancySourceBody> sources,
         AttrsBody attrs,
@@ -92,6 +95,7 @@ record VacancyDetailResponse(
                 vacancy.city(),
                 VacancyPlaceBody.listOf(places),
                 VacancyPlaceBody.remoteSpelling(places),
+                VacancyPlaceBody.noPlaceSpelling(places),
                 ApiKeys.of(vacancy.status()),
                 vacancy.sources().stream().map(VacancySourceBody::from).toList(),
                 AttrsBody.from(vacancy.attrs()),

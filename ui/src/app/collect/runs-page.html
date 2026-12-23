@@ -39,11 +39,14 @@
             />{{ t().collect.runs.dryRun }}</label
           >
           <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
-          <!-- One button for both: the focus stays on it when Stop takes the place of Collect now. -->
+          <!-- One button for both: the focus stays on it when Stop takes the place of Collect now. The note on a
+               stop is its bubble, not a line that would move the list. -->
           <button
             type="submit"
             class="btn"
             [class.primary]="!running()"
+            [appTip]="running() ? t().pipeline.stopNote : null"
+            [tipSilent]="stopping()"
             [attr.aria-describedby]="stopping() ? 'stop-note' : null"
             [appWrite]="startBusy()"
           >
@@ -87,7 +90,7 @@
 
       <div aria-live="polite">
         @if (stopping()) {
-          <p class="note" id="stop-note">{{ t().pipeline.stopNote }}</p>
+          <span class="sr-only" id="stop-note">{{ t().pipeline.stopNote }}</span>
         }
       </div>
 

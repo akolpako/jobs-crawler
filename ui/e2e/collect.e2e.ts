@@ -659,8 +659,10 @@ test.describe('A collection the user stops', () => {
   const BUTTON = { running: 'Stop', stopping: 'Stopping…', stopped: 'Collect now' };
   const TOLD = { running: 'Running', stopping: 'Running', stopped: 'Stopped by you' };
   const form = (page: Page) => page.locator('app-runs-page .listcol form');
-  const note = (page: Page) =>
-    page.getByText('The request under way is finished; everything found so far stays.');
+  const NOTE = 'The request under way is finished; everything found so far stays.';
+  const bubble = (page: Page) => page.locator('.tip-bubble');
+  const listTop = async (page: Page) =>
+    (await page.locator('app-runs-page app-run-list').boundingBox())!.y;
 
   test('is asked once from the keyboard and is still stopping after a reload', async ({ page }) => {
     await collection(page, 'running');
@@ -668,20 +670,25 @@ test.describe('A collection the user stops', () => {
     const stop = form(page).getByRole('button', { name: 'Stop', exact: true });
     await stop.focus();
     await expectStructure(form(page), 'runs-form-running.aria.yml');
+    const top = await listTop(page);
 
     await page.keyboard.press('Enter');
 
     const stopping = form(page).getByRole('button', { name: 'Stopping…' });
     await expect(stopping).toHaveAttribute('aria-disabled', 'true');
     await expect(stopping).toBeFocused();
-    await expect(note(page)).toBeVisible();
+    await expect(bubble(page)).toHaveText(NOTE);
+    await expect(stopping).toHaveAccessibleDescription(NOTE);
+    expect(await listTop(page)).toBe(top);
     await expectStructure(form(page), 'runs-form-stopping.aria.yml');
     await expectAccessible(page, 'app-runs-page');
 
     await page.reload();
 
     await expect(stopping).toHaveAttribute('aria-disabled', 'true');
-    await expect(note(page)).toBeVisible();
+    await expect(stopping).toHaveAccessibleDescription(NOTE);
+    await stopping.focus();
+    await expect(bubble(page)).toHaveText(NOTE);
   });
 
   for (const path of ['/digest', '/collect/runs']) {

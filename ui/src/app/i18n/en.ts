@@ -1933,6 +1933,9 @@ export const en = {
     dryRunSuffix: ', dry run',
     wouldBeNew: (n: number) => `${num(n)} would be new`,
     fresh: (n: number) => `${num(n)} new`,
+    /** A search that worked and brought nothing new: every card it found was seen before. */
+    allKnown: (found: number) =>
+      found === 1 ? '1 found, already known' : `all ${num(found)} already known`,
     sourceBlocked: (name: string) => `${name} blocked`,
     sourceThrottled: (name: string) => `${name} stopped: too many requests`,
     sourceFailed: (name: string) => `${name} failed`,

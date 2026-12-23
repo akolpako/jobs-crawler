@@ -9,9 +9,11 @@ import {
   SourceRow,
 } from './launches';
 import { en } from '../i18n/en';
+import { Launch, Run } from '../api/run';
 import { at, cardCheck, launch, pausedRun, refusal, run, source } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
+import { de } from '../i18n/de';
 
 const F = new Formats('en-GB');
 const WORDS = { w: en.collect, f: F };
@@ -376,6 +378,108 @@ describe('sourceRows', () => {
     );
 
     expect(rows.map((row) => row.merged)).toEqual([2, 0, 2]);
+  });
+});
+
+describe('a search that brought nothing new', () => {
+  const counters = (found: number, fresh = 0) => ({
+    ...run().counters,
+    found,
+    new: fresh,
+    titleRejected: fresh,
+  });
+  const known = (found: number, overrides: Partial<Run> = {}) =>
+    run({ counters: counters(found), ...overrides });
+  const said = (start: Launch) => ({
+    list: launchRow(WORDS, start, names, NOON).summary,
+    sources: sourceRows(en.collect, start, names).map((row) => row.known),
+  });
+
+  it('says so in the list and at the source', () => {
+    expect(said(launch({ runs: [known(307)] }))).toEqual({
+      list: 'all 307 already known',
+      sources: ['all 307 already known'],
+    });
+  });
+
+  it('says so for a dry run, which compares with what is stored too', () => {
+    const start = launch({ dryRun: true, runs: [known(48, { dryRun: true })] });
+
+    expect(said(start)).toEqual({
+      list: 'all 48 already known',
+      sources: ['all 48 already known'],
+    });
+  });
+
+  it('says so at each source it holds for, and in the list only when it holds for the start', () => {
+    const fresh = run({ id: 'r2', source: 'linkedin', counters: counters(20, 3) });
+
+    expect(said(launch({ runs: [known(307), fresh] }))).toEqual({
+      list: '3 new',
+      sources: ['all 307 already known', '', ''],
+    });
+  });
+
+  it('adds up what the sources of a start found for the list, not in their total', () => {
+    const other = known(20, { id: 'r2', source: 'linkedin' });
+
+    expect(said(launch({ runs: [known(307), other] }))).toEqual({
+      list: 'all 327 already known',
+      sources: ['all 307 already known', 'all 20 already known', ''],
+    });
+  });
+
+  it.each<[string, Partial<Run>]>([
+    ['found nothing', { counters: counters(0) }],
+    ['found new cards the title rules filtered', { counters: counters(5, 5) }],
+    ['was skipped', { status: 'failed', marks: ['skipped'] }],
+    ['failed', { status: 'failed' }],
+    ['was stopped by the user', { marks: ['stopped'] }],
+    ['was blocked by the site', { marks: ['blocked'] }],
+    ['was throttled by the site', { marks: ['throttled'] }],
+    ['ran out of its requests', { marks: ['budget'] }],
+  ])('does not say it of a run that %s', (_, overrides) => {
+    const rows = sourceRows(en.collect, launch({ runs: [known(307, overrides)] }), names);
+
+    expect(rows[0].known).toBe('');
+    expect(
+      launchRow(WORDS, launch({ runs: [known(307, overrides)] }), names, NOON).summary,
+    ).not.toContain('already known');
+  });
+
+  it('does not say it while the run goes', () => {
+    const going = known(307, { status: 'running', finishedAt: null });
+    const start = launch({ status: 'running', finishedAt: null, runs: [going] });
+
+    expect(said(start)).toEqual({ list: '0 new', sources: [''] });
+  });
+
+  it('keeps the trouble of another source in the list', () => {
+    const blocked = run({
+      id: 'r2',
+      source: 'linkedin',
+      marks: ['blocked'],
+      counters: counters(0),
+    });
+
+    expect(said(launch({ runs: [known(307), blocked] }))).toEqual({
+      list: 'LinkedIn blocked',
+      sources: ['all 307 already known', '', ''],
+    });
+  });
+
+  it.each([
+    [1, '1 found, already known', '1 gefunden, schon bekannt', 'найдена 1, уже известна'],
+    [2, 'all 2 already known', 'alle 2 schon bekannt', 'все 2 уже известны'],
+    [5, 'all 5 already known', 'alle 5 schon bekannt', 'все 5 уже известны'],
+    [11, 'all 11 already known', 'alle 11 schon bekannt', 'все 11 уже известны'],
+    [21, 'all 21 already known', 'alle 21 schon bekannt', 'все уже известны: 21'],
+  ])('words %i in each language', (found, english, german, russian) => {
+    expect([en, de, ru].map((words) => words.collect.allKnown(found))).toEqual([
+      english,
+      german,
+      russian,
+    ]);
   });
 });
 

@@ -135,6 +135,28 @@ test.describe('Collect, runs', () => {
     ]);
   });
 
+  test('a start that brought nothing new says that all it found is known', async ({ page }) => {
+    await page.route(/\/api\/runs\?stage=collect/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const run of body.items[0].runs) {
+        Object.assign(run.counters, { new: 0, titleRejected: 0, merged: 0, fetched: 0 });
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/collect/runs');
+
+    const row = page.locator('app-runs-page app-run-list li.is-current');
+    await expect(row.locator('.sub')).toHaveText('all 141 already known');
+    const rows = page.locator('app-runs-page [pane] tbody tr');
+    await expect(rows.locator('.known')).toHaveText([
+      'all 124 already known',
+      'all 17 already known',
+    ]);
+    await expect(rows.first().locator('app-status-icon .st')).toHaveClass(/\bok\b/);
+    await expectAccessible(page, 'app-runs-page');
+  });
+
   test('a start of two sources has their total and shows its zeros', async ({ page }) => {
     await page.goto('/collect/runs');
 

@@ -169,6 +169,9 @@
                   [ngTemplateOutlet]="sourceName"
                   [ngTemplateOutletContext]="{ $implicit: row }"
               /></span>
+              @if (row.known) {
+                <span class="known">{{ row.known }}</span>
+              }
             } @else {
               <span class="total-line">{{ row.source }}</span>
             }
@@ -197,6 +200,9 @@
                   [ngTemplateOutlet]="sourceName"
                   [ngTemplateOutletContext]="{ $implicit: row }"
               /></span>
+              @if (row.known) {
+                <span class="known">{{ row.known }}</span>
+              }
             } @else {
               <span class="total">{{ row.source }}</span>
             }

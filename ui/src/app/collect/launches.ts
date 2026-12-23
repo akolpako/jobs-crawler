@@ -23,6 +23,8 @@ export interface SourceRow {
   /** `null` for the total. */
   readonly status: StatusKind | null;
   readonly result: string;
+  /** Says that the search brought nothing new; empty when it did or did not get through. */
+  readonly known: string;
   readonly found: number | '';
   readonly fresh: number | '';
   readonly titleRejected: number | '';
@@ -106,10 +108,17 @@ function summary(w: Words, launch: Launch, status: StatusKind, names: SourceName
     return launch.runs.find((run) => run.errors.length > 0)?.errors[0] ?? w.result.skipped;
   }
   const fresh = sum(launch.runs, (run) => run.counters.new);
+  const found = sum(launch.runs, (run) => run.counters.found);
+  if (status === 'ok' && nothingNew(found, fresh)) return w.allKnown(found);
   if (launch.dryRun) return w.wouldBeNew(fresh);
   if (fresh > 0 || status === 'ok' || status === 'run') return w.fresh(fresh);
   const trouble = launch.runs.find((run) => runStatus(run) === 'fail' || runStatus(run) === 'warn');
   return trouble ? troubleWords(w, trouble, names(trouble.source)) : w.fresh(fresh);
+}
+
+/** Cards were found and none was new: each had been seen before. */
+function nothingNew(found: number, fresh: number): boolean {
+  return found > 0 && fresh === 0;
 }
 
 function troubleWords(w: Words, run: Run, name: string): string {
@@ -160,6 +169,7 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
       source: w.runs.total,
       status: null,
       result: '',
+      known: '',
       found: total((run) => run.counters.found),
       fresh: total((run) => run.counters.new),
       titleRejected: total((run) => run.counters.titleRejected),
@@ -173,11 +183,13 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
 
 function sourceRow(w: Words, run: Run, names: SourceNames): SourceRow {
   const counted = run.status !== 'running' && !isSkipped(run);
+  const { found, new: fresh } = run.counters;
   return {
     id: run.id,
     source: names(run.source),
     status: runStatus(run),
     result: runResult(w, run),
+    known: runStatus(run) === 'ok' && nothingNew(found, fresh) ? w.allKnown(found) : '',
     found: cell(run.counters.found, counted),
     fresh: cell(run.counters.new, counted),
     titleRejected: cell(run.counters.titleRejected, counted),

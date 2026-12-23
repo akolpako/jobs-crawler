@@ -1890,6 +1890,8 @@ export const de: Catalog = {
     dryRunSuffix: ', Probelauf',
     wouldBeNew: (n) => `${num(n)} wären neu`,
     fresh: (n) => `${num(n)} neu`,
+    allKnown: (found) =>
+      found === 1 ? '1 gefunden, schon bekannt' : `alle ${num(found)} schon bekannt`,
     sourceBlocked: (name) => `${name} blockiert`,
     sourceThrottled: (name) => `${name} gestoppt: zu viele Anfragen`,
     sourceFailed: (name) => `${name} fehlgeschlagen`,

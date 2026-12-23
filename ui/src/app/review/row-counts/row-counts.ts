@@ -98,6 +98,15 @@ interface Cell {
     .cell.none + .cell {
       border-top-color: transparent;
     }
+    /* A filled cell next to an empty one ends there: its corners are round, or it looks cut off. */
+    .cell.none + .cell {
+      border-top-left-radius: var(--r-s);
+      border-top-right-radius: var(--r-s);
+    }
+    .cell:has(+ .cell.none) {
+      border-bottom-left-radius: var(--r-s);
+      border-bottom-right-radius: var(--r-s);
+    }
     .press {
       display: none;
     }

@@ -136,6 +136,19 @@ export class RunsPage {
   protected readonly collectForm = form(this.collect);
   protected readonly collectMessage = signal<CollectMessage | null>(null);
 
+  /** The id of the collection that runs now, the schedule's too; `null` for none. */
+  private readonly runningId = computed(() => this.pipeline.value()?.collect.launchId ?? null);
+  protected readonly running = computed(() => this.runningId() !== null);
+  protected readonly stopping = computed(
+    () => this.running() && (this.pipeline.value()?.collect.stopping ?? false),
+  );
+  /** The button of the form takes no press: its request runs, or the stop is already asked for. */
+  protected readonly startBusy = computed(() => {
+    const busy = this.pipeline.busyActs();
+    if (this.running()) return this.stopping() || busy.includes('stop-collect');
+    return this.collectForm().submitting() || busy.includes('collect');
+  });
+
   /** The page of the address lies past the last one: the answer is empty and its range would be wrong. */
   protected readonly pastTheEnd = computed(() => {
     if (!this.launches.hasValue()) return false;
@@ -316,7 +329,7 @@ export class RunsPage {
       (this.sources.hasValue() || this.sources.error() !== undefined),
   );
 
-  private readonly running = computed(() =>
+  private readonly listsRunning = computed(() =>
     this.items().some((launch) => launch.status === 'running'),
   );
 
@@ -333,7 +346,7 @@ export class RunsPage {
       untracked(() => this.keep(query));
     });
     effect((onCleanup) => {
-      if (!this.running() || this.launches.isLoading()) return; // poll again after every answer
+      if (!this.listsRunning() || this.launches.isLoading()) return; // poll again after every answer
       const timer = setTimeout(() => this.launches.reload(), RUNNING_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
@@ -346,6 +359,16 @@ export class RunsPage {
         if (lastEnd !== undefined && end > lastEnd) this.sources.reload();
         lastEnd = Math.max(end, lastEnd ?? 0);
         this.side?.runEnded(end);
+      });
+    });
+    // A start of the schedule or of another tab, and its end: the pipeline sees them, the list reads itself again.
+    let shownId: string | null | undefined;
+    effect(() => {
+      if (!this.pipeline.value()) return;
+      const id = this.runningId();
+      untracked(() => {
+        if (shownId !== undefined && id !== shownId) this.launches.reload();
+        shownId = id;
       });
     });
     // A collection started from the strip shows up here at once.
@@ -390,6 +413,10 @@ export class RunsPage {
 
   protected start(event: Event): void {
     event.preventDefault();
+    if (this.running()) {
+      void this.pipeline.stopCollection(this.readLaunches);
+      return;
+    }
     submit(this.collectForm, () => {
       const { source, dryRun } = this.collect();
       return this.pipeline.write(

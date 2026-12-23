@@ -198,16 +198,35 @@ describe('Stage', () => {
       expect(stop.querySelector('rect')).not.toBeNull();
     });
 
+    it('turns into Stop while a collection runs', () => {
+      const { element, fixture } = render({
+        key: 'collect',
+        running: true,
+        run: { act: 'stop-collect', tip: 'Stop' },
+      });
+      const acts: StageAct[] = [];
+      fixture.componentInstance.act.subscribe((act) => acts.push(act));
+      const stop = element.querySelector('button.run.stop') as HTMLButtonElement;
+
+      stop.click();
+
+      expect(acts).toEqual(['stop-collect']);
+      expect(stop.disabled).toBe(false);
+      expect(stop.getAttribute('aria-disabled')).toBeNull();
+      expect(stop.querySelector('rect')).not.toBeNull();
+    });
+
     it('greys Stop out while the run is stopping', () => {
       const { element } = render({
         running: true,
         run: { act: 'stopping', tip: 'stopping… evaluated 24 · $0.31 of $2.00' },
       });
 
-      expect((element.querySelector('button.run.stop') as HTMLButtonElement).disabled).toBe(true);
+      const stop = element.querySelector('button.run.stop') as HTMLButtonElement;
+      expect(stop.getAttribute('aria-disabled')).toBe('true');
     });
 
-    it.each(['collect', 'evaluate', 'stop'] as const)(
+    it.each(['collect', 'evaluate', 'stop', 'stop-collect'] as const)(
       'keeps the busy %s button focusable and takes no press',
       (act) => {
         const { element, fixture } = render({ run: { act, tip: 'Run' } });

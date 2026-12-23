@@ -39,6 +39,15 @@ describe('sourceToday', () => {
     expect(note(throttled)).toBe('stopped · retry after 12:00');
   });
 
+  it('says that the user stopped the last run, and keeps a block over it', () => {
+    const stopped = run({ source: 'linkedin', marks: ['stopped'] });
+
+    expect(note(stopped)).toBe('Stopped by you');
+    expect(note({ ...blocked(2), marks: ['blocked', 'stopped'] })).toBe(
+      'blocked on page 2 · retry after 12:00',
+    );
+  });
+
   it.each([
     ['ru', 'заблокирован на странице 2 · повтор после 12:00', 'повтор после 12:00'],
     ['de', 'gesperrt auf Seite 2 · erneut nach 12:00', 'erneut nach 12:00'],

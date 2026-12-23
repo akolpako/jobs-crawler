@@ -84,6 +84,7 @@ export class PipelineStore {
    */
   readonly busyActs = computed<readonly StageAct[]>(() => [
     ...(this.writes.has(stageKey('collect')) ? (['collect'] as const) : []),
+    ...(this.writes.has(stageKey('stop-collect')) ? (['stop-collect'] as const) : []),
     ...(this.writes.has(stageKey('evaluate')) ? (['evaluate', 'stop'] as const) : []),
   ]);
   /** Grows with every answer to the read of the pipeline, a failure included. */
@@ -91,13 +92,16 @@ export class PipelineStore {
   /** Why the last start from the strip did not happen, kept as the error so its text follows the language. */
   private readonly startFailure = signal<{
     readonly error: unknown;
-    readonly what: 'collect' | 'evaluate' | 'stop';
+    readonly what: 'collect' | 'stop-collect' | 'evaluate' | 'stop';
   } | null>(null);
   /** Why the last start from the strip did not happen; `null` after a good one. */
   readonly startError = computed(() => {
     const failure = this.startFailure();
     if (!failure) return null;
     const t = this.i18n.t();
+    if (failure.what === 'stop-collect') {
+      return `${t.evaluate.runs.stopFailed} ${problemMessage(failure.error, t.problem)}`;
+    }
     if (!(failure.error instanceof HttpErrorResponse) || failure.error.status !== 409) {
       return problemMessage(failure.error, t.problem);
     }
@@ -106,7 +110,7 @@ export class PipelineStore {
       ? t.pipeline.evaluationRunning
       : problemMessage(failure.error, t.problem);
   });
-  /** Grows with every collection started from the UI. */
+  /** Grows with every collection started or asked to stop from the UI. */
   readonly started = signal(0);
 
   constructor() {
@@ -122,7 +126,7 @@ export class PipelineStore {
   }
 
   /**
-   * The button of a stage or of a problem row: collect, start the built-in evaluation or stop it.
+   * The button of a stage or of a problem row: start or stop a collection or the built-in evaluation.
    *
    * @param screen reads again what else shows the button, and resolves once that is shown
    */
@@ -130,6 +134,8 @@ export class PipelineStore {
     switch (act) {
       case 'collect':
         return this.start(screen);
+      case 'stop-collect':
+        return this.stopCollection(screen);
       case 'evaluate':
         return this.startEvaluation(screen);
       case 'stop':
@@ -147,11 +153,7 @@ export class PipelineStore {
    *
    * @param send asks the user where it must and sends the request; `false` when it sent none
    */
-  write(
-    stage: 'collect' | 'evaluate',
-    send: () => Promise<boolean>,
-    screen?: ScreenRead,
-  ): Promise<void> {
+  write(stage: WriteTarget, send: () => Promise<boolean>, screen?: ScreenRead): Promise<void> {
     return this.writes.run(stageKey(stage), async () => {
       if (!(await send())) return;
       await Promise.all([screen?.(), this.readAgain()]);
@@ -202,6 +204,24 @@ export class PipelineStore {
     return true;
   }
 
+  /** Asks the running collection to stop; it shows as stopping until the requests under way end. */
+  async stopCollection(screen?: ScreenRead): Promise<void> {
+    const launchId = this.value()?.collect.launchId;
+    if (!launchId) return;
+    await this.write('stop-collect', () => this.sendCollectionStop(launchId), screen);
+  }
+
+  private async sendCollectionStop(launchId: string): Promise<boolean> {
+    this.startFailure.set(null);
+    try {
+      await this.api.stopLaunch(launchId);
+    } catch (error) {
+      this.startFailure.set({ error, what: 'stop-collect' });
+    }
+    this.collected(); // the lists of starts read themselves again, also after a refusal
+    return true;
+  }
+
   /** Collects every enabled source once the user agreed to the requests it sends. */
   start(screen?: ScreenRead): Promise<void> {
     return this.write('collect', () => this.askAndCollect(), screen);
@@ -222,7 +242,7 @@ export class PipelineStore {
     return true;
   }
 
-  /** Tells the screens that list runs that a collection was started. */
+  /** Tells the screens that list runs that a collection was started or asked to stop. */
   collected(): void {
     this.started.update((n) => n + 1);
   }
@@ -244,7 +264,10 @@ export class PipelineStore {
 /** Reads a part of a screen again; resolves once the answer is shown. */
 export type ScreenRead = () => Promise<unknown>;
 
-function stageKey(stage: 'collect' | 'evaluate'): string {
+/** What one write at a time goes to. A stop has its own, so it can be sent while a start still reads. */
+type WriteTarget = 'collect' | 'stop-collect' | 'evaluate';
+
+function stageKey(stage: WriteTarget): string {
   return `run:${stage}`;
 }
 

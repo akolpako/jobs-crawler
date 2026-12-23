@@ -99,6 +99,9 @@ export const de: Catalog = {
     evaluationRunFailed: 'Der letzte Bewertungslauf ist fehlgeschlagen',
     alreadyRunning: 'Es läuft bereits eine Sammlung.',
     collectNow: 'Jetzt sammeln',
+    stopCollect: 'Anhalten',
+    stoppingCollect: 'Wird angehalten…',
+    stopNote: 'Die laufende Anfrage wird beendet; alles bisher Gefundene bleibt.',
     evaluationRunning: 'Die Bewertung läuft bereits: Sie wurde in einem anderen Tab gestartet.',
     builtIn: {
       start: 'Eingebaute Bewertung starten',
@@ -996,7 +999,7 @@ export const de: Catalog = {
         skipped: 'Keine Anfrage gesendet',
         budget: 'Tagesbudget aufgebraucht',
         empty: 'Nichts gefunden',
-        stopped: 'Vom Nutzer gestoppt',
+        stopped: 'Vom Nutzer angehalten',
       },
       hints: {
         limit: 'Das Textbudget des Laufs ist aufgebraucht; der nächste Lauf lädt den Rest.',
@@ -1008,7 +1011,7 @@ export const de: Catalog = {
         budget: 'Das tägliche Anfragebudget der Quelle ist aufgebraucht; sie wartet bis morgen.',
         empty:
           'Die Suchen fanden nichts, wo die letzten Stellen fanden; die Seite hat sich vielleicht geändert.',
-        stopped: 'Der Nutzer hat die Bewertung durch das Modell gestoppt; das Bewertete bleibt.',
+        stopped: 'Der Nutzer hat den Lauf angehalten; was bis dahin getan war, bleibt.',
       },
     },
     chip: {
@@ -1882,6 +1885,7 @@ export const de: Catalog = {
       failed: 'fehlgeschlagen',
       dryRun: 'Probelauf',
       ok: 'ok',
+      stoppedByUser: 'Von Ihnen angehalten',
     },
     dryRunSuffix: ', Probelauf',
     wouldBeNew: (n) => `${num(n)} wären neu`,
@@ -2271,7 +2275,11 @@ export const de: Catalog = {
       stopFailed: 'Der Lauf konnte nicht angehalten werden:',
       history: {
         attempt: (n: number) => `Versuch ${num(n)}`,
-        causes: { correction: 'Korrektur', red_flag: 'Prüfung des Warnsignals', rejection_check: 'Prüfung der Ablehnung' },
+        causes: {
+          correction: 'Korrektur',
+          red_flag: 'Prüfung des Warnsignals',
+          rejection_check: 'Prüfung der Ablehnung',
+        },
         returned: (returned: number, asked: number, errors: number) =>
           `${num(returned)} von ${num(asked)} zurückgegeben${errors > 0 ? `, ${num(errors)} mit Fehlern` : ''}`,
         noAnswer: (why: string) => `keine Antwort: ${why}`,

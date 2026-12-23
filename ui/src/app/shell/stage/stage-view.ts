@@ -4,7 +4,8 @@ import { SourceMark, StageKey } from '../../shared/stage-picture/stage-picture';
  * The round button of a stage. `collect` and `evaluate` start, `stop` stops the built-in evaluation; `stopping` and
  * `off` are grey and inactive; `settings` is a grey link to Settings → AI, where the missing key is set.
  */
-export type StageAct = 'collect' | 'evaluate' | 'stop' | 'stopping' | 'off' | 'settings';
+export type StageAct =
+  'collect' | 'stop-collect' | 'evaluate' | 'stop' | 'stopping' | 'off' | 'settings';
 
 /** The round button of a stage and what its bubble says. */
 export interface StageRun {

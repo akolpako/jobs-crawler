@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   computed,
   Directive,
@@ -7,12 +8,14 @@ import {
   inject,
   input,
   OnDestroy,
+  untracked,
 } from '@angular/core';
 import { TipBubble } from './tip-bubble';
 
 /**
  * The bubble of an element: it opens on hover, on keyboard focus and on a tap, and its text is the description of the
- * element for a screen reader (`aria-description`), so the fact never rests on a native `title`.
+ * element for a screen reader (`aria-description`), so the fact never rests on a native `title`. An open bubble follows
+ * its text and closes when there is none.
  *
  * `tipReach` puts a plain element into the Tab order, so the keyboard opens its bubble too. `tipCut` shows the bubble
  * only while the text of the element, or of its part the selector names, is cut; the text is then the element's own and
@@ -54,6 +57,12 @@ export class Tip implements OnDestroy {
         this.host.removeAttribute('tabindex');
         this.reached = false;
       }
+    });
+    afterRenderEffect(() => {
+      this.appTip();
+      untracked(() => {
+        if (this.bubble.openFor === this.host) this.open();
+      });
     });
   }
 

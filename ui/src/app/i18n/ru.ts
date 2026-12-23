@@ -108,6 +108,9 @@ export const ru: Catalog = {
     evaluationRunFailed: 'Последний запуск оценки не удался',
     alreadyRunning: 'Сбор уже идёт.',
     collectNow: 'Собрать сейчас',
+    stopCollect: 'Остановить',
+    stoppingCollect: 'Останавливается…',
+    stopNote: 'Идущий запрос доходит до конца, всё найденное остаётся.',
     evaluationRunning: 'Оценка уже идёт: её запустили из другой вкладки.',
     builtIn: {
       start: 'Запустить встроенную оценку',
@@ -1003,7 +1006,7 @@ export const ru: Catalog = {
         budget: 'Дневной лимит запросов источника исчерпан; он ждёт до завтра.',
         empty:
           'Поиски ничего не нашли там, где прошлые находили вакансии; возможно, сайт изменился.',
-        stopped: 'Пользователь остановил оценку моделью; оценённое сохранено.',
+        stopped: 'Пользователь остановил запуск; сделанное до этого остаётся.',
       },
     },
     chip: {
@@ -1867,6 +1870,7 @@ export const ru: Catalog = {
       failed: 'сбой',
       dryRun: 'пробный',
       ok: 'ок',
+      stoppedByUser: 'Остановлено вами',
     },
     dryRunSuffix: ', пробный',
     wouldBeNew: (count) => `новых было бы: ${num(count)}`,
@@ -2249,7 +2253,11 @@ export const ru: Catalog = {
       stopFailed: 'Запуск не удалось остановить:',
       history: {
         attempt: (n: number) => `Попытка ${num(n)}`,
-        causes: { correction: 'исправление', red_flag: 'проверка красного флага', rejection_check: 'проверка отказа' },
+        causes: {
+          correction: 'исправление',
+          red_flag: 'проверка красного флага',
+          rejection_check: 'проверка отказа',
+        },
         returned: (returned: number, asked: number, errors: number) =>
           `вернула: ${num(returned)} из ${num(asked)}${errors > 0 ? `, с ошибками: ${num(errors)}` : ''}`,
         noAnswer: (why: string) => `нет ответа: ${why}`,

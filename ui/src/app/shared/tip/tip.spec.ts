@@ -171,6 +171,19 @@ describe('Tip', () => {
     expect(shown()).toBe('Base 40 · Stack +16 = 56');
   });
 
+  it.each([
+    ['shows the new text', 'Stopping…', 'Stopping…'],
+    ['closes when there is no text left', null, null],
+  ])('%s while it is open', async (_, text, expected) => {
+    const { fixture, plain } = render();
+    plain.dispatchEvent(new Event('mouseenter'));
+
+    fixture.componentInstance.text.set(text);
+    await fixture.whenStable();
+
+    expect(shown()).toBe(expected);
+  });
+
   it('has no bubble and no description without a text', () => {
     const { fixture, plain } = render();
     fixture.componentInstance.text.set(null);

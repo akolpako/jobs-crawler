@@ -34,6 +34,11 @@ export function isSkipped(run: Run): boolean {
   return run.marks.includes('skipped');
 }
 
+/** A run the user stopped; what it had found stays. */
+export function isStoppedByUser(run: Run): boolean {
+  return run.marks.includes('stopped');
+}
+
 /** Why a collect run sent nothing: its source was paused; a run skipped for another reason has none. */
 export type RunPause = Schemas['RunPauseBody'];
 

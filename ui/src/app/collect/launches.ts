@@ -1,4 +1,4 @@
-import { isSkipped, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
+import { isSkipped, isStoppedByUser, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
 import { SourceConfig } from '../api/source';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
@@ -39,10 +39,10 @@ export type SourceNames = (source: string | null) => string;
 export function launchStatus(launch: Launch): StatusKind {
   if (launch.status === 'running') return 'run';
   const runs = launch.runs.filter((run) => !isSkipped(run));
-  if (runs.length === 0) return 'idle';
-  if (runs.every((run) => run.status === 'failed')) return 'fail';
-  const trouble = runs.some((run) => run.status === 'failed' || stoppedEarly(run));
-  return trouble ? 'warn' : 'ok';
+  if (runs.length > 0 && runs.every((run) => run.status === 'failed')) return 'fail';
+  if (runs.some((run) => run.status === 'failed' || stoppedEarly(run))) return 'warn';
+  // A stop by the user is neither a success nor a problem: a source it kept from its first request is skipped too.
+  return runs.length === 0 || launch.runs.some(isStoppedByUser) ? 'idle' : 'ok';
 }
 
 /** The catalog and formats a list of starts is written in. */
@@ -59,20 +59,32 @@ export function launchRow(
 ): LaunchRow {
   const { w, f } = words;
   const status = launchStatus(launch);
-  const paused = status === 'idle' ? pausedSummary(words, launch, names, now) : null;
+  const stopped = launch.status !== 'running' && launch.runs.some(isStoppedByUser);
+  const paused = status === 'idle' && !stopped ? pausedSummary(words, launch, names, now) : null;
   const trigger = w.triggers[launch.trigger] ?? launch.trigger;
   return {
     id: launch.launchId,
     status,
-    statusText: w.status[status],
+    statusText: stopped && status === 'idle' ? w.result.stoppedByUser : w.status[status],
     title: `${f.time(new Date(launch.startedAt))}, ${trigger}${launch.dryRun ? w.dryRunSuffix : ''}`,
-    summary: paused ?? summary(w, launch, status, names),
-    ...(paused === null ? {} : { wraps: true }),
+    summary: stopped
+      ? stoppedSummary(w, launch, status, names)
+      : (paused ?? summary(w, launch, status, names)),
+    ...(paused === null && !stopped ? {} : { wraps: true }),
     took:
       launch.finishedAt === null
         ? w.result.running
         : duration(w, launch.startedAt, launch.finishedAt),
   };
+}
+
+/** That the user stopped the start, and what it brought in before, when that is anything. */
+function stoppedSummary(w: Words, launch: Launch, status: StatusKind, names: SourceNames): string {
+  const stopped = w.result.stoppedByUser;
+  if (status !== 'idle') return `${stopped} · ${summary(w, launch, status, names)}`;
+  const fresh = sum(launch.runs, (run) => run.counters.new);
+  if (fresh === 0) return stopped;
+  return `${stopped} · ${launch.dryRun ? w.wouldBeNew(fresh) : w.fresh(fresh)}`;
 }
 
 /** Why a start sent nothing, when that is the pause of a source; `null` for another reason. */
@@ -185,7 +197,8 @@ export function runStatus(run: Run): StatusKind {
   if (run.status === 'running') return 'run';
   if (isSkipped(run)) return 'idle';
   if (run.status === 'failed') return 'fail';
-  return stoppedEarly(run) ? 'warn' : 'ok';
+  if (stoppedEarly(run)) return 'warn';
+  return isStoppedByUser(run) ? 'idle' : 'ok';
 }
 
 /** The site refused, showed its check every time or the budget ran out: the run did not get through. */
@@ -197,6 +210,8 @@ function stoppedEarly(run: Run): boolean {
 
 export function runResult(w: Words, run: Run): string {
   if (run.status === 'running') return w.result.running;
+  // Before the skip: a source stopped before its first request is marked as skipped too.
+  if (runStatus(run) === 'idle' && isStoppedByUser(run)) return w.result.stoppedByUser;
   if (isSkipped(run)) return w.result.skipped;
   if (run.marks.includes('blocked') || run.marks.includes('throttled')) return w.result.stopped;
   if (run.status === 'failed') return w.result.failed;
@@ -228,7 +243,7 @@ export function launchProblems(
 ): AttentionItem[] {
   return launch.runs.flatMap((run) => {
     const name = names(run.source);
-    if (isSkipped(run)) return skipProblem(words, run, name, now);
+    if (isSkipped(run)) return isStoppedByUser(run) ? [] : skipProblem(words, run, name, now);
     const source = sources.find((each) => each.id === run.source);
     return [...runProblems(words.w, run, name, source), ...cardCheckProblem(words, run, name)];
   });
@@ -280,7 +295,10 @@ function runProblems(
   if (run.marks.includes('budget'))
     items.push({ status: 'warn', text: p.budget(name), ...settings });
   if (run.marks.includes('empty')) items.push({ status: 'warn', text: p.empty(name), ...settings });
-  if (source && run.status !== 'running') items.push(...waitingProblem(w, source, name));
+  // Texts left waiting are what a stop by the user means: nothing to tell them about.
+  if (source && run.status !== 'running' && !isStoppedByUser(run)) {
+    items.push(...waitingProblem(w, source, name));
+  }
   return items;
 }
 

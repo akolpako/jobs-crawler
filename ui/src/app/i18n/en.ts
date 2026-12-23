@@ -108,6 +108,9 @@ export const en = {
     evaluationRunFailed: 'The last evaluation run failed',
     alreadyRunning: 'A collection is already running.',
     collectNow: 'Collect now',
+    stopCollect: 'Stop',
+    stoppingCollect: 'Stopping…',
+    stopNote: 'The request under way is finished; everything found so far stays.',
     evaluationRunning: 'Evaluation is already running: it was started from another tab.',
     builtIn: {
       start: 'Start the built-in evaluation',
@@ -1028,7 +1031,7 @@ export const en = {
         budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
         empty:
           'The searches found nothing where the last ones found vacancies; the site may have changed.',
-        stopped: 'The user stopped the evaluation by the model; what it evaluated stays.',
+        stopped: 'The user stopped the run; what it had done stays.',
       } satisfies Record<RunMark, string>,
     },
     chip: {
@@ -1925,6 +1928,7 @@ export const en = {
       failed: 'failed',
       dryRun: 'dry run',
       ok: 'ok',
+      stoppedByUser: 'Stopped by you',
     },
     dryRunSuffix: ', dry run',
     wouldBeNew: (n: number) => `${num(n)} would be new`,
@@ -2326,7 +2330,11 @@ export const en = {
       stopFailed: 'The run could not be stopped:',
       history: {
         attempt: (n: number) => `Attempt ${num(n)}`,
-        causes: { correction: 'correction', red_flag: 'red flag check', rejection_check: 'rejection check' },
+        causes: {
+          correction: 'correction',
+          red_flag: 'red flag check',
+          rejection_check: 'rejection check',
+        },
         returned: (returned: number, asked: number, errors: number) =>
           `returned ${num(returned)} of ${num(asked)}${errors > 0 ? `, ${num(errors)} with errors` : ''}`,
         noAnswer: (why: string) => `no answer: ${why}`,

@@ -57,6 +57,7 @@ export function stageViews(
       ...base('collect', w),
       running: collect.running,
       problem: collect.problem ? collectProblem(attention, w) : null,
+      run: collectRun(collect, w),
       details: present([
         [collect.waitingForText, w.notLoaded(collect.waitingForText)],
         [
@@ -187,6 +188,14 @@ function lastEnded(
         last.evaluated,
         cost,
       );
+}
+
+/** Play, or Stop while a collection runs. */
+function collectRun(collect: Pipeline['collect'], w: StageWords): StageRun {
+  if (!collect.launchId) return { act: 'collect', tip: w.collectNow };
+  return collect.stopping
+    ? { act: 'stopping', tip: `${w.stoppingCollect} ${w.stopNote}` }
+    : { act: 'stop-collect', tip: w.stopCollect };
 }
 
 /** Play, Stop or a grey button by `builtIn` of Evaluate. */

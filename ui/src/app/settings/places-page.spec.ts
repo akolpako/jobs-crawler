@@ -22,6 +22,10 @@ const takenOff: SpellingCount = {
   ...waiting('8005 Zürich', 3),
   spelling: spelling('8005 Zürich', [], { state: 'pending', by: 'user' }),
 };
+const zurichTakenOff: SpellingCount = {
+  ...waiting('Zürich', 4),
+  spelling: spelling('Zürich', [], { state: 'pending', by: 'user' }),
+};
 const NOTHING: Places = { places: [] };
 const FOUND_MAGENWIL: PlaceSearch = { known: [], found: [MAGENWIL], more: 0 };
 
@@ -838,6 +842,39 @@ describe('PlacesPage', () => {
         '8005 Zürich',
         'you removed it from its place',
         'Set the place of 8005 Zürich',
+      ]);
+    });
+
+    it('reads the spellings again after a removal made while their read is still open', async () => {
+      await open();
+      await show('zurich');
+      await send(button('Remove spelling 8005 Zürich'));
+      await answer(true);
+      http
+        .expectOne('/api/place-aliases/8005%20z%C3%BCrich')
+        .flush(spelling('8005 Zürich', [], { state: 'pending', by: 'user' }));
+      await turn();
+      const firstRead = http.expectOne('/api/places/unresolved');
+      http.expectOne('/api/places').flush(PLACES);
+      await turn();
+
+      await send(button('Remove spelling Zürich'));
+      await answer(true);
+      http
+        .expectOne('/api/place-aliases/z%C3%BCrich')
+        .flush(spelling('Zürich', [], { state: 'pending', by: 'user' }));
+      await turn();
+      http.expectOne('/api/places').flush(PLACES);
+      firstRead.flush([takenOff, ...WAITING]);
+      await turn();
+      http.expectOne('/api/places/unresolved').flush([zurichTakenOff, takenOff, ...WAITING]);
+      await settle();
+
+      expect(rows().map((row) => row[0])).toEqual([
+        'Zürich und/oder Mägenwil',
+        'Buchs',
+        '8005 Zürich',
+        'Zürich',
       ]);
     });
 

@@ -186,6 +186,8 @@ export class PlacesPage {
    * dropped by the resource, and that read may have left before the change was stored.
    */
   private readonly outdated = signal(false);
+  /** Set when a spelling loses its place: the spellings are read again once no read of them is open. */
+  private readonly unlisted = signal(false);
 
   constructor() {
     effect((onCleanup) => {
@@ -197,6 +199,11 @@ export class PlacesPage {
       if (!this.outdated() || this.places.isLoading()) return;
       this.outdated.set(false);
       this.places.reload();
+    });
+    effect(() => {
+      if (!this.unlisted() || this.waiting.isLoading()) return;
+      this.unlisted.set(false);
+      this.waiting.reload();
     });
     let revealed = false;
     effect(() => {
@@ -370,7 +377,7 @@ export class PlacesPage {
         delete rest[spelling.key];
         return rest;
       });
-      this.waiting.reload();
+      this.unlisted.set(true);
     });
   }
 

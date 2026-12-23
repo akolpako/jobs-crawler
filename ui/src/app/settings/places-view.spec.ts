@@ -5,6 +5,7 @@ import {
   deleteQuestion,
   duplicatePairs,
   holdsWords,
+  keepingMarked,
   lineOf,
   mergeTargets,
   moveTargets,
@@ -228,8 +229,34 @@ describe('unrecognisedRows', () => {
         places: [],
         placeIds: [],
         remote: false,
+        reason: '',
       },
     ]);
+  });
+
+  it.each([
+    ['en', 'you removed it from its place'],
+    ['ru', 'вы убрали его из места'],
+    ['de', 'von Ihnen vom Ort entfernt'],
+  ] as const)('says why a spelling the user took off is listed: %s', (language, reason) => {
+    const takenOff = {
+      ...waiting('Buchs', 1),
+      spelling: spelling('Buchs', [], { state: 'pending', by: 'user' }),
+    };
+
+    const [row] = unrecognisedRows(CATALOGS[language].settings.places, [takenOff], {}, TREE);
+
+    expect([row.reason, row.places]).toEqual([reason, []]);
+  });
+
+  it('drops the reason once the taken-off spelling is set', () => {
+    const takenOff = {
+      ...waiting('Buchs', 1),
+      spelling: spelling('Buchs', [], { state: 'pending', by: 'user' }),
+    };
+    const marked = { buchs: spelling('Buchs', ['zurich'], { by: 'user' }) };
+
+    expect(unrecognisedRows(WORDS.w, [takenOff], marked, TREE)[0].reason).toBe('');
   });
 
   it('shows no example for a spelling without vacancies', () => {
@@ -254,6 +281,55 @@ describe('unrecognisedRows', () => {
       placeIds: [],
       remote: true,
     });
+  });
+});
+
+describe('keepingMarked', () => {
+  const keys = (list: readonly { spelling: { key: string } }[]) =>
+    list.map((it) => it.spelling.key);
+  const marked = { buchs: spelling('Buchs', ['zurich'], { by: 'user' }) };
+
+  it('keeps the rows where they are, the marked ones too, and puts new ones last', () => {
+    const before = [waiting('Zug', 1), waiting('Buchs', 1), waiting('Cham', 1)];
+
+    expect(keys(keepingMarked([waiting('Aarau', 1), waiting('Zug', 1)], before, marked))).toEqual([
+      'zug',
+      'buchs',
+      'aarau',
+    ]);
+  });
+
+  it('takes the fresh counts of a spelling the new read still has', () => {
+    const list = keepingMarked([waiting('Buchs', 2)], [waiting('Buchs', 1)], marked);
+
+    expect(list.map((it) => it.vacancies)).toEqual([2]);
+  });
+});
+
+describe('the server as a maker', () => {
+  const byServer = TREE.map((entry) => ({
+    ...entry,
+    place: { ...entry.place, by: 'system' as const },
+    spellings: entry.spellings.map((it) => ({ ...it, by: 'system' as const })),
+  }));
+  const day = (language: 'en' | 'ru' | 'de') =>
+    formatsIn(language).dayMonth('2026-11-15T08:00:00Z');
+
+  it.each([
+    ['en', 'server, ', 'created by the server on '],
+    ['ru', 'сервер, ', 'создано: сервер, '],
+    ['de', 'Server, ', 'angelegt vom Server am '],
+  ] as const)('is named in the interface language: %s', (language, marked, created) => {
+    const words = { w: CATALOGS[language].settings.places, formats: formatsIn(language) };
+
+    const lines = placeLines(words, byServer);
+    const zug = lines.find((it) => it.id === 'zug')!;
+
+    expect(zug.spellings[0].marked).toBe(`${marked}${day(language)}`);
+    expect(zug.created.startsWith(created)).toBe(true);
+    expect(
+      JSON.stringify(lines.map((it) => [it.created, it.spellings.map((s) => s.marked)])),
+    ).not.toContain('system');
   });
 });
 

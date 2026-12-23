@@ -134,7 +134,7 @@ The server compares the whole spelling of a site with the names of its directory
 
 The place shows under the name the directory has for it: `Москва` is Moscow. Everything else waits for the evaluation, where the AI marks it, or for you: a name of several towns, a part of a city, several places in one spelling, words besides the name (`Zürich und Umgebung`, `Zürich, Schweiz`), and the only town of a name that a larger city abroad has too. A wrong place is worse than a spelling that waits.
 
-New spellings are compared when a vacancy is collected; those that wait are compared again after every start, when the towns of a country are downloaded, and at the beginning of a collection. What the agent or you decided is never changed, and a spelling whose place you took off stays without one until the agent or you mark it.
+New spellings are compared when a vacancy is collected; those that wait are compared again after every start, when the towns of a country are downloaded, and at the beginning of a collection. What the agent or you decided is never changed, and a spelling whose place you took off stays without one until the agent or you mark it: until then Settings → Places lists it under Unrecognised places, beside those the agent was unsure of or found ambiguous.
 
 ## Company logos
 

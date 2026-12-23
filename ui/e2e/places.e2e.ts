@@ -406,7 +406,7 @@ test.describe('Settings, places', () => {
     expect((await storedPlace(request, 'Cham')).spellings).toHaveLength(2);
   });
 
-  test('removes a spelling after a question: it waits for the agent again', async ({ request }) => {
+  test('removes a spelling after a question and takes it back by hand', async ({ request }) => {
     await screen.open();
     await screen.show('Bern');
     await expect(screen.detail.locator('.raw')).toHaveText([
@@ -425,6 +425,24 @@ test.describe('Settings, places', () => {
     await expect(screen.detail.locator('.raw')).toHaveText(['Bern', 'Bern, Luzern und Zürich']);
     const bern = await storedPlace(request, 'Bern');
     expect(bern.spellings.map((spelling) => spelling.raw)).not.toContain('Stadt Bern');
+    await expect(screen.row('Stadt Bern').locator('.uplaces')).toHaveText(
+      'you removed it from its place',
+    );
+
+    await screen.row('Stadt Bern').getByRole('button').click();
+    await screen.option(/^Bern/).click();
+    await screen.dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(screen.row('Stadt Bern').locator('.uplaces')).toHaveText('Bern');
+    await expect(screen.detail.locator('.raw')).toHaveText([
+      'Bern',
+      'Bern, Luzern und Zürich',
+      'Stadt Bern',
+    ]);
+    const unresolved = await (await request.get(`${SERVER}/api/places/unresolved`)).json();
+    expect(
+      unresolved.map((entry: { spelling: { raw: string } }) => entry.spelling.raw),
+    ).not.toContain('Stadt Bern');
   });
 
   test('opens the place a link names and brings it into view', async ({ page, request }) => {

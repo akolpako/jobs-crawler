@@ -170,7 +170,7 @@ export const de: Catalog = {
       schedule:
         'Wann Sammlungen von selbst starten; die Bewertung startet aus dem Chat oder mit der Starttaste in Bewerten. Alle N Stunden zählt ab Mitternacht. Eigener nimmt ein Cron aus sechs Feldern, Sekunden zuerst.',
       places:
-        'Der Agent erkennt jede neue Schreibweise einmal; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
+        'Eindeutige Namen erkennt der Server selbst, den Rest der Agent bei der Bewertung; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
       proposals:
         'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
       ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt am Stellenlimit eines Schritts und am Geldlimit, wenn Sie eines setzen; der letzte Stapel kann etwas darüber hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
@@ -573,16 +573,16 @@ export const de: Catalog = {
     },
     places: {
       title: 'Orte',
-      lead: 'Der Agent erkennt jede neue Schreibweise einmal. Korrigieren Sie sie hier.',
       emptyTitle: 'Noch keine Orte',
       emptyText:
-        'Der Agent erkennt die Orte neuer Stellen bei der nächsten Bewertung, und sie erscheinen hier. Sie können auch selbst einen hinzufügen.',
+        'Eindeutige Namen erkennt der Server beim Sammeln, den Rest der Agent bei der nächsten Bewertung, und die Orte erscheinen hier. Sie können auch selbst einen hinzufügen.',
       addPlace: 'Ort hinzufügen',
       duplicates: 'Mögliche doppelte Orte',
       looksLikeShort: 'sieht aus wie',
       mergeInto: (name) => `Mit ${name} zusammenführen`,
       different: 'Verschiedene Orte',
       unrecognised: 'Nicht erkannte Orte',
+      takenOff: 'von Ihnen vom Ort entfernt',
       changePlaceOf: (raw) => `Ort von ${raw} ändern`,
       setPlaceOf: (raw) => `Ort von ${raw} setzen`,
       all: 'Alle Orte',
@@ -621,9 +621,10 @@ export const de: Catalog = {
         cityAndRegion: 'Stadt und Region',
       },
       withOthers: (names) => `mit ${names}`,
-      marked: (by, day) => `${by === 'user' ? 'Sie' : by === 'agent' ? 'Agent' : by}, ${day}`,
+      marked: (by, day) =>
+        `${by === 'user' ? 'Sie' : by === 'agent' ? 'Agent' : by === 'system' ? 'Server' : by}, ${day}`,
       created: (by, day) =>
-        `angelegt von ${by === 'user' ? 'Ihnen' : by === 'agent' ? 'dem Agenten' : by} am ${day}`,
+        `angelegt ${by === 'user' ? 'von Ihnen' : by === 'agent' ? 'von dem Agenten' : by === 'system' ? 'vom Server' : `von ${by}`} am ${day}`,
       inName: (name) => `in ${name}`,
       inPath: (path) => ` in ${path}`,
       forExample: (vacancy) => `Zum Beispiel: ${vacancy}`,
@@ -648,7 +649,7 @@ export const de: Catalog = {
       },
       removeSpelling: {
         title: (raw) => `Schreibweise „${raw}“ entfernen?`,
-        text: 'Ihre Stellen sind wieder nicht erkannt, und die Schreibweise wartet auf die nächste Bewertung, die sie zuordnet.',
+        text: 'Ihre Stellen haben wieder keinen Ort. Legen Sie ihn unter „Nicht erkannte Orte“ fest oder warten Sie auf die nächste Bewertung.',
         confirm: 'Entfernen',
       },
       updateTownsOf: (country) => `Ortschaften von ${country} aktualisieren`,
@@ -1098,7 +1099,8 @@ export const de: Catalog = {
       /** Words that find Remote in the place dialog, besides "remote". */
       remoteWords: ['Fernarbeit', 'Homeoffice'],
       unrecognized: 'nicht erkannt',
-      unrecognizedHint: 'Ort noch nicht erkannt: so gezeigt, wie die Seite ihn schrieb',
+      unrecognizedHint:
+        'Ort noch nicht erkannt: wird bei der Bewertung bestimmt. Gelingt das dem Agenten nicht, legen Sie ihn in Einstellungen → Orte fest',
       inPlaces: (name) => `${name} in Einstellungen → Orte`,
     },
     placeDialog: {

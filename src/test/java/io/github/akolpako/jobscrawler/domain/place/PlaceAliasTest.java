@@ -42,6 +42,33 @@ class PlaceAliasTest {
     }
 
     @Nested
+    class LeftToUser {
+
+        @Test
+        void leftToUser_agentCouldNotMarkIt_isTrue() {
+            assertThat(PlaceAliasFixture.create().unsure().build().leftToUser()).isTrue();
+            assertThat(PlaceAliasFixture.create().ambiguous().build().leftToUser())
+                    .isTrue();
+        }
+
+        @Test
+        void leftToUser_markTakenOff_isTrueAlsoWhileABatchHoldsIt() {
+            PlaceAlias takenOff = PlaceAliasFixture.create().waitingByUser().build();
+
+            assertThat(takenOff.leftToUser()).isTrue();
+            assertThat(takenOff.lease(BATCH_ONE, NOW).leftToUser()).isTrue();
+        }
+
+        @Test
+        void leftToUser_newOrMarked_isFalse() {
+            assertThat(PlaceAliasFixture.create().build().leftToUser()).isFalse();
+            assertThat(PlaceAliasFixture.create().remote().build().leftToUser()).isFalse();
+            assertThat(PlaceAliasFixture.create().resolved("zug").build().leftToUser())
+                    .isFalse();
+        }
+    }
+
+    @Nested
     class Lease {
 
         @Test

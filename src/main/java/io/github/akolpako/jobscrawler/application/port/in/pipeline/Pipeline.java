@@ -352,7 +352,7 @@ public record Pipeline(
     /**
      * Places wait for the user in Settings; what waits for the agent is not counted.
      *
-     * @param unrecognised       spellings the agent was unsure about or found ambiguous
+     * @param unrecognised       spellings the agent could not mark, or whose mark the user took off
      * @param possibleDuplicates places that look like another stored place
      */
     public record PlacesWaiting(int unrecognised, int possibleDuplicates) implements Attention {}

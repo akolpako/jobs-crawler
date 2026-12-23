@@ -1053,6 +1053,25 @@ class PlaceServiceTest {
         }
 
         @Test
+        void unresolved_listsAMarkTheUserTookOffUntilTheySetThePlace() {
+            Place bern = cityIn(switzerland(), "Bern");
+            spelling(PlaceAliasFixture.create().withRaw("Bern").resolved(bern.id()));
+            spelling(PlaceAliasFixture.create().withRaw("Cham"));
+            Vacancy vacancy = vacancyIn("v1", "Bern", bern.id());
+
+            service.unmark("bern");
+
+            assertThat(service.unresolved())
+                    .extracting(entry -> entry.spelling().key(), SpellingEntry::vacancies)
+                    .containsExactly(tuple("bern", 1L));
+
+            service.resolve("bern", new PlaceAnswer.Located(List.of(List.of(PlaceStep.known(bern.id())))), Actor.USER);
+
+            assertThat(service.unresolved()).isEmpty();
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(bern.id());
+        }
+
+        @Test
         void unresolved_listsUnsureAndAmbiguousWithAnExample() {
             spelling(PlaceAliasFixture.create().withRaw("Buchs").ambiguous());
             spelling(PlaceAliasFixture.create().withRaw("Nowhere").unsure());

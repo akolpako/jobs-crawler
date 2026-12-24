@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.place;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.domain.place.Cities;
 import io.github.akolpako.jobscrawler.domain.place.KnownRegion;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import java.util.ArrayList;
@@ -41,6 +42,18 @@ final class PlaceDirectory {
         return named(country, key).stream()
                 .filter(town -> region == null || town.region() == null || region.equals(town.region()))
                 .findFirst();
+    }
+
+    /** Whether a town's own name leads back to it: a path names a town, and the largest of its name is taken. */
+    boolean foundByItsName(DirectoryPlace place) {
+        if (!(place instanceof DirectoryPlace.OfTown of)) {
+            return true;
+        }
+        Town town = of.town();
+        return PlaceKey.of(town.name())
+                .flatMap(name -> town(town.country(), town.region(), name))
+                .filter(named -> !named.id().equals(town.id()))
+                .isEmpty();
     }
 
     /** The towns of {@code country} one of whose names has the key {@code key}, larger first. */

@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
@@ -111,7 +112,12 @@ final class FilterPrompt {
         }
     }
 
-    private record SpellingJson(String key, String raw, long vacancies, ExampleJson example) {
+    private record SpellingJson(
+            String key,
+            String raw,
+            long vacancies,
+            ExampleJson example,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<PromptCandidate> candidates) {
 
         static SpellingJson from(SpellingTask task) {
             Vacancy example = task.example();
@@ -123,7 +129,8 @@ final class FilterPrompt {
                             example.role(),
                             example.company(),
                             example.sources().getFirst().source(),
-                            example.city()));
+                            example.city()),
+                    task.candidates().stream().map(PromptCandidate::from).toList());
         }
     }
 

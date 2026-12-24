@@ -51,6 +51,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
@@ -146,6 +147,7 @@ class PipelineServiceTest {
             new SpellingQueue(
                     new PlaceStores(places, vacancies, sources),
                     new FakeTownRepository().downloads(places, clock),
+                    new SourceCountries(Map.of()),
                     clock),
             new CityPlacesService(places),
             clock));
@@ -171,6 +173,7 @@ class PipelineServiceTest {
                             new SpellingQueue(
                                     new PlaceStores(places, vacancies, sources),
                                     new FakeTownRepository().downloads(places, clock),
+                                    new SourceCountries(Map.of()),
                                     clock)),
                     new FakeEvaluationModel(),
                     new EvaluationGuides(),

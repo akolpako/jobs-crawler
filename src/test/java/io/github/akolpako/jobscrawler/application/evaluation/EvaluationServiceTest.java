@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.application.fake.ForwardingVacancyReposito
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInTake;
@@ -63,6 +64,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
@@ -83,6 +85,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,6 +135,7 @@ class EvaluationServiceTest {
                 new SpellingQueue(
                         new PlaceStores(places, stored, sources),
                         new FakeTownRepository().downloads(places, clock),
+                        new SourceCountries(Map.of("hhru", Set.of("RU"))),
                         clock),
                 new CityPlacesService(places),
                 clock);
@@ -1388,9 +1392,22 @@ class EvaluationServiceTest {
     @Nested
     class Places {
 
+        private static final int ROOM_OF_A_SPELLING = 300;
+
         private PlaceAlias waiting(String raw) {
             return places.insertAlias(
                     PlaceAliasFixture.create().unsaved().withRaw(raw).build());
+        }
+
+        private String fetchedWithHalfOfTheTextLimit(String city, LocalDate postedAt) {
+            return store(
+                            vacancies,
+                            VacancyFixture.create()
+                                    .withCity(city)
+                                    .withText("x".repeat(EvaluationService.MAX_BATCH_TEXT / 2 - ROOM_OF_A_SPELLING / 2))
+                                    .withPostedAt(postedAt)
+                                    .fetched())
+                    .id();
         }
 
         private void rejectedIn(String city) {
@@ -1412,6 +1429,32 @@ class EvaluationServiceTest {
 
             assertThat(ids(batch)).containsExactly(id);
             assertThat(keys(batch)).containsExactly("bern");
+        }
+
+        @Test
+        void nextBatch_candidatesTakeTheRoomOfAText_leavesTheVacancyForTheNextBatch() {
+            sources.replace(SourceConfigFixture.create().withId("hhru").build());
+            waiting("Киров");
+            String first = fetchedWithHalfOfTheTextLimit("Киров", LocalDate.of(2026, 11, 13));
+            fetchedWithHalfOfTheTextLimit("Киров", LocalDate.of(2026, 11, 12));
+
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThat(keys(batch)).containsExactly("киров");
+            assertThat(ids(batch)).containsExactly(first);
+        }
+
+        @Test
+        void nextBatch_spellingWithoutCandidates_leavesTheRoomToTheTexts() {
+            sources.replace(SourceConfigFixture.create().withId("hhru").build());
+            waiting("Qwert");
+            String first = fetchedWithHalfOfTheTextLimit("Qwert", LocalDate.of(2026, 11, 13));
+            String second = fetchedWithHalfOfTheTextLimit("Qwert", LocalDate.of(2026, 11, 12));
+
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThat(keys(batch)).containsExactly("qwert");
+            assertThat(ids(batch)).containsExactly(first, second);
         }
 
         @Test

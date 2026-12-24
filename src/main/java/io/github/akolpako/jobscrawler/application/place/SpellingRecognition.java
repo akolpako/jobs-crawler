@@ -6,7 +6,6 @@ import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
 import io.github.akolpako.jobscrawler.domain.place.KnownRegion;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
-import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
@@ -92,7 +91,7 @@ public final class SpellingRecognition implements RecognizeSpellingsUseCase {
         rawByKey.forEach((key, raw) -> {
             if (recognizer.recognize(raw, countries) instanceof Recognition.Found(DirectoryPlace place, Rule rule)
                     && storedNowhereElse(place, tree)
-                    && foundByItsName(place, directory)) {
+                    && directory.foundByItsName(place)) {
                 log.debug("Spelling {} is {} by the rule {}", raw, place.name(), rule);
                 found.put(key, place.path());
             }
@@ -126,14 +125,5 @@ public final class SpellingRecognition implements RecognizeSpellingsUseCase {
                 .allMatch(path -> path.getFirst().kind() == PlaceKind.CITY
                         && path.size() > 1
                         && parentCode.equals(path.get(1).code()));
-    }
-
-    /** Whether the town's own name leads back to it: a path names a town, and the largest of its name is taken. */
-    private static boolean foundByItsName(DirectoryPlace found, PlaceDirectory directory) {
-        return !(found instanceof DirectoryPlace.OfTown(Town town, KnownRegion region))
-                || PlaceKey.of(town.name())
-                        .flatMap(name -> directory.town(town.country(), town.region(), name))
-                        .filter(named -> !named.id().equals(town.id()))
-                        .isEmpty();
     }
 }

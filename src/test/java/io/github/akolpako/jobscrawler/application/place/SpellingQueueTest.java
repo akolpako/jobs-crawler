@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,10 @@ class SpellingQueueTest {
     private final FakeSourceConfigRepository sources = new FakeSourceConfigRepository();
     private final MutableClock clock = new MutableClock(NOW);
     private final SpellingQueue queue = new SpellingQueue(
-            new PlaceStores(places, vacancies, sources), new FakeTownRepository().downloads(places, clock), clock);
+            new PlaceStores(places, vacancies, sources),
+            new FakeTownRepository().downloads(places, clock),
+            new SourceCountries(Map.of()),
+            clock);
 
     private PlaceAlias spelling(PlaceAliasFixture fixture) {
         return places.insertAlias(fixture.unsaved().build());

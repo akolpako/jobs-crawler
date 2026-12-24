@@ -481,6 +481,7 @@ class TwoInstancesTest {
                 new SpellingQueue(
                         new PlaceStores(places, vacancies, sources),
                         new FakeTownRepository().downloads(places, Clock.systemUTC()),
+                        new SourceCountries(Map.of()),
                         Clock.systemUTC()),
                 new CityPlacesService(places),
                 Clock.systemUTC());
@@ -526,6 +527,7 @@ class TwoInstancesTest {
             SpellingQueue spellings = new SpellingQueue(
                     new PlaceStores(places, vacancies, sources),
                     new FakeTownRepository().downloads(places, Clock.systemUTC()),
+                    new SourceCountries(Map.of()),
                     Clock.systemUTC());
             return new BuiltInEvaluationService(
                     modelAccess(),

@@ -136,6 +136,8 @@ The server compares a spelling of a site with the names of its directory, in eve
 
 The place shows under the name the directory has for it: `Москва` is Moscow. Everything else waits for the evaluation, where the AI marks it, or for you: a name of several towns, a part of a city, several places in one spelling, words besides the name (`Zürich und Umgebung`), a short form of a region or country (`Olten, CH`), a named country that is not one of yours, and the only town of a name that a larger city abroad has too. A wrong place is worse than a spelling that waits.
 
+The AI does not have to know the towns by heart: next to a spelling that may be one of several places it gets up to five of them from the directory, larger towns first and one town per region, with the region, the country and the population, and chooses by the vacancy. The downloaded towns count too, so a village is offered where its country's file is there; nothing is downloaded for this. It may name another place, or answer that the vacancy does not tell.
+
 One mistake is possible: `Winterthur, Zurich, Switzerland` is read as the town Winterthur in the region of Zürich, also when a site means the two cities. Settings → Places corrects such a spelling.
 
 New spellings are compared when a vacancy is collected; those that wait are compared again after every start, when the towns of a country are downloaded, and at the beginning of a collection. What the agent or you decided is never changed, and a spelling whose place you took off stays without one until the agent or you mark it: until then Settings → Places lists it under Unrecognised places, beside those the agent was unsure of or found ambiguous.

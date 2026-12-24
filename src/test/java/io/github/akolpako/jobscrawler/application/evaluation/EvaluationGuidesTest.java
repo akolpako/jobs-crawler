@@ -34,7 +34,7 @@ class EvaluationGuidesTest {
     @Test
     void guide_filter_holdsVerdictsThenPlaces() {
         assertThat(guides.guide(EvaluationStage.FILTER))
-                .containsSubsequence("\n# Hard rules\n", "## Verdicts", "\n# Places\n")
+                .containsSubsequence("\n# Hard rules\n", "## Verdicts", "\n# Places\n", "`candidates`")
                 .doesNotContain("# Rating", "# Company brief", "# Translation", "# Check of a rejection");
     }
 

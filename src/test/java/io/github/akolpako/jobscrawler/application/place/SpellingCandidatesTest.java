@@ -274,6 +274,37 @@ class SpellingCandidatesTest {
         }
 
         @Test
+        void lease_spellingOfOneRegionAndTheLargerNamesakeUnderTheCountry_offersTheTownOfTheRegionAsNew() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-BE", 100));
+            storedCity("Buchs", stored(PlaceFixture.country()));
+
+            assertThat(candidatesOf("Buchs (Bern)"))
+                    .extracting(PlaceCandidate::path)
+                    .containsExactly(List.of(
+                            PlaceStep.country("CH"), PlaceStep.region("CH-BE", "Bern"), PlaceStep.city("Buchs")));
+        }
+
+        @Test
+        void lease_spellingOfOneRegionAndANamesakeKeptInAThird_offersNone() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-BE", 100));
+            storedCity("Buchs", storedRegion("CH-ZH", "Zürich"));
+
+            assertThat(candidatesOf("Buchs (Bern)")).isEmpty();
+        }
+
+        @Test
+        void lease_spellingOfOneRegionAndTheOtherNamesakeInItsOwn_offersTheMovedCity() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-BE", 100));
+            Place switzerland = stored(PlaceFixture.country());
+            storedCity("Buchs", storedRegion("CH-AG", "Aargau", switzerland));
+            Place moved = storedCity("Buchs", storedRegion("CH-ZH", "Zürich", switzerland));
+
+            assertThat(candidatesOf("Buchs (Bern)"))
+                    .extracting(PlaceCandidate::path)
+                    .containsExactly(List.of(PlaceStep.known(moved.id())));
+        }
+
+        @Test
         void lease_doubtfulCityOfOneCountry_leavesItsNamesakeAbroad() {
             downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-SG", 100));
             towns.ready("RU", NOW, buchs("3", "RU-KIR", 50).withCountry("RU").build());

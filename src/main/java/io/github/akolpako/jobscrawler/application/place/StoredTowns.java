@@ -29,9 +29,10 @@ record StoredTowns(Map<String, Place> byTown, Set<String> doubtful) {
     }
 
     /**
-     * A stored place is the town the directory has of its name in its region. A city it does not have there was
-     * put there by the user: it is the only town left with its name, and with several left it may be any of them.
-     * One in no region is the town the directory has of its name in the country, as for {@link PlacePaths}.
+     * A stored place is the town the directory has of its name in its region. One in no region is the town the
+     * directory has of its name in the country, as for {@link PlacePaths}. A city in a region without such a town
+     * was put there by the user: it is the only town of the country left with its name, whether the spelling names
+     * that town or not, and with several left it may be any of them.
      *
      * @param towns larger first
      */
@@ -51,33 +52,35 @@ record StoredTowns(Map<String, Place> byTown, Set<String> doubtful) {
                 elsewhere.add(place);
             }
         }
+        elsewhere.sort(Comparator.comparing(place -> regionOf(place, tree) != null));
         Set<String> doubtful = new HashSet<>();
         for (Place place : elsewhere) {
-            List<Town> left = towns.stream()
-                    .filter(town -> !byTown.containsKey(town.id()) && named(place, town, tree))
-                    .toList();
-            Optional<Town> meant = meant(place, left, tree, directory);
+            Optional<Town> meant = meant(place, byTown.keySet(), tree, directory);
             if (meant.isPresent()) {
                 byTown.put(meant.get().id(), place);
             } else {
-                left.forEach(town -> doubtful.add(town.id()));
+                towns.stream().filter(town -> named(place, town, tree)).forEach(town -> doubtful.add(town.id()));
             }
         }
         return new StoredTowns(byTown, doubtful);
     }
 
-    /** Which of the towns left a city is that the directory does not have in its region; empty when it may be several. */
-    private static Optional<Town> meant(Place city, List<Town> left, PlaceTree tree, PlaceDirectory directory) {
+    /**
+     * Which town a city is that the directory does not have in its region; empty when it may be several.
+     *
+     * @param held the ids of the towns that are other stored places
+     */
+    private static Optional<Town> meant(Place city, Set<String> held, PlaceTree tree, PlaceDirectory directory) {
         String country = countryOf(city, tree);
-        if (regionOf(city, tree) == null) {
-            Optional<Town> known = directory.town(country, null, city.nameKey()).filter(left::contains);
-            if (known.isPresent()) {
-                return known;
-            }
-        } else if (!directory.downloaded(country)) {
-            return Optional.empty();
+        List<Town> known = directory.named(country, city.nameKey());
+        if (regionOf(city, tree) == null
+                && !known.isEmpty()
+                && !held.contains(known.getFirst().id())) {
+            return Optional.of(known.getFirst());
         }
-        return left.size() == 1 ? Optional.of(left.getFirst()) : Optional.empty();
+        List<Town> left =
+                known.stream().filter(town -> !held.contains(town.id())).toList();
+        return directory.downloaded(country) && left.size() == 1 ? Optional.of(left.getFirst()) : Optional.empty();
     }
 
     /** The stored place the town is. */

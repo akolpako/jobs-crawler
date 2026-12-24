@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Marks the waiting spellings the {@link PlaceRecognizer} finds a place for; the rest wait for the agent. The
  * places and the state of the directory are read once for all spellings of a call. It never fails its caller: what it
- * could not mark waits as before.
+ * could not mark waits as before. Then corrects the {@link DuplicateHints}.
  */
 public final class SpellingRecognition implements RecognizeSpellingsUseCase {
 
@@ -37,6 +37,7 @@ public final class SpellingRecognition implements RecognizeSpellingsUseCase {
     private final SpellingMarks marks;
     private final PlacePaths paths;
     private final KnownPlaces known;
+    private final DuplicateHints hints;
 
     public SpellingRecognition(PlaceStores stores, TownFileService towns, SourceCountries ofSites, Clock clock) {
         this.places = stores.places();
@@ -46,10 +47,16 @@ public final class SpellingRecognition implements RecognizeSpellingsUseCase {
         this.marks = new SpellingMarks(places, stores.vacancies(), clock);
         this.paths = new PlacePaths(places, marks, towns, clock);
         this.known = new KnownPlaces(places, stores.sources());
+        this.hints = new DuplicateHints(places, towns.repository());
     }
 
     @Override
     public void recognizeWaiting() {
+        markWaiting();
+        hints.correct();
+    }
+
+    private void markWaiting() {
         try {
             Instant now = clock.instant();
             int marked = marked(places.findAliasesByKind(Set.of(AliasKind.PENDING)).stream()

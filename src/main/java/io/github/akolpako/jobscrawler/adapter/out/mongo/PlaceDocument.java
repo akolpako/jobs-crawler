@@ -13,7 +13,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param nameKey             {@link Place#nameKey()}, unique among the places of its kind under the parent
  * @param code                absent for a city or a district; unique among the places that have one
  * @param parentId            absent for a country
- * @param possibleDuplicateOf absent unless the place looked like another one when it was made
+ * @param possibleDuplicateOf absent unless the place looked like another one when it was made and may still be the same
  */
 @Document(PlaceDocument.COLLECTION)
 public record PlaceDocument(

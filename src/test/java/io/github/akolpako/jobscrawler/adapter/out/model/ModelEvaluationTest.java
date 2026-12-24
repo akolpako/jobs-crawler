@@ -43,6 +43,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceCandidateFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
@@ -94,8 +95,27 @@ class ModelEvaluationTest {
             List.of(VACANCY),
             List.of(),
             new SpellingBatch(
-                    List.of(new SpellingTask(
-                            PlaceAliasFixture.create().withRaw("Bern BE").build(), 3, EXAMPLE)),
+                    List.of(
+                            new SpellingTask(
+                                    PlaceAliasFixture.create()
+                                            .withRaw("Bern BE")
+                                            .build(),
+                                    3,
+                                    EXAMPLE,
+                                    List.of()),
+                            new SpellingTask(
+                                    PlaceAliasFixture.create().withRaw("Cham").build(),
+                                    1,
+                                    EXAMPLE,
+                                    List.of(
+                                            PlaceCandidateFixture.town()
+                                                    .withName("Cham")
+                                                    .withRegion("CH-ZG", "Zug")
+                                                    .withPopulation(17000L)
+                                                    .build(),
+                                            PlaceCandidateFixture.region()
+                                                    .stored("place-ch-ag")
+                                                    .build()))),
                     List.of(PlaceFixture.city().build())),
             Map.of());
     private static final String REJECTION = """
@@ -156,7 +176,15 @@ class ModelEvaluationTest {
                            "text": "We build payment systems in Java and Spring. German is a plus."}],
                          "places": [{"key": "bern be", "raw": "Bern BE", "vacancies": 3,
                            "example": {"role": "Senior Software Engineer", "company": "Example AG",
-                             "source": "jobsch", "city": "Bern BE"}}],
+                             "source": "jobsch", "city": "Bern BE"}},
+                           {"key": "cham", "raw": "Cham", "vacancies": 1,
+                            "example": {"role": "Senior Software Engineer", "company": "Example AG",
+                             "source": "jobsch", "city": "Bern BE"},
+                            "candidates": [{"name": "Cham", "region": "Zug", "country": "CH", "population": 17000,
+                                             "path": [{"kind": "country", "code": "CH"},
+                                                      {"kind": "region", "code": "CH-ZG", "name": "Zug"},
+                                                      {"kind": "city", "name": "Cham"}]},
+                                            {"name": "Aargau", "country": "CH", "path": [{"id": "place-ch-ag"}]}]}],
                          "knownPlaces": [{"id": "place-zug", "kind": "city", "name": "Zug", "code": null,
                            "parentId": "place-ch-zg"}]}"""));
             });
@@ -186,7 +214,7 @@ class ModelEvaluationTest {
                             .at("/properties/places/items/properties/key/enum")
                             .valueStream()
                             .map(JsonNode::asString))
-                    .containsExactly("bern be");
+                    .containsExactly("bern be", "cham");
         }
 
         @Test

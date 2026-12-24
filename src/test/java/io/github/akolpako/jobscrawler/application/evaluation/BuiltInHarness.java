@@ -32,6 +32,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -48,6 +49,7 @@ import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -99,6 +101,7 @@ abstract class BuiltInHarness {
         return new SpellingQueue(
                 new PlaceStores(places, vacanciesOf, new FakeSourceConfigRepository()),
                 new FakeTownRepository().downloads(places, clock),
+                new SourceCountries(Map.of()),
                 clock);
     }
 

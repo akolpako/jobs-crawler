@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.place;
 
 import io.github.akolpako.jobscrawler.application.port.in.place.CountSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceCandidate;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
@@ -16,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
+import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
 import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -59,14 +61,18 @@ public final class SpellingQueue implements CountSpellingsUseCase {
 
     private final PlaceRepository places;
     private final VacancyRepository vacancies;
+    private final TownFileService towns;
+    private final SourceCountries ofSites;
     private final Clock clock;
     private final SpellingMarks marks;
     private final PlacePaths paths;
     private final KnownPlaces known;
 
-    public SpellingQueue(PlaceStores stores, TownFileService towns, Clock clock) {
+    public SpellingQueue(PlaceStores stores, TownFileService towns, SourceCountries ofSites, Clock clock) {
         this.places = stores.places();
         this.vacancies = stores.vacancies();
+        this.towns = towns;
+        this.ofSites = ofSites;
         this.clock = clock;
         this.marks = new SpellingMarks(places, vacancies, clock);
         this.paths = new PlacePaths(places, marks, towns, clock);
@@ -95,6 +101,10 @@ public final class SpellingQueue implements CountSpellingsUseCase {
                         .reversed()
                         .thenComparing(PlaceAlias::key))
                 .toList();
+        if (mostNamed.isEmpty()) {
+            return SpellingBatch.NONE;
+        }
+        SpellingCandidates candidates = candidates();
         List<SpellingTask> taken = new ArrayList<>();
         for (PlaceAlias alias : mostNamed) {
             if (taken.size() == limit) {
@@ -105,14 +115,24 @@ public final class SpellingQueue implements CountSpellingsUseCase {
             if (example == null) {
                 continue;
             }
+            List<PlaceCandidate> ofSpelling = candidates.of(alias.raw());
             try {
                 taken.add(new SpellingTask(
-                        places.updateAlias(alias.lease(lease, now)), counts.getOrDefault(alias.key(), 0L), example));
+                        places.updateAlias(alias.lease(lease, now)),
+                        counts.getOrDefault(alias.key(), 0L),
+                        example,
+                        ofSpelling));
             } catch (ConcurrentUpdateException e) {
                 // Another batch took it, or it was marked meanwhile: not this batch's.
             }
         }
         return new SpellingBatch(taken, known.of(taken));
+    }
+
+    private SpellingCandidates candidates() {
+        PlaceTree tree = new PlaceTree(places.findAll(), List.of());
+        return new SpellingCandidates(
+                tree, new PlaceDirectory(towns.repository()), known.searchCountries(ofSites, tree));
     }
 
     /** Whether batch {@code batchId} holds a spelling whose lease has not run out. */

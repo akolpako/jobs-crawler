@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmi
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceCandidate;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
@@ -75,6 +76,9 @@ public class EvaluationService implements EvaluateUseCase {
 
     /** About how many characters a spelling takes in a batch besides its own and its example's role. */
     private static final int SPELLING_CHARACTERS = 160;
+
+    /** About how many characters a candidate takes in a batch besides the names of it and of its region. */
+    private static final int CANDIDATE_CHARACTERS = 170;
 
     /** How many times a batch reads the queue when other batches took every vacancy it read. */
     private static final int READS = 3;
@@ -267,7 +271,17 @@ public class EvaluationService implements EvaluateUseCase {
                 .mapToInt(task ->
                         task.spelling().raw().length() + task.example().role().length() + SPELLING_CHARACTERS)
                 .sum();
-        return known + spelled;
+        int offered = places.spellings().stream()
+                .flatMap(task -> task.candidates().stream())
+                .mapToInt(EvaluationService::charactersOf)
+                .sum();
+        return known + spelled + offered;
+    }
+
+    /** The name stands twice, on its own and in the path; the path by an id is shorter and counts the same. */
+    private static int charactersOf(PlaceCandidate candidate) {
+        String region = candidate.region();
+        return 2 * candidate.name().length() + (region == null ? 0 : 2 * region.length()) + CANDIDATE_CHARACTERS;
     }
 
     @Override

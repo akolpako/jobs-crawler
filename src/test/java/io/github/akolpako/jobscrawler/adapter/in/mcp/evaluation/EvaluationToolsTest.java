@@ -48,6 +48,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.LocatedVacanciesFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceCandidateFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
@@ -454,7 +455,19 @@ class EvaluationToolsTest {
                         .leased("b1", LEASED_UNTIL)
                         .build(),
                 2,
-                VacancyFixture.create().withCity("Cham").passed(3).build());
+                VacancyFixture.create().withCity("Cham").passed(3).build(),
+                List.of(
+                        PlaceCandidateFixture.town()
+                                .withName("Cham")
+                                .withRegion("CH-ZG", "Zug")
+                                .withPopulation(17000L)
+                                .build(),
+                        PlaceCandidateFixture.region().stored("place-ch-ag").build()));
+        SpellingTask zug = new SpellingTask(
+                PlaceAliasFixture.create().withRaw("Zug").build(),
+                1,
+                VacancyFixture.create().withCity("Zug").passed(3).build(),
+                List.of());
         Batch batch = new Batch(
                 "b1",
                 EvaluationStage.FILTER,
@@ -462,7 +475,7 @@ class EvaluationToolsTest {
                 CRITERIA,
                 List.of(),
                 List.of(),
-                new SpellingBatch(List.of(cham), List.of(switzerland)),
+                new SpellingBatch(List.of(cham, zug), List.of(switzerland)),
                 Map.of());
         given(evaluate.nextBatch(EvaluationStage.FILTER, 10, null)).willReturn(Optional.of(batch));
 
@@ -471,7 +484,15 @@ class EvaluationToolsTest {
                 {"batchId": "b1", "vacancies": [],
                  "places": [{"key": "cham", "raw": "Cham", "vacancies": 2,
                              "example": {"id": "v1", "role": "Senior Software Engineer", "company": "Example AG",
-                                         "source": "jobsch", "city": "Cham"}}],
+                                         "source": "jobsch", "city": "Cham"},
+                             "candidates": [{"name": "Cham", "region": "Zug", "country": "CH", "population": 17000,
+                                             "path": [{"kind": "country", "code": "CH"},
+                                                      {"kind": "region", "code": "CH-ZG", "name": "Zug"},
+                                                      {"kind": "city", "name": "Cham"}]},
+                                            {"name": "Aargau", "country": "CH", "path": [{"id": "place-ch-ag"}]}]},
+                            {"key": "zug", "raw": "Zug", "vacancies": 1,
+                             "example": {"id": "v1", "role": "Senior Software Engineer", "company": "Example AG",
+                                         "source": "jobsch", "city": "Zug"}}],
                  "knownPlaces": [{"id": "place-ch", "kind": "country", "name": "Switzerland", "code": "CH"}]}""");
     }
 

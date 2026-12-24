@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCall;
@@ -157,6 +158,7 @@ final class MeasurementStores {
         SpellingQueue spellings = new SpellingQueue(
                 new PlaceStores(places, vacancies, new FakeSourceConfigRepository()),
                 new FakeTownRepository().downloads(places, clock),
+                new SourceCountries(Map.of()),
                 clock);
         EvaluationService evaluation = new EvaluationService(
                 new EvaluationStores(vacancies, criteria, runs),

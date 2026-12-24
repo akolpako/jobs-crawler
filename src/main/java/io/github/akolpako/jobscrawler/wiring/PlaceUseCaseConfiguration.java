@@ -38,13 +38,14 @@ class PlaceUseCaseConfiguration {
 
     @Bean
     SpellingRecognition spellingRecognition(
-            PlaceStores stores, TownFileService towns, List<VacancySource> adapters, Clock clock) {
-        return new SpellingRecognition(
-                stores,
-                towns,
-                new SourceCountries(
-                        adapters.stream().collect(Collectors.toMap(VacancySource::id, VacancySource::countries))),
-                clock);
+            PlaceStores stores, TownFileService towns, SourceCountries ofSites, Clock clock) {
+        return new SpellingRecognition(stores, towns, ofSites, clock);
+    }
+
+    @Bean
+    SourceCountries sourceCountries(List<VacancySource> adapters) {
+        return new SourceCountries(
+                adapters.stream().collect(Collectors.toMap(VacancySource::id, VacancySource::countries)));
     }
 
     @Bean
@@ -67,8 +68,8 @@ class PlaceUseCaseConfiguration {
     }
 
     @Bean
-    SpellingQueue spellingQueue(PlaceStores stores, TownFileService towns, Clock clock) {
-        return new SpellingQueue(stores, towns, clock);
+    SpellingQueue spellingQueue(PlaceStores stores, TownFileService towns, SourceCountries ofSites, Clock clock) {
+        return new SpellingQueue(stores, towns, ofSites, clock);
     }
 
     @Bean

@@ -3,7 +3,13 @@ package io.github.akolpako.jobscrawler.domain.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.domain.place.CountrySpelling.Fit;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,6 +170,133 @@ class CountrySpellingTest {
             Fit fit = CountrySpelling.fit(word + " Schweiz", Set.of("CH"), true);
 
             assertThat(fit).isEqualTo(Fit.NAMED);
+        }
+    }
+
+    @Nested
+    class CountryWithWordsOnTheArrangement {
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', textBlock = """
+                Suisse (télétravail)                   | CH
+                Switzerland, multiple locations        | CH
+                Switzerland, remote possible           | CH
+                Diverse Standorte, Schweiz             | CH
+                Various locations in Switzerland       | CH
+                Several sites throughout Switzerland   | CH
+                Fully remote all over the country, CH  | CH
+                Switzerland (100% remote work)         | CH
+                Verschiedene Arbeitsorte, Deutschland  | DE
+                Homeoffice möglich, Österreich         | AT
+                Schweiz, mobiles Arbeiten teilweise    | CH
+                Plusieurs sites, Suisse                | CH
+                Télétravail possible, France           | FR
+                Suisse, à distance dans tout le pays   | CH
+                Italia, lavoro da remoto               | IT
+                Più sedi in tutto il paese, Italia     | IT
+                Svizzera (telelavoro possibile)        | CH
+                España (teletrabajo)                   | ES
+                Varias ubicaciones, España             | ES
+                Híbrido posible en todo el país, Spain | ES
+                Suisse, plusieurs lieux                | CH
+                Italia, in tutto il paese              | IT
+                Varias sedes, España                   | ES
+                Schweiz, auch remote                   | CH
+                Россия, удалённая работа               | RU
+                Удаленно по всей стране, Россия        | RU
+                Россия, несколько локаций              | RU
+                Работа из дома, Россия                 | RU
+                """)
+        void fit_countryWithWordsOnTheArrangement_isNamed(String spelling, String country) {
+            Fit fit = CountrySpelling.fit(spelling, Set.of(country), true);
+
+            assertThat(fit).isEqualTo(Fit.NAMED);
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "Zürich, Switzerland",
+                    "Remote, Basel, Schweiz",
+                    "Multiple locations, Bern, Switzerland",
+                    "Deutschschweiz, remote possible",
+                    "Eastern Switzerland, multiple locations",
+                    "Suisse romande (télétravail)",
+                    "Fully, Switzerland",
+                    "Mexico City",
+                    "Mexico City, Mexico",
+                    "Panama City",
+                    "Kuwait City",
+                    "Jersey City",
+                    "Various regions, Switzerland"
+                })
+        void fit_townOrPartOfTheCountryBesideTheWords_namesMore(String spelling) {
+            Fit fit = CountrySpelling.fit(spelling, Set.of("CH"), true);
+
+            assertThat(fit).isEqualTo(Fit.NAMES_MORE);
+        }
+
+        @Test
+        void fit_anotherCountryBesideTheWords_isOtherCountry() {
+            Fit fit = CountrySpelling.fit("Switzerland, multiple locations", Set.of("DE"), true);
+
+            assertThat(fit).isEqualTo(Fit.OTHER_COUNTRY);
+        }
+
+        @Test
+        void fit_countryLeftOutBesideTheWords_leavesACountryOut() {
+            Fit fit = CountrySpelling.fit("Schweiz, Deutschland, remote possible", Set.of("CH"), true);
+
+            assertThat(fit).isEqualTo(Fit.COUNTRY_LEFT_OUT);
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {"Various locations", "Télétravail", "Diverse Standorte", "Remote possible", "Tutto il paese"
+                })
+        void fit_wordsWithoutACountry_namesMore(String spelling) {
+            Fit fit = CountrySpelling.fit(spelling, Set.of("CH"), true);
+
+            assertThat(fit).isEqualTo(Fit.NAMES_MORE);
+        }
+
+        @Test
+        void arrangements_noneNamesATownOrARegionOfTheDirectory() {
+            Map<String, List<String>> named = CountrySpelling.ARRANGEMENTS.stream()
+                    .filter(word -> !directoryCountries(word).isEmpty())
+                    .collect(Collectors.toMap(word -> word, CountryWithWordsOnTheArrangement::directoryCountries));
+
+            assertThat(named).isEmpty();
+        }
+
+        @Test
+        void arrangements_noTownOrRegionOfTheDirectoryReadsAsACountryBecauseOfThem() {
+            Stream<String> towns = Cities.startingWith("", Set.of()).stream().flatMap(town -> town.keys().stream());
+            Stream<String> regions = Arrays.stream(Locale.getISOCountries())
+                    .flatMap(country -> Regions.of(country).stream())
+                    .flatMap(region -> region.names().stream())
+                    .flatMap(name -> PlaceKey.of(name).stream());
+
+            List<String> takenForCountries = Stream.concat(towns, regions)
+                    .filter(CountryWithWordsOnTheArrangement::hasAnArrangement)
+                    .filter(key -> CountrySpelling.fit(key, Set.of(), true) != Fit.NAMES_MORE)
+                    .distinct()
+                    .toList();
+
+            assertThat(takenForCountries).isEmpty();
+        }
+
+        private static boolean hasAnArrangement(String key) {
+            return CountrySpelling.ARRANGEMENTS.stream()
+                    .anyMatch(entry -> (" " + key + " ").contains(" " + entry + " "));
+        }
+
+        private static List<String> directoryCountries(String key) {
+            Stream<String> towns = Cities.namesakes(key).stream().map(Town::country);
+            Stream<String> regions = Arrays.stream(Locale.getISOCountries())
+                    .filter(country ->
+                            Regions.of(country).stream().anyMatch(region -> Names.named(region.names(), key)));
+            return Stream.concat(towns, regions).distinct().toList();
         }
     }
 

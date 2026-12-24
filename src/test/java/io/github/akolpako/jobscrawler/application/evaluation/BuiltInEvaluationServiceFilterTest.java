@@ -655,7 +655,8 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         private static final String REASON = """
                 Place balzers: "Balzers" names more than a country, so the country CH alone is not its place. Answer \
                 the place itself, as a path from its own country down: [{kind: country, code}, {kind: region, code, \
-                name}, {kind: city, name}]. Its country may be another than CH. If you are not sure where it is, \
+                name}, {kind: city, name}]. Its country may be another than CH. Words about remote work or several places beside a \
+                country do not stand in its way. If you are not sure where it is, \
                 answer unsure: true.""";
         private static final SpellingAnswer BALZERS_IN_LIECHTENSTEIN = located(
                 "balzers", PlaceStep.country("LI"), PlaceStep.region("LI-01", "Balzers"), PlaceStep.city("Balzers"));

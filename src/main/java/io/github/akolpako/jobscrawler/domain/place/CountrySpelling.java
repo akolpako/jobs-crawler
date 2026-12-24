@@ -6,13 +6,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Tells whether a spelling names a country and nothing else, so that a country may be its place:
  * {@code Switzerland (General)} does, {@code Zürich, Switzerland} does not. The words of its {@link PlaceKey} are
  * matched, the longest names first, to the countries, the codes of the countries answered and words that name no
  * place. A word left over may be a town the server does not know, so no list of towns is needed. Another country's
- * code stays such a word: {@code AG} after a town is a canton, not Antigua.
+ * code stays such a word: {@code AG} after a town is a canton, not Antigua. Words about how or in how many places one
+ * works name no place only beside a country: {@code Various locations} alone stays more than any country.
  */
 public final class CountrySpelling {
 
@@ -42,6 +46,34 @@ public final class CountrySpelling {
             general remote hybrid home office homeoffice work from only based country
             nationwide bundesweit landesweit
             furstentum principality bundesrepublik""".split("\\s+"));
+
+    /**
+     * Words and phrases about how or in how many places one works; none may name a place. A word that is also a
+     * town ({@code Fully} in Valais, {@code Varias} in Romania) stands only inside a phrase. {@code city} is no
+     * entry: it makes a town of a country's name ({@code Mexico City}).
+     */
+    static final Set<String> ARRANGEMENTS = keysOf("""
+            remotely full partly partial partially optional option flexible possible available working onsite
+            teleworking telework telecommute telecommuting agile multiple several various different location locations
+            site sites place places cities throughout over wide countrywide nation with
+            diverse diversen verschiedene verschiedenen mehrere mehreren standort standorte standorten arbeitsort
+            arbeitsorte möglich möglichkeit flexibel flexibles teilweise teils mit arbeiten arbeit mobiles
+            telearbeit ortsunabhängig zuhause überall ganzen gesamten
+            télétravail distance travail hybride possible possibilité partiel complet plusieurs sites divers
+            diverses différents différentes multiples emplacements localisations partout pays domicile avec
+            telelavoro remoto da lavoro smart ibrido possibile possibilità diversi varie più sedi località
+            tutte con
+            teletrabajo trabajo híbrido posible posibilidad varios diversas diversos múltiples ubicación
+            ubicaciones localidades país todas
+            удалённо удаленно удалённая удаленная удалённый удаленный удалённой удаленной удалёнка удаленка
+            дистанционно дистанционная дистанционный дистанционной гибрид гибридный гибридная работа работы
+            работать формат возможно возможна возможность несколько разные различные локации локациях локаций
+            городах городов офис или и в по всей вся всему стране из дома на дому
+            """, """
+            fully remote, auch remote, auch möglich, plusieurs lieux, divers lieux, différents lieux,
+            tutto il paese, vari luoghi, varias ubicaciones, varias localidades, varias sedes, múltiples sedes,
+            diferentes sedes
+            """);
 
     private CountrySpelling() {}
 
@@ -77,11 +109,30 @@ public final class CountrySpelling {
         return countries.containsAll(words.countries()) ? Fit.NAMED : Fit.COUNTRY_LEFT_OUT;
     }
 
+    /**
+     * @param words   separated by spaces and line breaks
+     * @param phrases separated by commas
+     */
+    private static Set<String> keysOf(String words, String phrases) {
+        return Stream.concat(Arrays.stream(words.split("\\s+")), Arrays.stream(phrases.split(",")))
+                .flatMap(entry -> PlaceKey.of(entry).stream())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** How many of the first words are one of the {@link #ARRANGEMENTS}, the longest first; 0 when none is. */
+    private static int arrangementAt(List<String> words) {
+        return IntStream.iterate(words.size(), length -> length > 0, length -> length - 1)
+                .filter(length -> ARRANGEMENTS.contains(String.join(" ", words.subList(0, length))))
+                .findFirst()
+                .orElse(0);
+    }
+
     private static Words read(String spelling, Set<String> answered) {
         List<String> words =
                 PlaceKey.of(spelling).map(key -> Arrays.asList(key.split(" "))).orElse(List.of());
         Set<String> named = new HashSet<>();
         boolean unknown = false;
+        boolean arrangement = false;
         int start = 0;
         while (start < words.size()) {
             int end = words.size();
@@ -91,10 +142,16 @@ public final class CountrySpelling {
                 country = countryOf(words.subList(start, end), answered);
             }
             country.ifPresent(named::add);
-            unknown |= country.isEmpty() && !FILLERS.contains(words.get(start));
+            if (country.isEmpty()) {
+                int length = arrangementAt(words.subList(start, words.size()));
+                boolean filler = FILLERS.contains(words.get(start));
+                arrangement |= length > 1 || length == 1 && !filler;
+                unknown |= length == 0 && !filler;
+                end = start + Math.max(length, 1);
+            }
             start = end;
         }
-        return new Words(named, unknown);
+        return new Words(named, unknown || arrangement && named.isEmpty());
     }
 
     private static Optional<String> countryOf(List<String> words, Set<String> answered) {

@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
@@ -105,8 +106,11 @@ class SpellingCandidatesTest {
     }
 
     private Place storedRegion(String code, String name) {
-        Place switzerland = stored(PlaceFixture.country());
-        return stored(PlaceFixture.region().withCode(code).withName(name).withParentId(switzerland.id()));
+        return storedRegion(code, name, stored(PlaceFixture.country()));
+    }
+
+    private Place storedRegion(String code, String name, Place country) {
+        return stored(PlaceFixture.region().withCode(code).withName(name).withParentId(country.id()));
     }
 
     private Place storedCity(String name, Place parent) {
@@ -232,6 +236,52 @@ class SpellingCandidatesTest {
             assertThat(candidatesOf("Mägenwil"))
                     .containsExactly(
                             PlaceCandidateFixture.town().stored(village.id()).build());
+        }
+
+        @Test
+        void lease_oneOfTwoNamesakesKeptInAnotherRegion_offersNeither() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-SG", 100));
+            storedCity("Buchs", storedRegion("CH-BE", "Bern"));
+
+            assertThat(candidatesOf("Buchs")).isEmpty();
+        }
+
+        @Test
+        void lease_oneNamesakeInItsRegionAndOneInAnother_offersBothStored() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-SG", 100));
+            Place switzerland = stored(PlaceFixture.country());
+            Place inAargau = storedCity("Buchs", storedRegion("CH-AG", "Aargau", switzerland));
+            Place moved = storedCity("Buchs", storedRegion("CH-BE", "Bern", switzerland));
+
+            assertThat(candidatesOf("Buchs"))
+                    .extracting(PlaceCandidate::path)
+                    .containsExactly(List.of(PlaceStep.known(inAargau.id())), List.of(PlaceStep.known(moved.id())));
+        }
+
+        @Test
+        void lease_oneOfTwoNamesakesKeptUnderTheCountry_isTheLargerOne() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-SG", 100));
+            Place kept = storedCity("Buchs", stored(PlaceFixture.country()));
+
+            assertThat(candidatesOf("Buchs"))
+                    .extracting(PlaceCandidate::path)
+                    .containsExactly(
+                            List.of(PlaceStep.known(kept.id())),
+                            List.of(
+                                    PlaceStep.country("CH"),
+                                    PlaceStep.region("CH-SG", "Sankt Gallen"),
+                                    PlaceStep.city("Buchs")));
+        }
+
+        @Test
+        void lease_doubtfulCityOfOneCountry_leavesItsNamesakeAbroad() {
+            downloadedInSwitzerland(buchs("1", "CH-AG", 200), buchs("2", "CH-SG", 100));
+            towns.ready("RU", NOW, buchs("3", "RU-KIR", 50).withCountry("RU").build());
+            storedCity("Buchs", storedRegion("CH-BE", "Bern"));
+
+            assertThat(candidatesOf("Buchs"))
+                    .extracting(PlaceCandidate::country)
+                    .containsExactly("RU");
         }
 
         @Test

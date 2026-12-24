@@ -53,7 +53,7 @@ class SpellingCandidatesTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final SpellingQueue queue = new SpellingQueue(
             new PlaceStores(places, vacancies, sources),
-            new TownFileService(places, towns, townFiles, downloads, clock),
+            new TownFileService(new UserCountries(places, sources, OF_SITES), towns, townFiles, downloads, clock),
             OF_SITES,
             clock);
 

@@ -136,7 +136,7 @@ class PlaceController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Downloads the file of a country's towns again; the download runs in the background. */
+    /** Downloads the file of a country's towns, the first one or again; the download runs in the background. */
     @PostMapping("/places/{id}/towns")
     ResponseEntity<Void> downloadTowns(@PathVariable String id) {
         respond(() -> {

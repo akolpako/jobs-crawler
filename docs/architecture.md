@@ -33,7 +33,7 @@ Hexagonal, one Maven module:
 | `duplicate` | duplicate vacancies, their merge and the journal of decisions |
 | `proposal` | the agent's proposals to change the criteria or the title rules, the user's answers and applying an accepted one |
 | `onboarding` | the first configuration of a database without settings: country, sources, criteria and settings in one call |
-| `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the server where its directory leaves no doubt, by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the stored countries |
+| `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the server where its directory leaves no doubt, by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the countries (downloaded unasked only for those the sites search) |
 | `model` | the provider, its key, the AI settings, the price table and the choice of model, the count of tokens |
 | `cv` | the one CV, its parsing, its checks without a model and the recommendations to it |
 | `shared` | what several resources of the layer use |

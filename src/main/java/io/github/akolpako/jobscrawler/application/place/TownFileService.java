@@ -12,23 +12,27 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Downloads the files of the stored countries' towns in the background. A download is claimed by writing the file
+ * Downloads the files of the stored countries' towns in the background: by itself only for the user's countries, for
+ * another country only on the user's own act. A download is claimed by writing the file
  * as loading with its version: of two instances one wins and downloads, the other leaves it. The towns of the
  * country are replaced and the file is marked ready, or failed with the reason; outdated towns that the download
  * did not reach stay ready.
@@ -38,6 +42,7 @@ public final class TownFileService implements TownFilesUseCase {
     private static final int BATCH = 1000;
     private static final Logger log = LoggerFactory.getLogger(TownFileService.class);
 
+    private final UserCountries userCountries;
     private final PlaceRepository places;
     private final TownRepository towns;
     private final TownFileSource source;
@@ -45,8 +50,9 @@ public final class TownFileService implements TownFilesUseCase {
     private final Clock clock;
 
     public TownFileService(
-            PlaceRepository places, TownRepository towns, TownFileSource source, Executor executor, Clock clock) {
-        this.places = places;
+            UserCountries userCountries, TownRepository towns, TownFileSource source, Executor executor, Clock clock) {
+        this.userCountries = userCountries;
+        this.places = userCountries.places();
         this.towns = towns;
         this.source = source;
         this.executor = executor;
@@ -72,19 +78,45 @@ public final class TownFileService implements TownFilesUseCase {
 
     @Override
     public void requestMissing() {
-        Set<String> upToDate = towns.findFiles().stream()
-                .filter(file -> !file.outdated())
-                .map(TownFile::country)
-                .collect(Collectors.toSet());
+        Set<String> upToDate = countriesOfFiles(file -> !file.outdated());
+        requestOfUser(upToDate);
+    }
+
+    @Override
+    public void requestAbsent() {
+        requestOfUser(countriesOfFiles(file -> true));
+    }
+
+    private Set<String> countriesOfFiles(Predicate<TownFile> counted) {
+        return towns.findFiles().stream().filter(counted).map(TownFile::country).collect(Collectors.toSet());
+    }
+
+    private void requestOfUser(Set<String> except) {
+        Set<String> ofUser = userCountries.codes();
         places.findAll().stream()
                 .filter(place -> place.kind() == PlaceKind.COUNTRY)
                 .map(place -> Objects.requireNonNull(place.code(), "a country has a code"))
-                .filter(country -> !upToDate.contains(country))
+                .filter(country -> ofUser.contains(country) && !except.contains(country))
                 .forEach(this::requestIfDue);
     }
 
+    /**
+     * Takes note that {@code by} stored new places in {@code countries}. A place of the user's own asks for the towns
+     * of its country whichever it is; one of the server or of an agent only for those of a country of the user's.
+     */
+    void placesStored(Set<String> countries, Actor by) {
+        if (countries.isEmpty()) {
+            return;
+        }
+        Set<String> wanted = new LinkedHashSet<>(countries);
+        if (by != Actor.USER) {
+            wanted.retainAll(userCountries.codes());
+        }
+        wanted.forEach(this::requestIfDue);
+    }
+
     /** Downloads the file of {@code country} when it has none, or it failed, stopped, is old or outdated. */
-    void requestIfDue(String country) {
+    private void requestIfDue(String country) {
         Instant now = clock.instant();
         Optional<TownFile> file = towns.findFile(country);
         if (file.isPresent() && !file.get().due(now)) {

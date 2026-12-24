@@ -44,14 +44,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class PlaceServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-23T08:00:00Z");
     private static final PlaceStep SWITZERLAND = PlaceStep.country("CH");
+    private static final PlaceStep SPAIN = PlaceStep.country("ES");
     private static final PlaceStep ZUG_REGION = PlaceStep.region("CH-ZG", "Zug");
 
     private final FakePlaceRepository places = new FakePlaceRepository();
@@ -64,9 +68,13 @@ class PlaceServiceTest {
     private PlaceService serviceOver(PlaceRepository stored) {
         return new PlaceService(
                 new PlaceStores(stored, vacancies, sources),
-                towns.downloads(stored, clock),
+                towns.downloads(userCountries(stored), clock),
                 new SourceNames(Map.of("jobsch", "jobs.ch")),
                 clock);
+    }
+
+    private UserCountries userCountries(PlaceRepository stored) {
+        return new UserCountries(stored, sources, new SourceCountries(Map.of("jobsch", Set.of("CH"))));
     }
 
     private void sourceSearching(SourceLocation... locations) {
@@ -96,6 +104,10 @@ class PlaceServiceTest {
         return store(
                 vacancies,
                 VacancyFixture.create().withIdAndSource(id).withCity(city).withPlaceIds(placeIds));
+    }
+
+    private static PlaceAnswer located(PlaceStep... path) {
+        return new PlaceAnswer.Located(List.of(List.of(path)));
     }
 
     private PlaceAlias resolve(String key, List<PlaceStep>... paths) {
@@ -842,6 +854,41 @@ class PlaceServiceTest {
             assertThat(created.name()).isEqualTo("Mägenwil");
         }
 
+        @ParameterizedTest
+        @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "USER")
+        void countryAbroadStoredByTheServerOrAnAgent_isNotDownloaded(Actor by) {
+            sourceSearching();
+            spelling(PlaceAliasFixture.create().withRaw("Getafe"));
+            spelling(PlaceAliasFixture.create().withRaw("Madrid"));
+
+            service.resolve("getafe", located(SPAIN, PlaceStep.city("Getafe")), by);
+            towns.downloads(userCountries(places), clock).requestMissing();
+            service.resolve("madrid", located(SPAIN, PlaceStep.city("Madrid")), by);
+
+            assertThat(places.findAll()).extracting(Place::name).contains("Spain", "Getafe", "Madrid");
+            assertThat(towns.findFiles()).isEmpty();
+        }
+
+        @ParameterizedTest
+        @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "USER")
+        void userCountryStoredByTheServerOrAnAgent_isDownloaded(Actor by) {
+            sourceSearching();
+            spelling(PlaceAliasFixture.create().withRaw("Cham"));
+
+            service.resolve("cham", located(SWITZERLAND, PlaceStep.city("Cham")), by);
+
+            assertThat(towns.findFile("CH")).isPresent();
+        }
+
+        @Test
+        void placeAddedByTheUserInACountryAbroadStoredAlready_downloadsItsTowns() {
+            Place country = stored(PlaceFixture.country().withCode("ES").withName("Spain"));
+
+            service.create(List.of(PlaceStep.known(country.id()), PlaceStep.city("Getafe")), Actor.USER);
+
+            assertThat(towns.findFile("ES")).isPresent();
+        }
+
         @Test
         void countryWhoseTownsCannotBeHad_isStoredWithTheFailure() {
             service.create(List.of(PlaceStep.country("DE")), Actor.USER);
@@ -1075,15 +1122,12 @@ class PlaceServiceTest {
         }
 
         @Test
-        void countryWithoutAFileOfTowns_isNotDownloaded() {
+        void countryWithoutAFileOfTowns_saysNothingOfThem() {
             switzerland();
 
             List<PlaceEntry> entries = service.overview().places();
 
-            assertThat(entries)
-                    .first()
-                    .extracting(PlaceEntry::towns)
-                    .isEqualTo(new TownFile.State.Failed(PlaceFixture.CREATED_AT, "they have not been asked for yet"));
+            assertThat(entries).first().extracting(PlaceEntry::towns).isNull();
         }
 
         @Test

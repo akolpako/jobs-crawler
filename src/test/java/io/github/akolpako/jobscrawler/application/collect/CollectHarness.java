@@ -37,6 +37,8 @@ import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingRecognition;
+import io.github.akolpako.jobscrawler.application.place.TownFileService;
+import io.github.akolpako.jobscrawler.application.place.UserCountries;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
@@ -143,16 +145,22 @@ abstract class CollectHarness {
                                 new FakeHomePageReader(),
                                 new PipelineClock(settingsInUse, clock),
                                 sleeper),
-                        recognition));
+                        recognition,
+                        townFiles()));
         return new CollectService(collectLock, collectJournal, preparation, executor, clock);
     }
 
     private SpellingRecognition recognition() {
         return new SpellingRecognition(
-                new PlaceStores(placesInUse, vacancies, sourceConfigs),
-                towns.downloads(placesInUse, clock),
-                new SourceCountries(Map.of(jobsch.id(), jobsch.countries())),
-                clock);
+                new PlaceStores(placesInUse, vacancies, sourceConfigs), townFiles(), ofSites(), clock);
+    }
+
+    private TownFileService townFiles() {
+        return towns.downloads(new UserCountries(placesInUse, sourceConfigs, ofSites()), clock);
+    }
+
+    private SourceCountries ofSites() {
+        return new SourceCountries(Map.of(jobsch.id(), jobsch.countries()));
     }
 
     private CardScreeningParts cardParts() {

@@ -20,7 +20,7 @@ public record TownFile(
 
     /** A download that has not ended by then has stopped with its instance. */
     public static final Duration LEASE = Duration.ofMinutes(15);
-    /** GeoNames changes slowly: a file this old is downloaded again on the next place of its country. */
+    /** GeoNames changes slowly: a file this old is downloaded again when a place of its country asks for it. */
     public static final Duration REFRESH_AFTER = Duration.ofDays(90);
 
     public TownFile {

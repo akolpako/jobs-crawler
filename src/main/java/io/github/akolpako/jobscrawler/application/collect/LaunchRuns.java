@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.collect;
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.TownFilesUseCase;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -31,16 +32,19 @@ public final class LaunchRuns {
     private final SourceCollections collections;
     private final CompanyLogoService logos;
     private final RecognizeSpellingsUseCase spellings;
+    private final TownFilesUseCase townFiles;
 
     public LaunchRuns(
             CollectJournal journal,
             SourceCollections collections,
             CompanyLogoService logos,
-            RecognizeSpellingsUseCase spellings) {
+            RecognizeSpellingsUseCase spellings,
+            TownFilesUseCase townFiles) {
         this.journal = journal;
         this.collections = collections;
         this.logos = logos;
         this.spellings = spellings;
+        this.townFiles = townFiles;
     }
 
     /** When storing fails midway, the runs stored so far end failed and skipped. */
@@ -76,7 +80,13 @@ public final class LaunchRuns {
         }
         return command.dryRun() || ready.isEmpty()
                 ? new PreparedLaunch(runIds, ready, () -> {}, () -> {})
-                : new PreparedLaunch(runIds, ready, spellings::recognizeWaiting, this::fetchLogos);
+                : new PreparedLaunch(runIds, ready, this::preparePlaces, this::fetchLogos);
+    }
+
+    /** A country may have become the user's since its place was stored: its towns are asked for first. */
+    private void preparePlaces() {
+        townFiles.requestAbsent();
+        spellings.recognizeWaiting();
     }
 
     /**

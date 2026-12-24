@@ -6,6 +6,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ## Unreleased
 
+- **A country with words about remote work or several places is accepted as the place of a spelling:** "Suisse (télétravail)", "Switzerland, multiple locations", "Diverse Standorte, Schweiz". The server used to refuse the country your agent or the built-in evaluation answered for them. A spelling that was answered "unsure" for this reason stays so: set its place in Settings → Places, under Unrecognised places.
 - **A collection that found only vacancies you already have says so:** "all 307 already known" under the site in Collect → Runs and in the list of runs, where it used to read "0 new" and looked broken.
 - **Russia can be chosen as a country,** with its search words and title words, and its regions and towns are found in Russian as well as in English. Its sites are hh.ru and LinkedIn, which is blocked in Russia and has almost no vacancies for the country.
 - **Vacancies of hh.ru can be collected,** for those who chose Russia: in all of the country, in Moscow, in Saint Petersburg or in one of the regions known by name; any other place is refused when you enter it. The key skills and the pay stand in the text of a vacancy, with "before taxes" or "in hand" as the site says it; monthly pay also becomes the salary per year. **The [terms of the site](https://hh.ru/terms) forbid automated collection:** it is off, and whether to switch it on is your decision.
@@ -29,6 +30,8 @@ Nothing to do to update: the update is the same, and the database and the master
 Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting, and now shows under Unrecognised places. The skill of your agent needs no new copy: the guide on candidates comes from the server.
 
 Offers to merge two different towns that are already in Settings → Places go away by themselves in the background after the start, or once the towns of the country are downloaded; no place is merged, moved or renamed. A merge you made before is not undone.
+
+A spelling your agent or the evaluation answered "unsure" is not asked about again, also when the server had refused its country: set its place in Settings → Places.
 
 If Russia is already among your places, the server downloads its towns from geonames.org again at the next start, in the background; when that fails, the old towns stay and it tries again at a later start. Places you have saved are not changed: check the regions of the towns of Russia in Settings → Places.
 

@@ -48,7 +48,8 @@ public final class SpellingQueue implements CountSpellingsUseCase {
     private static final String NAMES_MORE = """
             "%s" names more than a country, so the country %s alone is not its place. Answer the place itself, as a \
             path from its own country down: [{kind: country, code}, {kind: region, code, name}, {kind: city, name}]. \
-            Its country may be another than %s. If you are not sure where it is, answer unsure: true.""";
+            Its country may be another than %s. Words about remote work or several places beside a country do not \
+            stand in its way. If you are not sure where it is, answer unsure: true.""";
 
     private static final String OTHER_COUNTRY = """
             "%s" does not name the country %s. Answer the country it names, [{kind: country, code}], or \

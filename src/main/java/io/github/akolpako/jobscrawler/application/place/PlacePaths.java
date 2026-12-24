@@ -35,9 +35,9 @@ import org.slf4j.LoggerFactory;
  * with a city of its name comes with that city, or takes in the city of its name that stood in the country, keeping
  * its id, spellings and vacancies. A city named like a region of its country is the region's city, made there when
  * missing, never a second one beside the region. A new place like a stored one of its kind in its country is made,
- * marked as possibly the same; the user merges them. A city new in a region of its name takes over the region's
- * spellings: the region and the city of its name are one place. The first new place of a country starts the
- * download of its towns.
+ * marked as possibly the same unless the directory knows them as {@linkplain LikelyDuplicates different towns}; the
+ * user merges them. A city new in a region of its name takes over the region's spellings: the region and the city of
+ * its name are one place. The first new place of a country starts the download of its towns.
  */
 final class PlacePaths {
 
@@ -226,10 +226,13 @@ final class PlacePaths {
 
     private Place create(Place candidate, Walk walk) {
         PlaceTree tree = walk.tree();
+        String likely = new LikelyDuplicates(tree, walk.directory())
+                .of(candidate)
+                .map(Place::id)
+                .orElse(null);
         Place stored;
         try {
-            stored = places.insert(candidate.likely(
-                    likelyDuplicate(candidate, walk).map(Place::id).orElse(null)));
+            stored = places.insert(candidate.likely(likely));
         } catch (DuplicatePlaceException e) {
             stored = places.findSame(candidate).orElseThrow(() -> e);
         }
@@ -237,37 +240,6 @@ final class PlacePaths {
         takeOverRegion(stored, tree);
         Optional.ofNullable(tree.path(stored).getLast().code()).ifPresent(walk.countries()::add);
         return stored;
-    }
-
-    /**
-     * The stored place {@code candidate} may be the same as. Of a place the server makes it knows what it is, so
-     * another town or region of the directory with a similar name ({@code Omsk} and {@code Tomsk}) is none.
-     */
-    private static Optional<Place> likelyDuplicate(Place candidate, Walk walk) {
-        PlaceTree tree = walk.tree();
-        if (candidate.by() != Actor.SYSTEM) {
-            return tree.similarTo(candidate);
-        }
-        if (candidate.kind() == PlaceKind.REGION) {
-            return Optional.empty();
-        }
-        Optional<String> own = townId(candidate, walk);
-        return tree.similarTo(candidate, stored -> {
-            Optional<String> other = townId(stored, walk);
-            return own.isEmpty() || other.isEmpty() || own.equals(other);
-        });
-    }
-
-    /** The id of the directory's town a city stands for; empty when the directory does not have it. */
-    private static Optional<String> townId(Place city, Walk walk) {
-        List<Place> path = walk.tree().path(city);
-        String country = path.getLast().code();
-        String region = path.size() > 1 && path.get(1).kind() == PlaceKind.REGION
-                ? path.get(1).code()
-                : null;
-        return country == null
-                ? Optional.empty()
-                : walk.directory().town(country, region, city.nameKey()).map(Town::id);
     }
 
     private void takeOverRegion(Place city, PlaceTree tree) {

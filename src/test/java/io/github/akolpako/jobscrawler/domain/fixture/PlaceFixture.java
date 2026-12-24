@@ -26,6 +26,7 @@ public final class PlaceFixture {
     private @Nullable String parentId;
     private @Nullable String possibleDuplicateOf;
     private Actor by = Actor.AGENT;
+    private Instant createdAt = CREATED_AT;
     private @Nullable Long version = 0L;
 
     private PlaceFixture(String id, PlaceKind kind, String name, @Nullable String code, @Nullable String parentId) {
@@ -90,12 +91,17 @@ public final class PlaceFixture {
         return this;
     }
 
+    public PlaceFixture withCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+        return this;
+    }
+
     public PlaceFixture withVersion(@Nullable Long version) {
         this.version = version;
         return this;
     }
 
     public Place build() {
-        return new Place(id, kind, name, code, parentId, possibleDuplicateOf, by, CREATED_AT, version);
+        return new Place(id, kind, name, code, parentId, possibleDuplicateOf, by, createdAt, version);
     }
 }

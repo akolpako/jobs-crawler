@@ -49,12 +49,13 @@ public final class CountrySpelling {
 
     /**
      * Words and phrases about how or in how many places one works; none may name a place. A word that is also a
-     * town ({@code Fully} in Valais, {@code Varias} in Romania) stands only inside a phrase.
+     * town ({@code Fully} in Valais, {@code Varias} in Romania) stands only inside a phrase. {@code city} is no
+     * entry: it makes a town of a country's name ({@code Mexico City}).
      */
     static final Set<String> ARRANGEMENTS = keysOf("""
             remotely full partly partial partially optional option flexible possible available working onsite
             teleworking telework telecommute telecommuting agile multiple several various different location locations
-            site sites place places city cities throughout over wide countrywide nation with
+            site sites place places cities throughout over wide countrywide nation with
             diverse diversen verschiedene verschiedenen mehrere mehreren standort standorte standorten arbeitsort
             arbeitsorte möglich möglichkeit flexibel flexibles teilweise teils mit arbeiten arbeit mobiles
             telearbeit ortsunabhängig zuhause überall ganzen gesamten

@@ -223,6 +223,11 @@ class CountrySpellingTest {
                     "Eastern Switzerland, multiple locations",
                     "Suisse romande (télétravail)",
                     "Fully, Switzerland",
+                    "Mexico City",
+                    "Mexico City, Mexico",
+                    "Panama City",
+                    "Kuwait City",
+                    "Jersey City",
                     "Various regions, Switzerland"
                 })
         void fit_townOrPartOfTheCountryBesideTheWords_namesMore(String spelling) {
@@ -262,6 +267,28 @@ class CountrySpellingTest {
                     .collect(Collectors.toMap(word -> word, CountryWithWordsOnTheArrangement::directoryCountries));
 
             assertThat(named).isEmpty();
+        }
+
+        @Test
+        void arrangements_noTownOrRegionOfTheDirectoryReadsAsACountryBecauseOfThem() {
+            Stream<String> towns = Cities.startingWith("", Set.of()).stream().flatMap(town -> town.keys().stream());
+            Stream<String> regions = Arrays.stream(Locale.getISOCountries())
+                    .flatMap(country -> Regions.of(country).stream())
+                    .flatMap(region -> region.names().stream())
+                    .flatMap(name -> PlaceKey.of(name).stream());
+
+            List<String> takenForCountries = Stream.concat(towns, regions)
+                    .filter(CountryWithWordsOnTheArrangement::hasAnArrangement)
+                    .filter(key -> CountrySpelling.fit(key, Set.of(), true) != Fit.NAMES_MORE)
+                    .distinct()
+                    .toList();
+
+            assertThat(takenForCountries).isEmpty();
+        }
+
+        private static boolean hasAnArrangement(String key) {
+            return CountrySpelling.ARRANGEMENTS.stream()
+                    .anyMatch(entry -> (" " + key + " ").contains(" " + entry + " "));
         }
 
         private static List<String> directoryCountries(String key) {

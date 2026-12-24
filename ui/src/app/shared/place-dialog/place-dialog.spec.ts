@@ -340,13 +340,13 @@ describe('PlaceDialog', () => {
       expect(host.query().text).toBe('');
     });
 
-    it('says when nothing is found that a small town needs its country', async () => {
+    it('says when nothing is found that a small town needs the towns of its country', async () => {
       await show();
 
       await type('Xyz', NOTHING_FOUND);
 
       expect(words(element.querySelector('.none-hit'))).toBe(
-        'No place “Xyz” found. A small town is found once its country is among your places.',
+        'No place “Xyz” found. A small town is found once the towns of its country are downloaded.',
       );
     });
 

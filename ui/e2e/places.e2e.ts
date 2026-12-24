@@ -113,6 +113,41 @@ async function storedPlace(
   return found[0];
 }
 
+async function callTool(
+  request: APIRequestContext,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<string> {
+  const response = await request.post(`${SERVER}/mcp`, {
+    headers: { Accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+  });
+  const { result } = await response.json();
+  expect(result.isError, result.content[0].text).toBeFalsy();
+  return result.content[0].text;
+}
+
+/**
+ * The agent finds the waiting spelling in Madrid. Spain is not a country of the user's sources, so the server stores
+ * it without a file of its towns.
+ */
+async function agentStoresSpain(request: APIRequestContext): Promise<void> {
+  const { batchId } = JSON.parse(
+    await callTool(request, 'evaluation_next_batch', { stage: 'filter', size: 1 }),
+  );
+  const madrid = [
+    { kind: 'country', code: 'ES' },
+    { kind: 'city', name: 'Madrid' },
+  ];
+  await callTool(request, 'evaluation_submit_filter', {
+    batchId,
+    places: [{ key: 'wabern bei bern', paths: [madrid] }],
+  });
+  expect((await storedPlace(request, 'Spain', 'country')).towns).toBeNull();
+}
+
+const NOT_DOWNLOADED = 'Its towns are not downloaded. Only its larger cities are found.';
+
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
@@ -407,6 +442,28 @@ test.describe('Settings, places', () => {
     await expectAccessible(page, 'app-places-page');
   });
 
+  test('offers to download the towns of a country that has none, without counting it', async ({
+    page,
+    request,
+  }) => {
+    await agentStoresSpain(request);
+    await screen.open();
+    const spain = screen.line('Spain');
+    const nav = page.getByRole('navigation', { name: 'Settings' });
+    await expect(spain.locator('.cstate')).toContainText(NOT_DOWNLOADED);
+    await expect(nav.getByRole('button', { name: /Places/ })).toContainText('3');
+    await expectAccessible(page, 'app-places-page');
+
+    await spain.getByRole('button', { name: 'Download the towns of Spain' }).press('Enter');
+
+    await expect(spain.getByRole('button', { name: 'Spain', exact: true })).toBeFocused();
+    await expect(spain.getByRole('button', { name: 'Update the towns of Spain' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(spain.locator('.cstate')).toContainText('towns');
+    expect((await storedPlace(request, 'Spain', 'country')).towns?.state).toBe('ready');
+  });
+
   test('merges a look-alike into the older place after a question', async ({ request }) => {
     await screen.open();
     await screen.duplicates.getByRole('button', { name: 'Merge into Cham, Zug' }).click();
@@ -622,6 +679,23 @@ test.describe('Settings, places', () => {
       await sent;
       await expect(page.locator('.tip-bubble')).toBeHidden();
     });
+
+    test('has a Download of the height of a touch button, without scrolling sideways', async ({
+      page,
+      request,
+    }) => {
+      await agentStoresSpain(request);
+      await screen.open();
+      const download = screen.towns().getByRole('button', { name: 'Download the towns of Spain' });
+      await download.scrollIntoViewIfNeeded();
+
+      expect((await download.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      await expect(screen.line('Spain')).toHaveScreenshot('places-townless-phone.png');
+    });
   });
 
   test.describe('on a phone', () => {
@@ -706,6 +780,14 @@ test.describe('Settings, places', () => {
         await expect(screen.dialog.getByText('Not in your places yet')).toBeVisible();
         await expect(page).toHaveScreenshot(`places-dialog-${theme}.png`, await screen.dates());
         await expectAccessible(page, 'app-place-dialog');
+      });
+
+      test('shows a country without its towns as agreed', async ({ page, request }) => {
+        await agentStoresSpain(request);
+        await screen.open();
+        await expect(screen.line('Spain').locator('.cstate')).toContainText(NOT_DOWNLOADED);
+        await expectAccessible(page, 'app-places-page');
+        await expect(screen.line('Spain')).toHaveScreenshot(`places-townless-${theme}.png`);
       });
 
       test('shows the choice and the block of No place as agreed', async ({ page }) => {

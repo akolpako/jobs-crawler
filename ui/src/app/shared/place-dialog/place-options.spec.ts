@@ -117,10 +117,20 @@ describe('addsText', () => {
 
 describe('townsText', () => {
   it('says that the towns of a new country are downloaded', () => {
-    expect([townsText(WORDS, GERMANY), townsText(WORDS, MAGENWIL)]).toEqual([
+    const options = placeOptions(TREE);
+
+    expect([townsText(WORDS, GERMANY, options), townsText(WORDS, MAGENWIL, options)]).toEqual([
       ' The towns of Germany are then downloaded, so its smaller ones are found too.',
       '',
     ]);
+  });
+
+  it('says so for a new place in a stored country without a file', () => {
+    const townless = placeOptions(TREE.map((entry) => ({ ...entry, towns: null })));
+
+    expect(townsText(WORDS, MAGENWIL, townless)).toBe(
+      ' The towns of Switzerland are then downloaded, so its smaller ones are found too.',
+    );
   });
 });
 

@@ -20,7 +20,7 @@ import { CountryGroup, PlaceLine, SpellingLine } from '../places-view';
 
 /**
  * All places by country: the line of a country heads its places (name, "country", code and where the file of its
- * towns stands, with Update or Retry), under it its places one flat list by name with their kind, the place they
+ * towns stands, with Download, Update or Retry), under it its places one flat list by name with their kind, the place they
  * stand in and the code. A click on a line asks to open it (`toggled`); the open one shows under its line what it
  * stands in, who created it, its spellings with a bin each, and Rename, Move…, Merge into… and Delete; a country
  * has Delete alone. Delete is inactive while something holds the place; a press then says what. Rename turns the
@@ -62,12 +62,14 @@ export class PlaceList {
   /** Delete of a place nothing holds. */
   readonly remove = output<void>();
   readonly removeSpelling = output<SpellingLine>();
-  /** Update or Retry of the towns of a country, by its id. */
+  /** Download, Update or Retry of the towns of a country, by its id. */
   readonly towns = output<string>();
 
   protected readonly name = signal('');
   /** The place whose Delete was pressed while something holds it: a line says what. */
   protected readonly whyNot = signal<string | null>(null);
+  /** The button of the towns pressed last: the download takes it away. */
+  private pressed: { readonly id: string; readonly button: EventTarget | null } | null = null;
 
   constructor() {
     let fields = false;
@@ -79,6 +81,21 @@ export class PlaceList {
         .querySelector<HTMLElement>(renaming ? '.edit .f' : '.is-current .open')
         ?.focus();
     });
+    afterRenderEffect(() => {
+      this.groups();
+      this.keepFocus();
+    });
+  }
+
+  /** A button that went with its state leaves the focus on the name of its country, not on the page's body. */
+  private keepFocus(): void {
+    const { pressed } = this;
+    if (!pressed || (pressed.button as Node).isConnected) return;
+    this.pressed = null;
+    if (document.activeElement !== document.body) return;
+    this.host.nativeElement
+      .querySelector<HTMLElement>(`[data-place="${pressed.id}"] .open`)
+      ?.focus();
   }
 
   protected toggle(id: string): void {
@@ -104,7 +121,8 @@ export class PlaceList {
     this.remove.emit();
   }
 
-  protected updateTowns(id: string): void {
+  protected updateTowns(id: string, event: Event): void {
+    this.pressed = { id, button: event.currentTarget };
     this.towns.emit(id);
   }
 }

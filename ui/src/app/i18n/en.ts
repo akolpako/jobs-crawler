@@ -174,7 +174,7 @@ export const en = {
       schedule:
         'When collections start on their own; evaluation starts from the chat or the play button of Evaluate. Every N hours counts from midnight. Custom takes a cron of six fields, seconds first.',
       places:
-        'The server recognises clear names itself, the agent the rest at the evaluation; correct them here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
+        'The server recognises clear names itself, the agent the rest at the evaluation; correct them here. The pencil of a spelling sets its places, a click on a place opens its spellings. The server downloads the towns of the countries your sources search; for another country, when you add a place in it or press Download.',
       proposals:
         'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
       ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at the vacancy limit of a step, and at the money limit when you set one; the last batch may go a little over it. The estimates are for 100 new vacancies and follow the switches.',
@@ -641,6 +641,7 @@ export const en = {
           `cannot be deleted: it has ${has}${used ? ` and ${used}` : ''}`,
       },
       towns: {
+        absent: 'Its towns are not downloaded. Only its larger cities are found.',
         ready: (n: number) => `${num(n)} towns`,
         readyTitle: (n: number, country: string, day: string) =>
           `${num(n)} towns of ${country} are known, downloaded ${day}`,
@@ -656,6 +657,8 @@ export const en = {
       },
       updateTownsOf: (country: string) => `Update the towns of ${country}`,
       update: 'Update',
+      downloadTownsOf: (country: string) => `Download the towns of ${country}`,
+      download: 'Download',
       renameOf: (name: string) => `Rename ${name}`,
       name: 'Name',
       code: 'Code',
@@ -1151,7 +1154,7 @@ export const en = {
       endTick: ' and ticks it.',
       endChoose: ' and chooses it.',
       notFound: (raw: string) =>
-        `No place “${raw}” found. A small town is found once its country is among your places.`,
+        `No place “${raw}” found. A small town is found once the towns of its country are downloaded.`,
       searching: 'Searching…',
       createLine: (raw: string) => `+ Create “${raw}” as a new place…`,
       createSay:

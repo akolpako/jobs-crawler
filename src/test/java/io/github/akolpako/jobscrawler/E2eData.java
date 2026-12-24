@@ -220,6 +220,7 @@ final class E2eData {
     /** As {@link #reset()}, with the vacancies, companies and places that {@code data} stores instead of the usual ones. */
     void resetWith(Runnable data) {
         empty();
+        dropOtherTowns();
         restore(SETTINGS_AS_LOADED, "settings");
         restore(CRITERIA_AS_LOADED, "criteria");
         restore(SOURCES_AS_LOADED, "sources");
@@ -283,6 +284,14 @@ final class E2eData {
     private void restore(String copy, String collection) {
         mongo.getCollection(collection)
                 .insertMany(mongo.getCollection(copy).find().into(new ArrayList<>()));
+    }
+
+    /** Drops the towns a test downloaded for another country: it has none again for the next test. */
+    private void dropOtherTowns() {
+        towns.findFiles().stream()
+                .map(TownFile::country)
+                .filter(country -> !"CH".equals(country))
+                .forEach(towns::deleteFile);
     }
 
     /**

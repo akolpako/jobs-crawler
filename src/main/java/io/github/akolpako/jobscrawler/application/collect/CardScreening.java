@@ -219,8 +219,13 @@ final class CardScreening {
         };
     }
 
+    /** Of the cards as stored now: the user may have changed what a spelling means since the step read them. */
     private Map<String, CityPlaces> placesOf(List<Vacancy> batch) {
-        return parts.places().placesOf(batch.stream().map(VacancyCity::of).toList());
+        List<String> ids = batch.stream().map(Vacancy::id).toList();
+        return parts.places()
+                .placesOf(stores.vacancies().findByIds(ids).stream()
+                        .map(VacancyCity::of)
+                        .toList());
     }
 
     private CardReply ask(

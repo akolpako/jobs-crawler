@@ -142,6 +142,8 @@ One mistake is possible: `Winterthur, Zurich, Switzerland` is read as the town W
 
 New spellings are compared when a vacancy is collected; those that wait are compared again after every start, when the towns of a country are downloaded, and at the beginning of a collection. What the agent or you decided is never changed, and a spelling whose place you took off stays without one until the agent or you mark it: until then Settings → Places lists it under Unrecognised places, beside those the agent was unsure of or found ambiguous.
 
+You can also decide that a spelling gets no place, because it names none (`Nice` cut out of `Nice to have`) or because its place does not matter to you: choose **No place** where you set the place of the spelling in Settings → Places, or send `POST /api/places/resolve` of the [REST API](api.md) with `noPlace: true`. Only you can, not the AI. Such a spelling waits for nobody any more, new vacancies with it included, until you set a place, choose Remote or take the decision off: Settings → Places lists such spellings under No place. Its vacancies keep the city the site wrote, but the evaluation does not see it, so a hard rule on the country goes by the text of the vacancy; the search for duplicates treats them as vacancies without a city.
+
 ### Places that look alike
 
 A new place with a name like that of a stored one in its country, the same or a few letters apart, is marked as possibly the same, and Settings → Places offers to merge the two. Nothing is merged by itself.
@@ -149,8 +151,6 @@ A new place with a name like that of a stored one in its country, the same or a 
 Two towns the directory knows as different are not marked: `Urdorf` in Zürich and `Aadorf` in Thurgau, or `Buchs` in Aargau and `Buchs` in St. Gallen. The mark stays when they may be one town: the directory does not know a name in the region it stands in (a misspelt one, a town in a wrong region, a village while the towns of its country are not downloaded), or one of the two stands directly in its country and has the name of the other.
 
 Marks made earlier are checked by the same rule after every start, when the towns of a country are downloaded, and at the beginning of a collection. A wrong one is taken off, or moved to another similar place that was there before. A place without a mark never gets one this way, so your "Different places" stays.
-
-You can also decide that a spelling gets no place, because it names none (`Nice` cut out of `Nice to have`) or because its place does not matter to you: choose **No place** where you set the place of the spelling in Settings → Places, or send `POST /api/places/resolve` of the [REST API](api.md) with `noPlace: true`. Only you can, not the AI. Such a spelling waits for nobody any more, new vacancies with it included, until you set a place, choose Remote or take the decision off: Settings → Places lists such spellings under No place. Its vacancies keep the city the site wrote, but the evaluation does not see it, so a hard rule on the country goes by the text of the vacancy; the search for duplicates treats them as vacancies without a city.
 
 ## Company logos
 

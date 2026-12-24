@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VacancyLocation } from '../../api/place';
-import { located, remote, unrecognised, vacancyPlace } from '../../api/place-testing';
+import { located, noPlace, remote, unrecognised, vacancyPlace } from '../../api/place-testing';
 import { PlaceMode, PlaceName } from './place';
 
 const CHAM = vacancyPlace('cham', 'Cham', 'Zug');
@@ -69,6 +69,16 @@ describe('PlaceName', () => {
     expect(text.textContent).toBe('Bern, Luzern +1');
     expect(text.getAttribute('aria-description')).toBe('Bern, Luzern, Zürich');
   });
+
+  it.each<PlaceMode>(['row', 'fact'])(
+    'shows a spelling given no place as the site wrote it, with no mark, as a %s',
+    async (mode) => {
+      const { element } = await render(noPlace('Opportunity'), mode, { link: TO_PLACES });
+
+      expect(element.textContent?.trim()).toBe('Opportunity');
+      expect(element.querySelector('a, .unrec, .tag, [aria-description]')).toBeNull();
+    },
+  );
 
   it('says Remote for a spelling meaning remote work', async () => {
     const { element } = await render(remote('Remote'));

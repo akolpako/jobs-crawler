@@ -584,7 +584,7 @@ export const en = {
       mergeInto: (name: string) => `Merge into ${name}`,
       different: 'Different places',
       unrecognised: 'Unrecognised places',
-      takenOff: 'you removed it from its place',
+      takenOff: 'you removed its marking',
       changePlaceOf: (raw: string) => `Change the place of ${raw}`,
       setPlaceOf: (raw: string) => `Set the place of ${raw}`,
       all: 'All places',
@@ -669,6 +669,9 @@ export const en = {
       spellings: 'Spellings',
       removeSpellingOf: (raw: string) => `Remove spelling ${raw}`,
       removeSpellingHint: 'Remove: its vacancies become unrecognised again',
+      vacancies,
+      takeOffNoPlace: (raw: string) => `Take the decision off ${raw}`,
+      takeOffNoPlaceHint: 'Take off: its vacancies become unrecognised again',
     },
     archive: {
       lead: 'The configuration or the whole database as one file.',
@@ -1121,6 +1124,9 @@ export const en = {
       remote: 'Remote',
       /** Words that find Remote in the place dialog, besides "remote". */
       remoteWords: [] as readonly string[],
+      noPlace: 'No place',
+      /** Why a spelling gets no place, beside the choice. */
+      noPlaceHint: 'not a place, or one that does not matter',
       unrecognized: 'unrecognized',
       unrecognizedHint:
         'Place not recognised yet: determined at the evaluation. If the agent cannot tell, set it in Settings → Places',

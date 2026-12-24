@@ -77,7 +77,7 @@
           </div>
           <div class="items">
             @for (row of rows(); track row.key) {
-              <div class="uline">
+              <div class="uline" [attr.data-key]="row.key">
                 <span
                   class="raw"
                   [class.with-example]="row.example"
@@ -94,6 +94,45 @@
                     row.places.length > 0 ? w().changePlaceOf(row.raw) : w().setPlaceOf(row.raw)
                   "
                   (click)="mark(row)"
+                />
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (noPlace().length > 0) {
+        <section class="sec" [attr.aria-label]="t().shared.place.noPlace">
+          <div class="sec-head">
+            <h3>{{ t().shared.place.noPlace }}</h3>
+            <small>{{ formats().number(noPlace().length) }}</small>
+          </div>
+          <div class="items">
+            @if (noPlaceError(); as message) {
+              <p class="notice-error" role="alert">{{ message }}</p>
+            }
+            @for (row of noPlace(); track row.key) {
+              <div class="uline with-undo" [attr.data-key]="row.key">
+                <span
+                  class="raw"
+                  [class.with-example]="row.example"
+                  [appTip]="row.example || null"
+                  [tipReach]="!!row.example"
+                  >{{ row.raw }}</span
+                >
+                <span class="uplaces why">{{ row.vacancies }}</span>
+                <app-icon-button
+                  icon="edit"
+                  [label]="w().setPlaceOf(row.raw)"
+                  [busy]="busy()"
+                  (click)="changeNoPlace(row)"
+                />
+                <app-icon-button
+                  icon="remove"
+                  [label]="w().takeOffNoPlace(row.raw)"
+                  [hint]="w().takeOffNoPlaceHint"
+                  [busy]="busy()"
+                  (click)="takeOffNoPlace(row)"
                 />
               </div>
             }
@@ -160,7 +199,7 @@
       [title]="dialogTitle()"
       [options]="dialogOptions()"
       [multi]="current.kind === 'mark'"
-      [remote]="current.kind === 'mark'"
+      [spelling]="current.kind === 'mark'"
       [add]="current.kind === 'add'"
       [beyond]="current.kind === 'mark' || current.kind === 'add'"
       [found]="foundValue()"

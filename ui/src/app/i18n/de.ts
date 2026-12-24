@@ -582,7 +582,7 @@ export const de: Catalog = {
       mergeInto: (name) => `Mit ${name} zusammenführen`,
       different: 'Verschiedene Orte',
       unrecognised: 'Nicht erkannte Orte',
-      takenOff: 'von Ihnen vom Ort entfernt',
+      takenOff: 'Zuordnung von Ihnen entfernt',
       changePlaceOf: (raw) => `Ort von ${raw} ändern`,
       setPlaceOf: (raw) => `Ort von ${raw} setzen`,
       all: 'Alle Orte',
@@ -667,6 +667,9 @@ export const de: Catalog = {
       spellings: 'Schreibweisen',
       removeSpellingOf: (raw) => `Schreibweise ${raw} entfernen`,
       removeSpellingHint: 'Entfernen: ihre Stellen sind wieder nicht erkannt',
+      vacancies,
+      takeOffNoPlace: (raw) => `Entscheidung zu ${raw} aufheben`,
+      takeOffNoPlaceHint: 'Aufheben: ihre Stellen sind wieder nicht erkannt',
     },
     archive: {
       lead: 'Die Konfiguration oder die ganze Datenbank als eine Datei.',
@@ -1098,6 +1101,9 @@ export const de: Catalog = {
       remote: 'Remote',
       /** Words that find Remote in the place dialog, besides "remote". */
       remoteWords: ['Fernarbeit', 'Homeoffice'],
+      noPlace: 'Kein Ort',
+      /** Why a spelling gets no place, beside the choice. */
+      noPlaceHint: 'kein Ort oder einer, der keine Rolle spielt',
       unrecognized: 'nicht erkannt',
       unrecognizedHint:
         'Ort noch nicht erkannt: wird bei der Bewertung bestimmt. Gelingt das dem Agenten nicht, legen Sie ihn in Einstellungen → Orte fest',

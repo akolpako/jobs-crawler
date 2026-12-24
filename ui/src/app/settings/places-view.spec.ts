@@ -9,6 +9,7 @@ import {
   lineOf,
   mergeTargets,
   moveTargets,
+  noPlaceRows,
   placeLines,
   townsLine,
   unrecognisedRows,
@@ -219,6 +220,36 @@ describe('duplicatePairs', () => {
   });
 });
 
+describe('noPlaceRows', () => {
+  it.each([
+    ['en', '12 vacancies', '1 vacancy'],
+    ['de', '12 Stellen', '1 Stelle'],
+    ['ru', '12 вакансий', '1 вакансия'],
+  ] as const)('counts the vacancies of a spelling: %s', (language, many, one) => {
+    const rows = noPlaceRows(CATALOGS[language].settings.places, [
+      waiting('Opportunity', 12, 'no_place'),
+      waiting('Nice', 1, 'no_place'),
+    ]);
+
+    expect(rows.map((row) => [row.raw, row.vacancies])).toEqual([
+      ['Opportunity', many],
+      ['Nice', one],
+    ]);
+  });
+
+  it('gives the example of a spelling, and none without vacancies', () => {
+    const rows = noPlaceRows(WORDS.w, [
+      waiting('Opportunity', 1, 'no_place'),
+      waiting('Nice', 0, 'no_place'),
+    ]);
+
+    expect(rows.map((row) => row.example)).toEqual([
+      'For example: Senior Java Consultant, Tannwald IT Services AG',
+      '',
+    ]);
+  });
+});
+
 describe('unrecognisedRows', () => {
   it('shows a spelling with an example, not set', () => {
     expect(unrecognisedRows(WORDS.w, [waiting('Buchs', 1, 'ambiguous')], {}, TREE)).toEqual([
@@ -235,9 +266,9 @@ describe('unrecognisedRows', () => {
   });
 
   it.each([
-    ['en', 'you removed it from its place'],
-    ['ru', 'вы убрали его из места'],
-    ['de', 'von Ihnen vom Ort entfernt'],
+    ['en', 'you removed its marking'],
+    ['ru', 'вы сняли отметку'],
+    ['de', 'Zuordnung von Ihnen entfernt'],
   ] as const)('says why a spelling the user took off is listed: %s', (language, reason) => {
     const takenOff = {
       ...waiting('Buchs', 1),

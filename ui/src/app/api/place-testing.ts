@@ -18,17 +18,22 @@ export function vacancyPlace(id: string, name: string, region: string | null = n
 
 /** A city the site wrote as `city`, standing for `places`. */
 export function located(city: string, ...places: VacancyPlace[]): VacancyLocation {
-  return { city, places, remoteSpelling: null };
+  return { city, places, remoteSpelling: null, noPlaceSpelling: null };
 }
 
 /** A city whose spelling is not recognised yet, or none at all. */
 export function unrecognised(city: string | null): VacancyLocation {
-  return { city, places: [], remoteSpelling: null };
+  return { city, places: [], remoteSpelling: null, noPlaceSpelling: null };
 }
 
 /** A city whose spelling means remote work; its key is the spelling in lower case. */
 export function remote(city: string): VacancyLocation {
-  return { city, places: [], remoteSpelling: city.toLowerCase() };
+  return { city, places: [], remoteSpelling: city.toLowerCase(), noPlaceSpelling: null };
+}
+
+/** A city whose spelling the user gave no place; its key is the spelling in lower case. */
+export function noPlace(city: string): VacancyLocation {
+  return { city, places: [], remoteSpelling: null, noPlaceSpelling: city.toLowerCase() };
 }
 
 /** A place made by the agent; a city unless `overrides` say otherwise. */
@@ -184,7 +189,11 @@ export const GERMANY: FoundPlace = {
 };
 
 /** A spelling waiting for the user, with its vacancies and an example. */
-export function waiting(raw: string, vacancies: number, state: Spelling['state'] = 'unsure'): SpellingCount {
+export function waiting(
+  raw: string,
+  vacancies: number,
+  state: Spelling['state'] = 'unsure',
+): SpellingCount {
   return {
     spelling: spelling(raw, [], { state }),
     vacancies,

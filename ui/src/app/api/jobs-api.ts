@@ -672,7 +672,12 @@ export class JobsApi {
     return httpResource<SpellingCount[]>(() => '/api/places/unresolved', { defaultValue: [] });
   }
 
-  /** Marks a spelling; its vacancies get the places at once. */
+  /** The spellings the user decided to give no place. */
+  noPlaceSpellings() {
+    return httpResource<SpellingCount[]>(() => '/api/places/no-place', { defaultValue: [] });
+  }
+
+  /** Marks a spelling: its vacancies get the places, remote work or no place at once. */
   markSpelling(mark: SpellingMark): Promise<Spelling> {
     return firstValueFrom(this.http.post<Spelling>('/api/places/resolve', mark));
   }

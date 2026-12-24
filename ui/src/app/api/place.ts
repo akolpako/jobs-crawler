@@ -7,7 +7,10 @@ export type PlaceKind = Schemas['PlaceKind'];
 export type VacancyPlace = Schemas['VacancyPlaceBody'];
 
 /** Where a vacancy is: its city as the site wrote it and what that stands for. */
-export type VacancyLocation = Pick<Schemas['VacancySummaryResponse'], 'city' | 'places' | 'remoteSpelling'>;
+export type VacancyLocation = Pick<
+  Schemas['VacancySummaryResponse'],
+  'city' | 'places' | 'remoteSpelling' | 'noPlaceSpelling'
+>;
 
 /** A place as stored. */
 export type Place = Schemas['PlaceResponse'];
@@ -48,10 +51,11 @@ export type FoundStep = Schemas['StepBody'];
 /** A step of a path `POST /api/places` stores: one the user chose, or one of a found place as the server gave it. */
 export type PathStep = PlaceStep | FoundStep;
 
-/** What `POST /api/places/resolve` takes: the places of a spelling, each a path, or remote work. */
+/** What `POST /api/places/resolve` takes: the places of a spelling, each a path, remote work, or no place. */
 export type SpellingMark = Narrows<
   | { readonly key: string; readonly paths: readonly (readonly PlaceStep[])[] }
-  | { readonly key: string; readonly remote: true },
+  | { readonly key: string; readonly remote: true }
+  | { readonly key: string; readonly noPlace: true },
   Schemas['ResolveRequest']
 >;
 

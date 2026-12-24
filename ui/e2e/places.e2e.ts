@@ -11,6 +11,7 @@ interface StoredPlace {
 class PlacesScreen {
   readonly duplicates: Locator;
   readonly unrecognised: Locator;
+  readonly noPlace: Locator;
   readonly tree: Locator;
   readonly detail: Locator;
   readonly dialog: Locator;
@@ -19,6 +20,7 @@ class PlacesScreen {
   constructor(readonly page: Page) {
     this.duplicates = page.locator('section[aria-label="Possible duplicate places"]');
     this.unrecognised = page.locator('section[aria-label="Unrecognised places"]');
+    this.noPlace = page.locator('section[aria-label="No place"]');
     this.tree = page.locator('section[aria-label="All places"]');
     this.detail = page.locator('.pdetail');
     this.dialog = page.getByRole('dialog');
@@ -51,6 +53,19 @@ class PlacesScreen {
 
   row(spelling: string): Locator {
     return this.unrecognised.locator('.uline').filter({ hasText: spelling });
+  }
+
+  noPlaceRow(spelling: string): Locator {
+    return this.noPlace.locator('.uline').filter({ hasText: spelling });
+  }
+
+  /** Decides in the dialog that an unrecognised spelling gets no place. */
+  async giveNoPlace(spelling: string): Promise<void> {
+    await this.row(spelling).getByRole('button').click();
+    await this.option(/^No place/).click();
+    await this.dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(this.dialog).toHaveCount(0);
+    await expect(this.noPlaceRow(spelling)).toBeVisible();
   }
 
   option(name: string | RegExp): Locator {
@@ -197,6 +212,99 @@ test.describe('Settings, places', () => {
     await expect(screen.row('Buchs').locator('.uplaces')).toHaveText('Remote');
     const unresolved = await (await request.get(`${SERVER}/api/places/unresolved`)).json();
     expect(unresolved).toHaveLength(1);
+  });
+
+  test('gives a spelling no place: it leaves the list and the counts and is found under No place', async ({
+    page,
+    request,
+  }) => {
+    await screen.open();
+    await expect(screen.noPlace).toHaveCount(0);
+    await screen.row('Buchs').getByRole('button').click();
+    await screen.option(/^Bern/).click();
+    await screen.option(/^No place/).click();
+    await expect(screen.option(/^Bern/)).toHaveAttribute('aria-selected', 'false');
+    await screen.option('Remote').click();
+    await expect(screen.option(/^No place/)).toHaveAttribute('aria-selected', 'false');
+    await screen.option(/^No place/).click();
+    await expect(screen.option('Remote')).toHaveAttribute('aria-selected', 'false');
+    await screen.dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(screen.unrecognised.locator('.raw')).toHaveText(['Zürich und/oder Mägenwil']);
+    await expect(screen.noPlaceRow('Buchs').locator('.uplaces')).toHaveText('1 vacancy');
+    await expect(screen.noPlaceRow('Buchs').locator('.raw')).toHaveAttribute(
+      'aria-description',
+      'For example: Java Developer, Rheintal Mechatronik AG',
+    );
+    await expect(screen.row('Zürich und/oder Mägenwil').getByRole('button')).toBeFocused();
+    await expect(
+      page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /Places/ }),
+    ).toContainText('2');
+    const decided = await (await request.get(`${SERVER}/api/places/no-place`)).json();
+    expect(decided.map((entry: { spelling: { raw: string } }) => entry.spelling.raw)).toEqual([
+      'Buchs',
+    ]);
+
+    await page.locator('app-rail').getByRole('link', { name: 'Digest' }).click();
+    await expect(page.locator('app-attention li', { hasText: 'unrecognised' })).toContainText(
+      '1 unrecognised place, 1 possible duplicate place.',
+    );
+  });
+
+  test('sets the place of a spelling that was given none', async () => {
+    await screen.open();
+    await screen.giveNoPlace('Buchs');
+
+    await screen.noPlaceRow('Buchs').getByRole('button', { name: 'Set the place' }).click();
+    await expect(screen.option(/^No place/)).toHaveAttribute('aria-selected', 'true');
+    await screen.option(/^Bern/).click();
+    await expect(screen.option(/^No place/)).toHaveAttribute('aria-selected', 'false');
+    await screen.dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(screen.noPlace).toHaveCount(0);
+    await screen.show('Bern');
+    await expect(screen.detail.locator('.raw').filter({ hasText: 'Buchs' })).toHaveCount(1);
+  });
+
+  test('takes the decision off by keyboard: the spelling is unrecognised again', async ({
+    page,
+  }) => {
+    await screen.open();
+    await screen.giveNoPlace('Buchs');
+
+    await screen.noPlaceRow('Buchs').getByRole('button', { name: 'Set the place' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      screen.noPlace.getByRole('button', { name: 'Take the decision off Buchs' }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(screen.noPlace).toHaveCount(0);
+    await expect(screen.row('Buchs')).toBeVisible();
+    await expect(screen.row('Buchs').getByRole('button')).toBeFocused();
+    await expect(
+      page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /Places/ }),
+    ).toContainText('3');
+  });
+
+  test('says why a decision was refused and keeps the dialog and the row', async ({ page }) => {
+    await page.route('**/api/places/resolve', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ status: 409, detail: 'The spelling was changed meanwhile.' }),
+      }),
+    );
+    await screen.open();
+    await screen.row('Buchs').getByRole('button').click();
+    await screen.option(/^No place/).click();
+    await screen.dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(screen.dialog).toContainText('The spelling was changed meanwhile.');
+    await expect(screen.option(/^No place/)).toHaveAttribute('aria-selected', 'true');
+    await screen.dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(screen.row('Buchs')).toBeVisible();
+    await expect(screen.noPlace).toHaveCount(0);
   });
 
   test('adds a city the server knows by another name, opens it and deletes it after a question', async ({
@@ -426,7 +534,7 @@ test.describe('Settings, places', () => {
     const bern = await storedPlace(request, 'Bern');
     expect(bern.spellings.map((spelling) => spelling.raw)).not.toContain('Stadt Bern');
     await expect(screen.row('Stadt Bern').locator('.uplaces')).toHaveText(
-      'you removed it from its place',
+      'you removed its marking',
     );
 
     await screen.row('Stadt Bern').getByRole('button').click();
@@ -533,6 +641,19 @@ test.describe('Settings, places', () => {
       });
     });
 
+    test('shows the spellings given no place without scrolling sideways', async ({ page }) => {
+      await screen.open();
+      await screen.giveNoPlace('Buchs');
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      await expectAccessible(page, 'app-places-page');
+      await page.mouse.move(0, 0);
+      await expect(screen.noPlace).toHaveScreenshot('places-no-place-phone.png');
+    });
+
     test('names the sources of the places at the end of the page', async ({ page }) => {
       await screen.open();
       const credits = page.locator('app-places-page .credits');
@@ -585,6 +706,20 @@ test.describe('Settings, places', () => {
         await expect(screen.dialog.getByText('Not in your places yet')).toBeVisible();
         await expect(page).toHaveScreenshot(`places-dialog-${theme}.png`, await screen.dates());
         await expectAccessible(page, 'app-place-dialog');
+      });
+
+      test('shows the choice and the block of No place as agreed', async ({ page }) => {
+        await screen.open();
+        await screen.row('Buchs').getByRole('button').click();
+        await screen.option(/^No place/).click();
+        await expectAccessible(page, 'app-place-dialog');
+        await expect(screen.dialog).toHaveScreenshot(`places-dialog-no-place-${theme}.png`);
+        await screen.dialog.getByRole('button', { name: 'Save' }).click();
+
+        await expect(screen.noPlaceRow('Buchs')).toBeVisible();
+        await expectAccessible(page, 'app-places-page');
+        await page.mouse.move(0, 0);
+        await expect(screen.noPlace).toHaveScreenshot(`places-no-place-${theme}.png`);
       });
     });
   }

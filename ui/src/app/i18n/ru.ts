@@ -585,7 +585,7 @@ export const ru: Catalog = {
       mergeInto: (name) => `Объединить с ${name}`,
       different: 'Разные места',
       unrecognised: 'Нераспознанные места',
-      takenOff: 'вы убрали его из места',
+      takenOff: 'вы сняли отметку',
       changePlaceOf: (raw) => `Изменить место для ${raw}`,
       setPlaceOf: (raw) => `Задать место для ${raw}`,
       all: 'Все места',
@@ -670,6 +670,9 @@ export const ru: Catalog = {
       spellings: 'Написания',
       removeSpellingOf: (raw) => `Убрать написание ${raw}`,
       removeSpellingHint: 'Убрать: его вакансии снова станут нераспознанными',
+      vacancies: (count) => n(count, 'вакансия', 'вакансии', 'вакансий'),
+      takeOffNoPlace: (raw) => `Снять решение для ${raw}`,
+      takeOffNoPlaceHint: 'Снять: его вакансии снова станут нераспознанными',
     },
     archive: {
       lead: 'Конфигурация или вся база одним файлом.',
@@ -1093,6 +1096,9 @@ export const ru: Catalog = {
       remote: 'Удалённо',
       /** Words that find Remote in the place dialog, besides "remote". */
       remoteWords: ['удалённо', 'удалёнка'],
+      noPlace: 'Без места',
+      /** Why a spelling gets no place, beside the choice. */
+      noPlaceHint: 'это не место или оно не важно',
       unrecognized: 'не распознано',
       unrecognizedHint:
         'Место ещё не распознано: определится при оценке. Если агент не сможет, задайте его в Настройках → Места',

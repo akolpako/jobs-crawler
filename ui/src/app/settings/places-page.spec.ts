@@ -54,10 +54,12 @@ describe('PlacesPage', () => {
   async function open(
     places: Places = PLACES,
     unresolved: SpellingCount[] = WAITING,
+    noPlace: SpellingCount[] = [],
   ): Promise<void> {
     start();
     http.expectOne('/api/places').flush(places);
     http.expectOne('/api/places/unresolved').flush(unresolved);
+    http.expectOne('/api/places/no-place').flush(noPlace);
     await settle();
   }
 
@@ -184,8 +186,8 @@ describe('PlacesPage', () => {
     await fixture.whenStable();
   }
 
-  function rows(): string[][] {
-    return [...section('Unrecognised places').querySelectorAll('.uline')].map((row) => [
+  function rows(name = 'Unrecognised places'): string[][] {
+    return [...section(name).querySelectorAll('.uline')].map((row) => [
       words(row.querySelector('.raw')),
       words(row.querySelector('.uplaces')),
       row.querySelector('button')?.getAttribute('aria-label') ?? '',
@@ -216,6 +218,11 @@ describe('PlacesPage', () => {
       expect(words(element.querySelector('.note'))).toBe('Loading…');
 
       http.expectOne('/api/places/unresolved').flush(WAITING);
+      await turn();
+
+      expect(element.querySelectorAll('section')).toHaveLength(0);
+
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(element.querySelectorAll('section').length).toBeGreaterThan(0);
@@ -231,6 +238,7 @@ describe('PlacesPage', () => {
       http.expectOne('/api/places').flush(PLACES);
       await turn();
       http.expectOne('/api/places/unresolved').flush(WAITING);
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(scrolled).toEqual([element.querySelector('.prow[data-place=winterthur]')]);
@@ -376,6 +384,7 @@ describe('PlacesPage', () => {
       start();
       flushProblem(http.expectOne('/api/places'), 404, 'No places here');
       http.expectOne('/api/places/unresolved').flush([]);
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(words(element.querySelector('[role=alert] .text'))).toBe('No places here');
@@ -386,6 +395,7 @@ describe('PlacesPage', () => {
       start();
       http.expectOne('/api/places').error(new ProgressEvent('error'));
       http.expectOne('/api/places/unresolved').flush([]);
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(words(element.querySelector('[role=alert] .text'))).toBe(
@@ -400,6 +410,7 @@ describe('PlacesPage', () => {
       fixture.componentRef.setInput('place', 'zurich');
       http.expectOne('/api/places').flush(PLACES);
       http.expectOne('/api/places/unresolved').flush(WAITING);
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(words(element.querySelector('.prow.is-current .open'))).toBe('Zürich');
@@ -411,6 +422,7 @@ describe('PlacesPage', () => {
       fixture.componentRef.setInput('place', 'zh');
       http.expectOne('/api/places').flush(PLACES);
       http.expectOne('/api/places/unresolved').flush(WAITING);
+      http.expectOne('/api/places/no-place').flush([]);
       await settle();
 
       expect(element.querySelector('.prow.is-current')?.getAttribute('data-place')).toBe('zurich');
@@ -610,6 +622,166 @@ describe('PlacesPage', () => {
 
       expect(element.querySelector('dialog')).toBeNull();
       expect(rows()[1][1]).toBe('');
+    });
+  });
+
+  describe('a spelling given no place', () => {
+    const NICE = waiting('Nice', 3, 'no_place');
+    const OPPORTUNITY = waiting('Opportunity', 1, 'no_place');
+    const buchsDecided = waiting('Buchs', 1, 'no_place');
+
+    /** Answers the reads that follow a spelling that left its list. */
+    async function rereadSpellings(
+      unresolved: SpellingCount[],
+      noPlace: SpellingCount[],
+    ): Promise<void> {
+      await turn();
+      http.expectOne('/api/places/unresolved').flush(unresolved);
+      http.expectOne('/api/places/no-place').flush(noPlace);
+      await reread();
+    }
+
+    function sections(): (string | null)[] {
+      return [...element.querySelectorAll('section')].map((it) => it.getAttribute('aria-label'));
+    }
+
+    async function decideOnBuchs(): Promise<void> {
+      await click(button('Set the place of Buchs'));
+      await click(option('No place'));
+      await send(button('Save', dialog()));
+      const request = http.expectOne('/api/places/resolve');
+      expect(request.request.body).toEqual({ key: 'buchs', noPlace: true });
+      request.flush(spelling('Buchs', [], { state: 'no_place', by: 'user' }));
+    }
+
+    it('has no block while there is none', async () => {
+      await open();
+
+      expect(sections()).not.toContain('No place');
+    });
+
+    it('is listed with its vacancies and an example', async () => {
+      await open(PLACES, WAITING, [NICE, OPPORTUNITY]);
+
+      expect(rows('No place')).toEqual([
+        ['Nice', '3 vacancies', 'Set the place of Nice'],
+        ['Opportunity', '1 vacancy', 'Set the place of Opportunity'],
+      ]);
+      expect(section('No place').querySelector('.raw')?.getAttribute('aria-description')).toBe(
+        'For example: Senior Java Consultant, Tannwald IT Services AG',
+      );
+    });
+
+    it('is listed when nothing else is', async () => {
+      await open(NOTHING, [], [NICE]);
+
+      expect(rows('No place')).toHaveLength(1);
+    });
+
+    it('leaves the unrecognised ones at once, the focus on the next of them', async () => {
+      await open();
+      button('Set the place of Buchs').focus();
+
+      await decideOnBuchs();
+      await turn();
+
+      expect(rows().map((row) => row[0])).toEqual(['Zürich und/oder Mägenwil']);
+      expect(rows('No place')).toEqual([['Buchs', '1 vacancy', 'Set the place of Buchs']]);
+      expect(document.activeElement).toBe(button('Set the place of Zürich und/oder Mägenwil'));
+      await rereadSpellings([WAITING[0]], [buchsDecided]);
+      expect(counts().slice(1, 3)).toEqual([
+        ['Unrecognised places', '1'],
+        ['No place', '1'],
+      ]);
+    });
+
+    it('takes the focus along when it was the last unrecognised one', async () => {
+      await open(PLACES, [WAITING[1]]);
+      button('Set the place of Buchs').focus();
+
+      await decideOnBuchs();
+      await rereadSpellings([], [buchsDecided]);
+
+      expect(sections()).not.toContain('Unrecognised places');
+      expect(document.activeElement).toBe(button('Set the place of Buchs', section('No place')));
+    });
+
+    it('stays unrecognised when the server refuses, and the dialog says why', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('No place'));
+
+      await send(button('Save', dialog()));
+      flushProblem(http.expectOne('/api/places/resolve'), 400, 'No spelling buchs');
+      await reread();
+
+      expect(words(dialog().querySelector('[role=alert]'))).toBe('No spelling buchs');
+      expect(option('No place').getAttribute('aria-selected')).toBe('true');
+      expect(rows()).toHaveLength(2);
+    });
+
+    it('opens the dialog with No place ticked and leaves the block once it gets a place', async () => {
+      await open(PLACES, WAITING, [NICE, OPPORTUNITY]);
+      button('Set the place of Nice').focus();
+      await click(button('Set the place of Nice'));
+      const ticked = [...dialog().querySelectorAll('[role=option][aria-selected=true]')].map(words);
+
+      await click(option('Bern'));
+      await send(button('Save', dialog()));
+      const request = http.expectOne('/api/places/resolve');
+      request.flush(spelling('Nice', ['bern'], { by: 'user' }));
+      await rereadSpellings(WAITING, [OPPORTUNITY]);
+
+      expect(ticked).toEqual([expect.stringContaining('No place')]);
+      expect(request.request.body).toEqual({ key: 'nice', paths: [[{ id: 'bern' }]] });
+      expect(rows()).toHaveLength(2);
+      expect(rows('No place').map((row) => row[0])).toEqual(['Opportunity']);
+      expect(document.activeElement).toBe(button('Set the place of Opportunity'));
+    });
+
+    it('closes the block with its last spelling set to Remote, the focus on Add a place', async () => {
+      await open(PLACES, WAITING, [NICE]);
+      button('Set the place of Nice').focus();
+      await click(button('Set the place of Nice'));
+
+      await click(option('Remote'));
+      await send(button('Save', dialog()));
+      const request = http.expectOne('/api/places/resolve');
+      request.flush(spelling('Nice', [], { state: 'remote', by: 'user' }));
+      await rereadSpellings(WAITING, []);
+
+      expect(request.request.body).toEqual({ key: 'nice', remote: true });
+      expect(sections()).not.toContain('No place');
+      expect(document.activeElement).toBe(element.querySelector('.add'));
+    });
+
+    it('is unrecognised again without a question once the decision is taken off', async () => {
+      const nice = spelling('Nice', [], { state: 'pending', by: 'user' });
+      await open(PLACES, WAITING, [NICE]);
+      button('Take the decision off Nice').focus();
+
+      await send(button('Take the decision off Nice'));
+      const request = http.expectOne('/api/place-aliases/nice');
+      expect(request.request.method).toBe('DELETE');
+      request.flush(nice);
+      await turn();
+
+      expect(sections()).not.toContain('No place');
+      expect(rows()[2]).toEqual(['Nice', 'you removed its marking', 'Set the place of Nice']);
+      expect(document.activeElement).toBe(button('Set the place of Nice'));
+      await rereadSpellings([{ ...NICE, spelling: nice }, ...WAITING], []);
+      expect(rows()).toHaveLength(3);
+    });
+
+    it('stays in the block when the decision cannot be taken off, which says why', async () => {
+      await open(PLACES, WAITING, [NICE]);
+
+      await send(button('Take the decision off Nice'));
+      flushProblem(http.expectOne('/api/place-aliases/nice'), 400, 'No spelling nice');
+      await reread();
+
+      expect(words(section('No place').querySelector('[role=alert]'))).toBe('No spelling nice');
+      expect(rows('No place')).toHaveLength(1);
     });
   });
 
@@ -840,7 +1012,7 @@ describe('PlacesPage', () => {
 
       expect(rows()[2]).toEqual([
         '8005 Zürich',
-        'you removed it from its place',
+        'you removed its marking',
         'Set the place of 8005 Zürich',
       ]);
     });
@@ -900,7 +1072,7 @@ describe('PlacesPage', () => {
       expect(rows().map((row) => row.slice(0, 2))).toEqual([
         ['Zürich und/oder Mägenwil', ''],
         ['Buchs', 'Zürich'],
-        ['8005 Zürich', 'you removed it from its place'],
+        ['8005 Zürich', 'you removed its marking'],
       ]);
     });
 
@@ -1037,6 +1209,7 @@ describe('PlacesPage', () => {
 
       expect(said).toBe('Downloading its towns… Until then only its larger cities are found.');
       http.expectNone('/api/places');
+      http.expectNone('/api/places/no-place');
     });
 
     it('say why they failed and offer Retry', async () => {
@@ -1067,12 +1240,14 @@ describe('PlacesPage', () => {
     start();
     http.expectOne('/api/places').flush(PLACES);
     http.expectOne('/api/places/unresolved').flush(null, { status: 503, statusText: 'Down' });
+    http.expectOne('/api/places/no-place').flush([]);
     await settle();
 
     element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
     TestBed.tick();
     http.expectOne('/api/places/unresolved').flush(WAITING);
     http.expectNone('/api/places');
+    http.expectNone('/api/places/no-place');
     await settle();
 
     expect(element.querySelector('app-load-problem')).toBeNull();

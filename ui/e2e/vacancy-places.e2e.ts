@@ -32,6 +32,28 @@ test.describe('Places of a vacancy', () => {
     await expect(page.locator('app-fact-grid .tag')).toHaveText('unrecognized');
   });
 
+  test('shows a spelling given no place as the site wrote it, with no mark and no link', async ({
+    page,
+    request,
+  }) => {
+    const unresolved = await (await request.get(`${SERVER}/api/places/unresolved`)).json();
+    const { key } = unresolved.find(
+      (entry: { spelling: { raw: string } }) => entry.spelling.raw === 'Buchs',
+    ).spelling;
+    const decided = await request.post(`${SERVER}/api/places/resolve`, {
+      data: { key, noPlace: true },
+    });
+    expect(decided.ok()).toBe(true);
+
+    await page.goto(`/vacancy/${await vacancyIn(request, 'Buchs')}`);
+
+    const place = page.locator('app-fact-grid app-place');
+    await expect(place).toHaveText('Buchs');
+    await expect(place.locator('.unrec, .tag, a, [aria-description]')).toHaveCount(0);
+    await expect(page.locator('.pane-head p')).toHaveText('Rheintal Mechatronik AG, Buchs');
+    await expectAccessible(page, 'app-vacancy-page');
+  });
+
   test('passes the accessibility checks with a remote place', async ({ page, request }) => {
     await page.goto(`/vacancy/${await vacancyIn(request, 'Remote')}`);
     await expect(page.locator('app-fact-grid app-place')).toHaveText('Remote');

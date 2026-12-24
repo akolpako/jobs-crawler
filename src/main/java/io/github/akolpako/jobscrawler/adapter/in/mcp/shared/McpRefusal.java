@@ -35,7 +35,15 @@ public enum McpRefusal implements MessageKey {
     UNKNOWN_KEY,
     ISO_INSTANT,
     REJECTION_NEEDS_REASON,
-    STATUS;
+    STATUS,
+    VERDICTS_REFUSED,
+    VERDICTS_REFUSED_RECORD,
+    NO_VERDICT_STORED,
+    VERDICTS_PARTLY_STORED,
+    SEND_VERDICTS_AGAIN,
+    SEND_UNSTORED_VERDICTS,
+    SEND_REFUSED_PLACES_ALONE,
+    NONE;
 
     @Override
     public String key() {

@@ -31,6 +31,9 @@ record PlaceOutcomeView(
             case SpellingOutcome.NotHeld notHeld ->
                 new PlaceOutcomeView(
                         notHeld.key(), null, List.of(), "Not a spelling of this batch, or its lease ran out");
+            case SpellingOutcome.AlreadyAnswered answered ->
+                new PlaceOutcomeView(
+                        answered.key(), null, List.of(), "Already answered and stored: nothing more to send for it");
         };
     }
 }

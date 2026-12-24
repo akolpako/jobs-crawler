@@ -23,7 +23,7 @@ Repeat up to 3 times, then stop:
 3. Judge every vacancy of the batch against `criteria.hardRules` by the guide.
 4. Answer every entry of `places` by the guide. A batch may hold places and no vacancies.
 5. Submit one verdict per vacancy with `evaluation_submit_filter` and the `batchId`, and the answers on places in `places` of the same call. A batch with places alone is submitted with `places` only. A large batch may go in two calls; `pending` in the answer tells how many vacancies still have no verdict. An entry of `places` in the answer with `refused` was dropped: fix it and send it again in the next call if the reason says how, otherwise leave it.
-6. If a submission is refused because a verdict's `role` is not the role of the vacancy with its `vacancyId`: re-read the vacancy with that id in the batch, judge it again, fix the verdict and send the call again. Name what you fixed in `problems` of the answer (vacancy id and what changed).
+6. If a submission is refused because a verdict's `role` is not the role of the vacancy with its `vacancyId`: re-read the vacancy with that id in the batch, judge it again, fix the verdict and send the verdicts again. If the refusal tells what became of the places, do not send a stored one again; add to that call each refused one you can fix. Name what you fixed in `problems` of the answer (vacancy id and what changed).
 7. If a submission is refused because the lease ran out or the criteria changed, drop the batch and go to 1.
 
 ## Answer

@@ -35,12 +35,23 @@ public sealed interface SpellingOutcome {
     }
 
     /**
-     * The answer was dropped whatever it says: the batch does not hold the spelling, since its lease ran out or the
-     * user marked it meanwhile.
+     * The answer was dropped whatever it says: the batch does not hold the spelling, which still waits, since its
+     * lease ran out or it is of another batch.
      */
     record NotHeld(String key) implements SpellingOutcome {
 
         public NotHeld {
+            Objects.requireNonNull(key, "key");
+        }
+    }
+
+    /**
+     * The answer was dropped: the spelling has the answer of an agent stored already, from an earlier call or another
+     * batch. Nothing more is needed for it.
+     */
+    record AlreadyAnswered(String key) implements SpellingOutcome {
+
+        public AlreadyAnswered {
             Objects.requireNonNull(key, "key");
         }
     }

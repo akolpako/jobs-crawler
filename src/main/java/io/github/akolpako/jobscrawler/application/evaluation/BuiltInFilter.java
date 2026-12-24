@@ -433,7 +433,8 @@ final class BuiltInFilter {
             for (SpellingOutcome outcome : outcomes) {
                 String key = outcome.key();
                 switch (outcome) {
-                    case SpellingOutcome.Marked _, SpellingOutcome.NotHeld _ -> settled.add(key);
+                    case SpellingOutcome.Marked _, SpellingOutcome.NotHeld _, SpellingOutcome.AlreadyAnswered _ ->
+                        settled.add(key);
                     case SpellingOutcome.Refused refused -> {
                         if (!settled.contains(key)) {
                             reasons.putIfAbsent(key, refused.reason());

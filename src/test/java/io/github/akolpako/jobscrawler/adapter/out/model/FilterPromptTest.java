@@ -48,9 +48,12 @@ class FilterPromptTest {
                 new SpellingBatch(List.of(), List.of()),
                 LocatedVacanciesFixture.located());
 
-        assertThat(FilterPrompt.batch(batch, JsonMapper.builder().build())).contains("""
+        String sent = FilterPrompt.batch(batch, JsonMapper.builder().build());
+
+        assertThat(sent).contains("""
                         "city":"Köniz","places":[{"country":"CH","region":"CH-BE","city":"Köniz"}],"postedAt":""", """
                         "city":"Remote","remote":true,"postedAt":""", """
                         "city":"Atlantis","postedAt":""");
+        assertThat(sent).contains("v-no-place").doesNotContain("Opportunity", "opportunity");
     }
 }

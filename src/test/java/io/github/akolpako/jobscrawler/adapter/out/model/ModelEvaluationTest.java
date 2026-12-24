@@ -48,6 +48,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
@@ -485,6 +486,10 @@ class ModelEvaluationTest {
                 new ClaimAnswer("1", "a junior role", "Junior", ClaimAnswer.Breaks.YES);
 
         private RejectionCheckCall checkCall(List<ModelCorrection> corrections) {
+            return checkCall(corrections, Map.of());
+        }
+
+        private RejectionCheckCall checkCall(List<ModelCorrection> corrections, Map<String, CityPlaces> located) {
             Batch withTwoVacancies = new Batch(
                     BATCH.id(),
                     BATCH.stage(),
@@ -493,7 +498,7 @@ class ModelEvaluationTest {
                     List.of(EXAMPLE, VACANCY),
                     List.of(),
                     BATCH.places(),
-                    Map.of());
+                    located);
             return new RejectionCheckCall(
                     new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, true),
                     GUIDE,
@@ -536,6 +541,16 @@ class ModelEvaluationTest {
                                "rule": {"label": "Level", "fail": "Junior, Mid", "unclear": null,
                                  "pass": "Senior, Lead, Staff, Principal"},
                                "quote": "Java and Spring"}]}"""));
+        }
+
+        @Test
+        void checkRejections_cityThatGetsNoPlace_isNotSent() {
+            evaluation.checkRejections(checkCall(List.of(), Map.of("v1", new CityPlaces.NoPlace("bern"))));
+
+            assertThat(client.request().turns().getFirst().text())
+                    .contains("\"id\":\"v1\"")
+                    .contains("\"city\":null")
+                    .doesNotContain("Bern");
         }
 
         @Test

@@ -28,9 +28,12 @@ class CardPromptTest {
                 LocatedVacanciesFixture.located(),
                 List.of());
 
-        assertThat(CardPrompt.cards(call, JsonMapper.builder().build())).contains("""
+        String sent = CardPrompt.cards(call, JsonMapper.builder().build());
+
+        assertThat(sent).contains("""
                         "city":"Köniz","places":[{"country":"CH","region":"CH-BE","city":"Köniz"}],"postedAt":""", """
                         "city":"Remote","remote":true,"postedAt":""", """
                         "city":"Atlantis","postedAt":""");
+        assertThat(sent).contains("v-no-place").doesNotContain("Opportunity", "opportunity");
     }
 }

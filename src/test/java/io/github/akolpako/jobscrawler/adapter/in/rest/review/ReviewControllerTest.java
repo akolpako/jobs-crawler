@@ -294,6 +294,44 @@ class ReviewControllerTest {
     }
 
     @Test
+    void review_pairInCitiesThatGetNoPlace_carriesTheKeysOfTheirSpellings() {
+        Vacancy original = VacancyFixture.create()
+                .withCity("Opportunity")
+                .rated(Band.GREEN, 3)
+                .build();
+        Vacancy later = VacancyFixture.create()
+                .withId("v2")
+                .withExternalId("b1")
+                .withCity("Mon")
+                .fetched()
+                .build();
+        DuplicateLink link = new DuplicateLink("v1", 0.74, DuplicateLink.Kind.DOUBTFUL);
+        given(review.review())
+                .willReturn(new Review(
+                        3,
+                        List.of(),
+                        new Review.Duplicates(
+                                "Possible duplicates",
+                                "Texts differ too much",
+                                0.9,
+                                List.of(new Review.DuplicatePair(later, original, link))),
+                        NO_REJECTED,
+                        List.of(),
+                        0,
+                        0));
+        given(places.placesOf(List.of(
+                        new VacancyCity("v2", "Mon", List.of()), new VacancyCity("v1", "Opportunity", List.of()))))
+                .willReturn(Map.of("v2", new CityPlaces.NoPlace("mon"), "v1", new CityPlaces.NoPlace("opportunity")));
+
+        assertThat(mvc.get().uri("/api/review")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"lists": [{"key": "duplicates",
+                            "rows": [{"id": "v2", "places": [], "remoteSpelling": null, "noPlaceSpelling": "mon",
+                                      "duplicate": {"id": "v1", "places": [], "remoteSpelling": null,
+                                                    "noPlaceSpelling": "opportunity"}}]},
+                           {"key": "rejected", "count": 0}]}""");
+    }
+
+    @Test
     void review_rejectedLately_isARowOfTheRejectedWithItsReasonAndTime() {
         Vacancy rejected = VacancyFixture.create()
                 .decided(VacancyStatus.REJECTED)

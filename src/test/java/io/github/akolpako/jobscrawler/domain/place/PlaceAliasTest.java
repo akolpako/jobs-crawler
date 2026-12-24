@@ -63,6 +63,8 @@ class PlaceAliasTest {
         void leftToUser_newOrMarked_isFalse() {
             assertThat(PlaceAliasFixture.create().build().leftToUser()).isFalse();
             assertThat(PlaceAliasFixture.create().remote().build().leftToUser()).isFalse();
+            assertThat(PlaceAliasFixture.create().noPlace().build().leftToUser())
+                    .isFalse();
             assertThat(PlaceAliasFixture.create().resolved("zug").build().leftToUser())
                     .isFalse();
         }

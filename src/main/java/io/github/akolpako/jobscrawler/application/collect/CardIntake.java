@@ -135,7 +135,7 @@ final class CardIntake {
         for (VacancyCard card : unseenCards) {
             store(card, employers, located, now);
         }
-        found.ifPresent(places -> catchUp(unseenCards, places.keySet()));
+        found.ifPresent(places -> catchUp(unseenCards, places));
     }
 
     /** The logos the cards seen before show, which their stored postings may not have yet. */
@@ -185,12 +185,10 @@ final class CardIntake {
         }
     }
 
-    /** A spelling may be recognised while the page is stored: its cards get the places now. */
-    private void catchUp(List<VacancyCard> cards, Set<String> located) {
+    /** A spelling may be marked while the page is stored: its cards get what it stands for now. */
+    private void catchUp(List<VacancyCard> cards, Map<String, List<String>> located) {
         try {
-            places.catchUp(cities(cards).stream()
-                    .filter(city -> PlaceKey.of(city).filter(located::contains).isEmpty())
-                    .toList());
+            places.catchUp(cities(cards), located);
         } catch (RuntimeException e) {
             run.progress().addError("Places of the stored cards not looked up: " + e);
         }

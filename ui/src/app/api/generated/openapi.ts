@@ -580,6 +580,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/places/no-place": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["placeNoPlace"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/places/resolve": {
         readonly parameters: {
             readonly query?: never;
@@ -1155,7 +1171,7 @@ export interface components {
         /** @enum {string} */
         readonly AdviceState: "none" | "running" | "done" | "failed";
         /** @enum {string} */
-        readonly AliasStateAliasKind: "pending" | "resolved" | "remote" | "unsure" | "ambiguous";
+        readonly AliasStateAliasKind: "pending" | "resolved" | "remote" | "unsure" | "ambiguous" | "no_place";
         readonly ApplicationMetricsResponse: {
             /** Format: int32 */
             readonly sentThisMonth: number;
@@ -1790,6 +1806,7 @@ export interface components {
             readonly city: string | null;
             readonly company: string | null;
             readonly id: string;
+            readonly noPlaceSpelling: string | null;
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             /** Format: date */
             readonly postedAt: string | null;
@@ -1848,6 +1865,7 @@ export interface components {
             /** Format: date-time */
             readonly discoveredAt: string;
             readonly id: string;
+            readonly noPlaceSpelling: string | null;
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             /** Format: date */
             readonly postedAt: string | null;
@@ -2499,6 +2517,7 @@ export interface components {
         readonly RequestOutcome: "ok" | "throttled" | "blocked" | "gone" | "unavailable" | "error";
         readonly ResolveRequest: {
             readonly key?: string | null;
+            readonly noPlace?: boolean | null;
             readonly paths?: readonly (readonly components["schemas"]["StepRequest"][])[] | null;
             readonly remote?: boolean | null;
         };
@@ -2551,6 +2570,7 @@ export interface components {
             readonly group: string | null;
             readonly id: string;
             readonly minus: readonly components["schemas"]["JudgedRuleBody"][];
+            readonly noPlaceSpelling: string | null;
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             readonly plus: readonly components["schemas"]["JudgedRuleBody"][];
             /** Format: date */
@@ -3077,6 +3097,7 @@ export interface components {
             readonly lease: components["schemas"]["LeaseBody"] | null;
             readonly marks: readonly components["schemas"]["MarkBody"][];
             readonly mergedInto: string | null;
+            readonly noPlaceSpelling: string | null;
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             /** Format: date */
             readonly postedAt: string | null;
@@ -3134,6 +3155,7 @@ export interface components {
             readonly id: string;
             readonly marks: readonly string[];
             readonly minus: readonly components["schemas"]["JudgedRuleBody"][];
+            readonly noPlaceSpelling: string | null;
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
             readonly plus: readonly components["schemas"]["JudgedRuleBody"][];
             /** Format: date */
@@ -5021,6 +5043,44 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PlaceResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly placeNoPlace: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": readonly components["schemas"]["SpellingCountResponse"][];
                 };
             };
             /** @description Refused by the server */

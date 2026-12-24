@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -121,7 +122,8 @@ class CardCheckRegressionTest {
 
     private static String checked(LabelledCard card, CardSubmission submission, Criteria criteria) {
         try {
-            return CardCheck.checked(card.vacancy(), submission.role(), submission.verdict(), criteria)
+            return CardCheck.checked(
+                            card.vacancy(), submission.role(), submission.verdict(), criteria, CityPlaces.UNRECOGNISED)
                     .answer()
                     .name();
         } catch (InvalidValueException e) {

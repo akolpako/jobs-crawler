@@ -222,6 +222,31 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         }
 
         @Test
+        void run_rejectByACityThatGetsNoPlace_passesFlagged() {
+            criteria.insert(Journey.CRITERIA.next(
+                    CriteriaFixture.create().withCountryRule("CH").build(), NOW));
+            places.insertAlias(PlaceAliasFixture.create()
+                    .unsaved()
+                    .withRaw("Opportunity")
+                    .noPlace()
+                    .build());
+            Vacancy undecided = store(
+                    vacancies,
+                    VacancyFixture.create()
+                            .withId("vacancy-opportunity")
+                            .withCity("Opportunity")
+                            .fetched());
+            model.then(call -> answered(List.of(pass(first), reject(undecided, "country", "Opportunity")), List.of()));
+
+            startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(undecided))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasFlags("quote_not_found");
+        }
+
+        @Test
         void run_call_carriesGuideBatchAndSmallModel() {
             startedAndRun();
 

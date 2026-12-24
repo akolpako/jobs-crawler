@@ -20,6 +20,8 @@ import org.jspecify.annotations.Nullable;
  * @param places     the places its city stands for; empty while the spelling of the city is not recognised or
  *                   means remote work
  * @param remoteSpelling the key of the spelling of its city when it means remote work; {@code null} otherwise
+ * @param noPlaceSpelling the key of the spelling of its city when the user decided it gets no place; {@code null}
+ *                        otherwise
  * @param similarity of the two texts, from 0 to 1
  */
 record DuplicateBody(
@@ -29,6 +31,7 @@ record DuplicateBody(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
+        @Nullable String noPlaceSpelling,
         @KeysOf(VacancyStatus.class) String status,
         @Nullable LocalDate postedAt,
         List<VacancySourceBody> sources,
@@ -43,6 +46,7 @@ record DuplicateBody(
                 original.city(),
                 VacancyPlaceBody.listOf(places),
                 VacancyPlaceBody.remoteSpelling(places),
+                VacancyPlaceBody.noPlaceSpelling(places),
                 ApiKeys.of(original.status()),
                 original.postedAt(),
                 original.sources().stream().map(VacancySourceBody::from).toList(),

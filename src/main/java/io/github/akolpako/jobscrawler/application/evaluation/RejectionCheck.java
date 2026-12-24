@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Quotes;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -53,19 +54,19 @@ final class RejectionCheck {
         for (FilterSubmission verdict : verdicts) {
             Vacancy vacancy = vacancies.get(verdict.vacancyId());
             if (vacancy != null) {
-                claim(verdict, vacancy, criteria);
+                claim(verdict, vacancy, criteria, batch.placesOf(vacancy));
             }
         }
         open.addAll(claims.keySet());
     }
 
-    private void claim(FilterSubmission rejection, Vacancy vacancy, Criteria criteria) {
+    private void claim(FilterSubmission rejection, Vacancy vacancy, Criteria criteria, CityPlaces places) {
         String vacancyId = rejection.vacancyId();
         for (RuleBreach breach : rejection.verdict().rules()) {
             String quote = Objects.requireNonNull(breach.quote(), "a verdict's rule has a quote");
             Optional<Criteria.HardRule> rule =
                     criteria.hardRule(breach.criterion()).filter(Criteria.HardRule::rejects);
-            if (rule.isPresent() && vacancy.quoted(quote)) {
+            if (rule.isPresent() && vacancy.quoted(quote, places)) {
                 String id = String.valueOf(claims.size() + 1);
                 claims.put(id, new RejectionClaim(id, vacancyId, rule.get(), quote));
                 rejections.put(vacancyId, rejection);

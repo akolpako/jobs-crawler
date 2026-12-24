@@ -172,6 +172,24 @@ class DuplicateControllerTest {
     }
 
     @Test
+    void pairs_cityThatGetsNoPlace_carriesTheKeyOfItsSpelling() {
+        Vacancy undecided = VacancyFixture.create()
+                .withId("vacancy-2")
+                .withCity("Opportunity")
+                .rated(Band.GREEN, 1)
+                .build();
+        given(duplicates.pairs(Set.of(), FIRST_PAGE))
+                .willReturn(new ResultPage<>(
+                        List.of(new DuplicatePair(doubtful(), doubtful(), null, undecided)), FIRST_PAGE, 1));
+        given(places.placesOf(List.of(new VacancyCity("vacancy-2", "Opportunity", List.of()))))
+                .willReturn(Map.of("vacancy-2", new CityPlaces.NoPlace("opportunity")));
+
+        assertThat(mvc.get().uri("/api/duplicates")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"items": [{"other": {"city": "Opportunity", "places": [], "remoteSpelling": null,
+                                      "noPlaceSpelling": "opportunity"}}]}""");
+    }
+
+    @Test
     void pairs_unknownVerdict_isRefused() {
         ProblemAssert.assertThat(mvc.get().uri("/api/duplicates?verdict=maybe"))
                 .isProblem(HttpStatus.BAD_REQUEST, "Unknown verdict 'maybe'");

@@ -200,7 +200,7 @@ public final class SpellingQueue implements CountSpellingsUseCase {
                 .orElseGet(() -> new SpellingOutcome.NotHeld(key));
     }
 
-    private AliasState stateOf(PlaceAnswer answer) {
+    private AliasState stateOf(PlaceAnswer.OfAgent answer) {
         return switch (answer) {
             case PlaceAnswer.Located located -> new AliasState.Resolved(paths.placesOf(located.paths(), Actor.AGENT));
             case PlaceAnswer.Remote _ -> new AliasState.Remote();
@@ -210,7 +210,7 @@ public final class SpellingQueue implements CountSpellingsUseCase {
     }
 
     /** Why the countries of the answer are not the place of the spelling; checked before a missing place is made. */
-    private Optional<String> wrongCountry(String raw, PlaceAnswer answer) {
+    private Optional<String> wrongCountry(String raw, PlaceAnswer.OfAgent answer) {
         if (!(answer instanceof PlaceAnswer.Located located)) {
             return Optional.empty();
         }

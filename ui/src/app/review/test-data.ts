@@ -12,6 +12,7 @@ export function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     city: 'Zurich',
     places: [vacancyPlace('zurich', 'Zurich', 'Zurich')],
     remoteSpelling: null,
+    noPlaceSpelling: null,
     postedAt: '2026-11-13',
     sources: [
       {
@@ -85,6 +86,7 @@ export function detail(overrides: Partial<VacancyDetail> = {}): VacancyDetail {
     city: 'Zurich',
     places: [vacancyPlace('zurich', 'Zurich', 'Zurich')],
     remoteSpelling: null,
+    noPlaceSpelling: null,
     status: 'new',
     sources: row().sources,
     attrs: row().attrs,
@@ -165,6 +167,7 @@ export function summary(overrides: Partial<VacancySummary> = {}): VacancySummary
     city: 'Thun',
     places: [vacancyPlace('thun', 'Thun', 'Bern')],
     remoteSpelling: null,
+    noPlaceSpelling: null,
     status: 'filtered',
     sources: detail().sources,
     attrs: detail().attrs,

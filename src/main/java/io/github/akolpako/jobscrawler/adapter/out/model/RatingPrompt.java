@@ -135,7 +135,7 @@ final class RatingPrompt {
                     vacancy.company(),
                     vacancy.companyId(),
                     vacancy.role(),
-                    vacancy.city(),
+                    cityPlaces.judgedCity(vacancy.city()),
                     PromptPlaces.from(cityPlaces),
                     vacancy.postedAt(),
                     AttrsJson.from(vacancy.attrs()),

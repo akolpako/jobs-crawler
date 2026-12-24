@@ -16,13 +16,12 @@ import org.jspecify.annotations.Nullable;
 public record VacancyPlaceBody(
         String id, String name, @Nullable String code, List<String> path) {
 
-    /** The places of a located city; none for a remote or unrecognised one. */
+    /** The places of a located city; none for any other. */
     public static List<VacancyPlaceBody> listOf(CityPlaces places) {
         return switch (places) {
             case CityPlaces.Located located ->
                 located.places().stream().map(VacancyPlaceBody::of).toList();
-            case CityPlaces.Remote _ -> List.of();
-            case CityPlaces.Unrecognised _ -> List.of();
+            case CityPlaces.Remote _, CityPlaces.NoPlace _, CityPlaces.Unrecognised _ -> List.of();
         };
     }
 
@@ -30,8 +29,15 @@ public record VacancyPlaceBody(
     public static @Nullable String remoteSpelling(CityPlaces places) {
         return switch (places) {
             case CityPlaces.Remote remote -> remote.key();
-            case CityPlaces.Located _ -> null;
-            case CityPlaces.Unrecognised _ -> null;
+            case CityPlaces.Located _, CityPlaces.NoPlace _, CityPlaces.Unrecognised _ -> null;
+        };
+    }
+
+    /** The key of the spelling of the city when the user decided it gets no place; {@code null} otherwise. */
+    public static @Nullable String noPlaceSpelling(CityPlaces places) {
+        return switch (places) {
+            case CityPlaces.NoPlace noPlace -> noPlace.key();
+            case CityPlaces.Located _, CityPlaces.Remote _, CityPlaces.Unrecognised _ -> null;
         };
     }
 

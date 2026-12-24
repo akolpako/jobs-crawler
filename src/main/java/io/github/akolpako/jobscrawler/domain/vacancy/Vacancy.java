@@ -312,7 +312,8 @@ public final class Vacancy {
         List<RuleBreach> unconfirmed = new ArrayList<>();
         for (RuleBreach rule : rules) {
             criteria.criteria().requireRejecting(rule.criterion());
-            if (!CardCheck.shows(this, rule.quote()) || restsOnAllowedPlace(rule, criteria.criteria(), places)) {
+            if (!CardCheck.shows(this, rule.quote(), places)
+                    || restsOnAllowedPlace(rule, criteria.criteria(), places)) {
                 unconfirmed.add(rule);
             } else if (confirmed.stream().noneMatch(named -> named.criterion().equals(rule.criterion()))) {
                 confirmed.add(rule);
@@ -344,7 +345,7 @@ public final class Vacancy {
 
     /**
      * Records the hard rules' verdict on a {@link VacancyStatus#FETCHED} vacancy. A rule of a rejection counts only
-     * when its quote is in the vacancy ({@link #quoted}) and the rejection does not rest on a place the rule allows
+     * when its quote is in the vacancy ({@link #quoted(String, CityPlaces)}) and the rejection does not rest on a place the rule allows
      * ({@link #restsOnAllowedPlace}); any other rule is kept as unconfirmed. With at least one rule that counts the
      * vacancy is {@link VacancyStatus#FILTERED}; otherwise it is {@link VacancyStatus#PASSED}, and each reason a rule
      * was not taken adds its flag: {@link SystemFlag#QUOTE_NOT_FOUND}, {@link SystemFlag#PLACE_IN_ALLOWED_COUNTRY}.
@@ -425,7 +426,7 @@ public final class Vacancy {
      *
      * @param places what the city of the vacancy stands for
      * @throws InvalidValueException when the criterion is not a hard rule that rejects, the quote is not in the
-     *                                  vacancy ({@link #quoted}) or the rejection rests on a place the rule allows
+     *                                  vacancy ({@link #quoted(String, CityPlaces)}) or the rejection rests on a place the rule allows
      * @throws IllegalTransitionException    when the vacancy was filtered with another criteria version
      */
     public void rejectAtRating(RatingRejection rejection, CriteriaVersion criteria, CityPlaces places, Instant now) {
@@ -443,7 +444,7 @@ public final class Vacancy {
         Evaluation.Judged judged = requireFilteredWith(criteria);
         Criteria rules = criteria.criteria();
         rules.requireRejecting(rejection.criterion());
-        if (!quoted(rejection.quote())) {
+        if (!quoted(rejection.quote(), places)) {
             throw new InvalidValueException(VacancyRefusal.QUOTE_NOT_FOUND.with(rejection.quote()));
         }
         if (restsOnAllowedPlace(rejection.breach(), rules, places)) {
@@ -461,9 +462,11 @@ public final class Vacancy {
     /**
      * Whether {@code quote} is in the vacancy after normalisation ({@link Quotes}): in the text, the role, the city or
      * the company name. The country and the kind of employment are sometimes only in the role or the city.
+     *
+     * @param places what the city of the vacancy stands for; a city that gets no place holds no quote
      */
-    public boolean quoted(String quote) {
-        return Stream.of(text, role, city, company)
+    public boolean quoted(String quote, CityPlaces places) {
+        return Stream.of(text, role, places.judgedCity(city), company)
                 .filter(Objects::nonNull)
                 .anyMatch(field -> Quotes.foundIn(quote, field));
     }
@@ -471,7 +474,7 @@ public final class Vacancy {
     /** Why a rejection by {@code rule} is not taken; empty when it counts. */
     private Optional<SystemFlag> doubtOf(RuleBreach rule, Criteria criteria, CityPlaces places) {
         String quote = Objects.requireNonNull(rule.quote(), "a verdict's rule has a quote");
-        if (!quoted(quote)) {
+        if (!quoted(quote, places)) {
             return Optional.of(SystemFlag.QUOTE_NOT_FOUND);
         }
         if (restsOnAllowedPlace(rule, criteria, places)) {

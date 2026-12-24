@@ -18,7 +18,6 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -196,7 +195,7 @@ final class BuiltInBriefs {
     private static @Nullable String cityOf(Batch batch, Company company) {
         return batch.vacancies().stream()
                 .filter(vacancy -> idOf(company).equals(vacancy.companyId()))
-                .map(Vacancy::city)
+                .map(vacancy -> batch.placesOf(vacancy).judgedCity(vacancy.city()))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);

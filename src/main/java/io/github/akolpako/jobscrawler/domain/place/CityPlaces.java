@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.place;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -18,10 +19,10 @@ public sealed interface CityPlaces {
     /**
      * What a vacancy with {@code city} and the places {@code placeIds} stands for.
      *
-     * @param tree        the stored places; a place gone from it is left out
-     * @param remoteKeys  the keys of the spellings that mean remote work
+     * @param tree   the stored places; a place gone from it is left out
+     * @param states the states of the stored spellings by key; one missing counts as not recognised
      */
-    static CityPlaces of(@Nullable String city, List<String> placeIds, PlaceTree tree, Set<String> remoteKeys) {
+    static CityPlaces of(@Nullable String city, List<String> placeIds, PlaceTree tree, Map<String, AliasState> states) {
         List<PlacePath> places = placeIds.stream()
                 .flatMap(id -> tree.byId(id).stream())
                 .map(place -> PlacePath.of(tree.path(place)))
@@ -29,8 +30,26 @@ public sealed interface CityPlaces {
         if (!places.isEmpty()) {
             return new Located(places);
         }
-        Optional<String> key = PlaceKey.of(city).filter(remoteKeys::contains);
-        return key.<CityPlaces>map(Remote::new).orElse(UNRECOGNISED);
+        return PlaceKey.of(city)
+                .flatMap(key -> Optional.ofNullable(states.get(key)).map(state -> withoutPlaces(key, state)))
+                .orElse(UNRECOGNISED);
+    }
+
+    private static CityPlaces withoutPlaces(String key, AliasState state) {
+        return switch (state) {
+            case AliasState.Remote _ -> new Remote(key);
+            case AliasState.NoPlace _ -> new NoPlace(key);
+            case AliasState.Pending _, AliasState.Resolved _, AliasState.Unsure _, AliasState.Ambiguous _ ->
+                UNRECOGNISED;
+        };
+    }
+
+    /**
+     * The city as whoever judges the vacancy sees it: {@code null} when its spelling gets no place, so that the place
+     * is missing information and the text of the vacancy decides; otherwise {@code city} as the site wrote it.
+     */
+    default @Nullable String judgedCity(@Nullable String city) {
+        return this instanceof NoPlace ? null : city;
     }
 
     /**
@@ -63,6 +82,13 @@ public sealed interface CityPlaces {
     /** @param key the key of the spelling of the city, which the user may unmark */
     record Remote(String key) implements CityPlaces {
         public Remote {
+            Objects.requireNonNull(key, "key");
+        }
+    }
+
+    /** @param key the key of the spelling of the city, which the user decided gets no place */
+    record NoPlace(String key) implements CityPlaces {
+        public NoPlace {
             Objects.requireNonNull(key, "key");
         }
     }

@@ -1159,6 +1159,7 @@ class VacancyTest {
                         .build(),
                 List.of());
         private static final CityPlaces IN_CH = new CityPlaces.Located(List.of(KONIZ_IN_CH));
+        private static final CityPlaces NO_PLACE = new CityPlaces.NoPlace("koniz");
         private static final RuleBreach COUNTRY_BY_CITY = FilterResultFixture.rule("country", KONIZ);
         private static final RuleBreach COUNTRY_BY_TEXT = FilterResultFixture.rule("country", MUNICH_OFFICE);
         private static final RuleBreach ROLE_BY_TEXT = FilterResultFixture.rule("role", "Team lead without code");
@@ -1232,6 +1233,27 @@ class VacancyTest {
         }
 
         @Test
+        void acceptFilter_cityQuoteOfASpellingThatGetsNoPlace_passesFlagged() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_CITY), COUNTRY_CRITERIA, NO_PLACE, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.PASSED)
+                    .evaluation()
+                    .hasFlags("quote_not_found");
+        }
+
+        @Test
+        void acceptFilter_quoteFromTextOfASpellingThatGetsNoPlace_isFiltered() {
+            Vacancy vacancy = fetchedInKoniz();
+
+            vacancy.acceptFilter(reject(COUNTRY_BY_TEXT), COUNTRY_CRITERIA, NO_PLACE, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
         void acceptFilter_ruleWithoutCountries_isFiltered() {
             Vacancy vacancy = fetchedInKoniz();
 
@@ -1283,6 +1305,15 @@ class VacancyTest {
         }
 
         @Test
+        void rejectAtRating_cityQuoteOfASpellingThatGetsNoPlace_throws() {
+            Vacancy vacancy = passedInKoniz();
+
+            assertThatThrownBy(() -> vacancy.rejectAtRating(
+                            new RatingRejection("country", KONIZ), COUNTRY_CRITERIA, NO_PLACE, LATER))
+                    .isInstanceOf(InvalidValueException.class);
+        }
+
+        @Test
         void rejectAtRating_ruleWithoutCountries_isFiltered() {
             Vacancy vacancy = passedInKoniz();
 
@@ -1301,6 +1332,16 @@ class VacancyTest {
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.DISCOVERED)
                     .hasCardMark(new CardMark.Judged(CardAdvice.LATER, 1, LATER));
+        }
+
+        @Test
+        void rejectByCard_cityQuoteOfASpellingThatGetsNoPlace_waitsForText() {
+            Vacancy vacancy = cardInKoniz();
+
+            boolean rejected = vacancy.rejectByCard(List.of(COUNTRY_BY_CITY), COUNTRY_CRITERIA, NO_PLACE, LATER);
+
+            assertThat(rejected).isFalse();
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.DISCOVERED);
         }
 
         @Test

@@ -84,7 +84,7 @@ final class FilterPrompt {
                     Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
                     vacancy.company(),
                     vacancy.role(),
-                    vacancy.city(),
+                    cityPlaces.judgedCity(vacancy.city()),
                     PromptPlaces.from(cityPlaces),
                     vacancy.postedAt(),
                     AttrsJson.from(vacancy.attrs()),

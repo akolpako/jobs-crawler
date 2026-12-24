@@ -234,6 +234,23 @@ public abstract class PlaceRepositoryContract {
     }
 
     @Test
+    void insertAlias_noPlace_isFoundUnchangedAndNotLeftToTheUser() {
+        PlaceAlias alias = PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw("Opportunity")
+                .noPlace()
+                .build();
+
+        repository().insertAlias(alias);
+
+        assertThat(repository().findAlias("opportunity")).contains(alias.stored(0L));
+        assertThat(repository().findAliasesByKind(Set.of(AliasKind.NO_PLACE)))
+                .extracting(PlaceAlias::key)
+                .containsExactly("opportunity");
+        assertThat(repository().findAliasesLeftToUser()).isEmpty();
+    }
+
+    @Test
     void updateAlias_leased_isFoundWithTheLease() {
         repository().insertAlias(PlaceAliasFixture.create().unsaved().build());
 

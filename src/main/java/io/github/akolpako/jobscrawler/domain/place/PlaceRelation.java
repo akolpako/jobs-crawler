@@ -16,7 +16,7 @@ public enum PlaceRelation {
     SAME(true),
     /** One side is a region or a country the other's place stands in. */
     CONTAINS(true),
-    /** One side has no city or is remote. */
+    /** One side has no city, is remote or has a spelling that gets no place. */
     UNKNOWN(true),
     /** Different cities of one region. */
     SAME_REGION(false),

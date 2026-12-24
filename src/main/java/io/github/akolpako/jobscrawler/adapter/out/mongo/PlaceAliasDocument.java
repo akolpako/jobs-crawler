@@ -73,6 +73,7 @@ public record PlaceAliasDocument(
             case REMOTE -> new AliasState.Remote();
             case UNSURE -> new AliasState.Unsure();
             case AMBIGUOUS -> new AliasState.Ambiguous();
+            case NO_PLACE -> new AliasState.NoPlace();
         };
     }
 }

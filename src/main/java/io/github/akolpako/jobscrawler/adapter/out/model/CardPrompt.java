@@ -43,7 +43,7 @@ final class CardPrompt {
                     Objects.requireNonNull(card.id(), "stored vacancy has no id"),
                     card.role(),
                     card.company(),
-                    card.city(),
+                    cityPlaces.judgedCity(card.city()),
                     PromptPlaces.from(cityPlaces),
                     card.postedAt(),
                     FilterPrompt.AttrsJson.from(card.attrs()));

@@ -15,6 +15,7 @@ function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
     city: 'Bern',
     places: [vacancyPlace('bern', 'Bern', 'Bern')],
     remoteSpelling: null,
+    noPlaceSpelling: null,
     status: 'title_rejected',
     sources: [
       {

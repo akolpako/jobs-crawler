@@ -63,6 +63,17 @@ class MongoPlaceRepositoryTest extends PlaceRepositoryContract {
     }
 
     @Test
+    void insertAlias_noPlace_storesTheStateWithoutPlaces() {
+        repository.insertAlias(PlaceAliasFixture.create().unsaved().noPlace().build());
+
+        documents
+                .assertThat(PlaceAliasDocument.COLLECTION, "zug")
+                .hasField("state", "no_place")
+                .hasField("by", "user")
+                .hasNoFields("placeIds");
+    }
+
+    @Test
     void insertAlias_pending_storesNoPlaces() {
         repository.insertAlias(PlaceAliasFixture.create().unsaved().build());
 

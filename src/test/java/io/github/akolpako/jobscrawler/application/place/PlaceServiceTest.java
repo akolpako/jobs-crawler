@@ -288,6 +288,41 @@ class PlaceServiceTest {
         }
 
         @Test
+        void noPlace_takesThePlacesOffItsVacanciesAndKeepsTheirCity() {
+            Place bern = cityIn(switzerland(), "Bern");
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").resolved(bern.id()));
+            Vacancy vacancy = vacancyIn("v1", "Opportunity", bern.id());
+
+            PlaceAlias marked = service.resolve("opportunity", new PlaceAnswer.NoPlace(), Actor.USER);
+
+            assertThat(marked)
+                    .extracting(PlaceAlias::state, PlaceAlias::by)
+                    .containsExactly(new AliasState.NoPlace(), Actor.USER);
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
+            assertThat(vacancies.get(vacancy).city()).isEqualTo("Opportunity");
+        }
+
+        @Test
+        void placeAfterNoPlace_isGivenToTheVacancies() {
+            Place bern = cityIn(switzerland(), "Bern");
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+            Vacancy vacancy = vacancyIn("v1", "Opportunity");
+
+            resolve("opportunity", List.of(PlaceStep.known(bern.id())));
+
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(bern.id());
+        }
+
+        @Test
+        void remoteAfterNoPlace_marksItRemote() {
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+
+            PlaceAlias marked = service.resolve("opportunity", new PlaceAnswer.Remote(), Actor.USER);
+
+            assertThat(marked.state()).isEqualTo(new AliasState.Remote());
+        }
+
+        @Test
         void unknownSpelling_isRefused() {
             assertThatThrownBy(() -> resolve("cham", List.of(SWITZERLAND)))
                     .isInstanceOf(UnknownSpellingException.class);
@@ -702,6 +737,17 @@ class PlaceServiceTest {
         VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces();
     }
 
+    @Test
+    void unmark_spellingThatGetsNoPlace_waitsForTheUserAgain() {
+        spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+
+        PlaceAlias unmarked = service.unmark("opportunity");
+
+        assertThat(unmarked)
+                .extracting(PlaceAlias::state, PlaceAlias::by, PlaceAlias::leftToUser)
+                .containsExactly(new AliasState.Pending(), Actor.USER, true);
+    }
+
     @Nested
     class WhatTheServerKnows {
 
@@ -1069,6 +1115,35 @@ class PlaceServiceTest {
 
             assertThat(service.unresolved()).isEmpty();
             VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(bern.id());
+        }
+
+        @Test
+        void unresolved_spellingThatGetsNoPlace_isLeftOut() {
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+            vacancyIn("v1", "Opportunity");
+
+            assertThat(service.unresolved()).isEmpty();
+        }
+
+        @Test
+        void withoutPlace_listsOnlySpellingsThatGetNoPlaceWithAnExample() {
+            spelling(PlaceAliasFixture.create().withRaw("Opportunity").noPlace());
+            spelling(PlaceAliasFixture.create().withRaw("Mon").noPlace());
+            spelling(PlaceAliasFixture.create().withRaw("Remote").remote());
+            spelling(PlaceAliasFixture.create().withRaw("Nowhere").unsure());
+            vacancyIn("v1", "Opportunity");
+            Vacancy later = vacancyIn("v2", "Opportunity");
+
+            List<SpellingEntry> withoutPlace = service.withoutPlace();
+
+            assertThat(withoutPlace)
+                    .extracting(
+                            entry -> entry.spelling().key(),
+                            SpellingEntry::vacancies,
+                            entry -> Optional.ofNullable(entry.example())
+                                    .map(Vacancy::id)
+                                    .orElse(null))
+                    .containsExactly(tuple("mon", 0L, null), tuple("opportunity", 2L, later.id()));
         }
 
         @Test

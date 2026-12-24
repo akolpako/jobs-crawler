@@ -22,15 +22,19 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
 import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -73,6 +77,31 @@ class CollectServiceCardCheckTest extends CollectHarness {
         Vacancy stored = StoredVacancies.store(vacancies, fixture);
         jobsch.withText(stored.id(), "Java and Spring.");
         return stored;
+    }
+
+    private void decidedToGetNoPlace(String spelling) {
+        places.insertAlias(
+                PlaceAliasFixture.create().unsaved().withRaw(spelling).noPlace().build());
+    }
+
+    private Vacancy waitingInATown(String spelling) {
+        Place town = places.insert(PlaceFixture.country().unsaved().build());
+        places.insertAlias(PlaceAliasFixture.create()
+                .unsaved()
+                .withRaw(spelling)
+                .resolved(town.id())
+                .build());
+        return waiting(VacancyFixture.create()
+                .discovered()
+                .withCity(spelling)
+                .withPlaceIds(town.id())
+                .withPostedAt(LocalDate.of(2026, 10, 1)));
+    }
+
+    private void changedToGetNoPlace(String spelling) {
+        String key = PlaceKey.of(spelling).orElseThrow();
+        places.updateAlias(places.getAlias(key).marked(new AliasState.NoPlace(), Actor.USER, NOW));
+        vacancies.clearPlaces(List.of(key));
     }
 
     private List<Vacancy> waitingCards(int count) {
@@ -142,6 +171,60 @@ class CollectServiceCardCheckTest extends CollectHarness {
 
             collect().singleElement().hasCardCounters(new CardCheckCounters(1, 0, 1, 0));
             VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_rejectQuotingACityThatGetsNoPlace_putsItOff() {
+            decidedToGetNoPlace("Opportunity");
+            Vacancy card = waiting(VacancyFixture.create().discovered().withCity("Opportunity"));
+            model.thenScreens(call -> cardsAnswered(List.of(cardReject(card, "level", "Opportunity"))));
+
+            collect().singleElement().hasCardCounters(new CardCheckCounters(1, 0, 1, 0));
+            VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_userDecidesDuringTheCallThatTheCityGetsNoPlace_putsItOff() {
+            Vacancy card = waiting(VacancyFixture.create().discovered().withCity("Opportunity"));
+            model.thenScreens(call -> {
+                decidedToGetNoPlace("Opportunity");
+                return cardsAnswered(List.of(cardReject(card, "level", "Opportunity")));
+            });
+
+            service().start(CollectCommand.ALL);
+
+            VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_userTakesThePlaceFromTheCityDuringTheCall_putsItOff() {
+            Vacancy card = waitingInATown("Nice");
+            model.thenScreens(call -> {
+                changedToGetNoPlace("Nice");
+                return cardsAnswered(List.of(cardReject(card, "level", "Nice")));
+            });
+
+            service().start(CollectCommand.ALL);
+
+            VacancyAssert.assertThat(vacancies.get(card)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void start_userTakesThePlaceFromTheCityDuringAnEarlierBatch_asksWithoutThePlace() {
+            waitingCards(40);
+            Vacancy card = waitingInATown("Nice");
+            model.thenScreens(call -> {
+                changedToGetNoPlace("Nice");
+                return FakeEvaluationModel.downloadingAll(call);
+            });
+
+            service().start(CollectCommand.ALL);
+
+            assertThat(model.cardCalls())
+                    .hasSize(2)
+                    .last()
+                    .extracting(call -> call.placesOf(card))
+                    .isEqualTo(new CityPlaces.NoPlace("nice"));
         }
 
         @Test

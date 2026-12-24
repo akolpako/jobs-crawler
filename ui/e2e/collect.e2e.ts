@@ -17,6 +17,9 @@ import {
 
 const PHONE = { width: 390, height: 844 };
 
+/** The browser's clock of a screenshot whose runs keep their date and whose next run is always tomorrow. */
+const A_WEEK_AFTER_THE_RUNS = new Date('2026-11-20T10:00:00+01:00');
+
 /** A source name longer than any pane has room for, to stand in the select of the start form. */
 const LONG_SOURCE = 'Example Systems Job Board of the Northern Cantons';
 
@@ -792,6 +795,7 @@ test.describe('A collection the user stops', () => {
 
       for (const state of ['running', 'stopping', 'stopped'] as const) {
         test(`looks as agreed while ${state}`, async ({ page }) => {
+          await page.clock.setFixedTime(A_WEEK_AFTER_THE_RUNS);
           await collection(page, state);
           await page.goto('/collect/runs');
           await expect(

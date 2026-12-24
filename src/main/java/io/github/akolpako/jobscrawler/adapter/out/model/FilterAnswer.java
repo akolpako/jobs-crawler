@@ -105,7 +105,7 @@ record FilterAnswer(
             return new SpellingAnswer(spelling, answer(given));
         }
 
-        private PlaceAnswer answer(@Nullable List<List<StepJson>> given) {
+        private PlaceAnswer.OfAgent answer(@Nullable List<List<StepJson>> given) {
             if (given != null && !given.isEmpty()) {
                 return new PlaceAnswer.Located(given.stream()
                         .map(path -> path.stream().map(StepJson::toStep).toList())

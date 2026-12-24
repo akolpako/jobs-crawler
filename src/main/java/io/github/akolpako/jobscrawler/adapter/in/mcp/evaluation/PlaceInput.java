@@ -50,7 +50,7 @@ record PlaceInput(
         return new SpellingAnswer(Objects.requireNonNull(key, "key"), answer(given));
     }
 
-    private PlaceAnswer answer(@Nullable List<List<StepInput>> given) {
+    private PlaceAnswer.OfAgent answer(@Nullable List<List<StepInput>> given) {
         if (given != null && !given.isEmpty()) {
             return new PlaceAnswer.Located(given.stream()
                     .map(path -> path.stream().map(StepInput::toStep).toList())

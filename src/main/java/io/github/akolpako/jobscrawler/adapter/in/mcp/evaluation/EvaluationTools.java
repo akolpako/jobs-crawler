@@ -8,10 +8,12 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaCha
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.VerdictsRefusedException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -124,7 +126,9 @@ public class EvaluationTools {
             rule without fail refuses the call. When in doubt, pass with a mark: the key of the hard rule whose \
             unclear fits in marks, or, when no rule fits, your own words of at most 30 characters in other. Marks \
             are for the user and do not change the score. Verdicts may come in \
-            several calls; an invalid verdict stores none of the call. Answer the places of the batch in places: \
+            several calls; an invalid verdict stores no verdict of the call, but the answers on places of that call are \
+            stored all the same: the refusal says which were stored and which were refused, and only the verdicts are \
+            sent again. Answer the places of the batch in places: \
             the id of a known place, a path from the country down (names as in the country itself, a region with \
             its ISO 3166-2 code of the first level; a code that is no such region is refused), remote, unsure or \
             ambiguous. A stored place is found by any of its names in any language (Genève finds Geneva), and a new \
@@ -160,6 +164,9 @@ public class EvaluationTools {
     private SubmittedView recordingRefusal(Supplier<SubmittedView> call) {
         try {
             return call.get();
+        } catch (VerdictsRefusedException e) {
+            recordRefusal(RefusedVerdicts.record(e).in(MainLanguage.EN));
+            throw new InvalidValueException(RefusedVerdicts.answer(e), e);
         } catch (RefusedException | UnknownBatchException | CriteriaChangedException | ConcurrentUpdateException e) {
             recordRefusal(String.valueOf(e.getMessage()));
             throw e;
@@ -197,8 +204,14 @@ public class EvaluationTools {
             return SubmittedView.from(new Submitted(List.of(), List.of(), 0, refused));
         }
         Set<String> refusedKeys = refused.stream().map(SpellingOutcome::key).collect(Collectors.toSet());
-        Submitted submitted = evaluate.submitFilter(
-                batchId, verdicts.stream().map(FilterInput::toSubmission).toList(), answers, refusedKeys);
+        List<FilterSubmission> submissions =
+                verdicts.stream().map(FilterInput::toSubmission).toList();
+        Submitted submitted;
+        try {
+            submitted = evaluate.submitFilter(batchId, submissions, answers, refusedKeys);
+        } catch (VerdictsRefusedException e) {
+            throw e.and(refused);
+        }
         List<SpellingOutcome> outcomes = new ArrayList<>(submitted.places());
         outcomes.addAll(refused);
         return SubmittedView.from(new Submitted(

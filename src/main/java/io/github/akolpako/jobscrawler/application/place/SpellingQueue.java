@@ -200,10 +200,11 @@ public final class SpellingQueue implements CountSpellingsUseCase {
 
     private SpellingOutcome take(String batchId, SpellingAnswer answer) {
         String key = answer.key();
-        PlaceAlias held = places.findAlias(key)
-                .filter(alias -> alias.leasedTo(batchId, clock.instant()))
-                .orElse(null);
-        if (held == null) {
+        PlaceAlias held = places.findAlias(key).orElse(null);
+        if (held != null && held.by() == Actor.AGENT && held.state().kind() != AliasKind.PENDING) {
+            return new SpellingOutcome.AlreadyAnswered(key);
+        }
+        if (held == null || !held.leasedTo(batchId, clock.instant())) {
             return new SpellingOutcome.NotHeld(key);
         }
         Optional<String> wrongCountry = wrongCountry(held.raw(), answer.answer());

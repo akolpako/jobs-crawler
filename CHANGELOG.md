@@ -22,12 +22,13 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **Settings → Sources links the terms of use of a site** from its card, whether the site is switched on or off, as the onboarding does.
 - **A running collection can be stopped,** also one started by the schedule: the button that starts a collection turns into Stop, in Collect → Runs, in the stage strip and on the Digest; the [REST API](docs/api.md) has `POST /api/runs/launches/{launchId}/stop`. The server sends no new request to a site, also in the middle of a long pause; what it found stays, and the run reads "Stopped by you", not as a problem. The next collection searches from the last complete one. The schedule itself does not change.
 - **Two real towns with similar names are no longer offered for merging** in Settings → Places, such as Urdorf in Zürich and Aadorf in Thurgau, or Buchs in Aargau and Buchs in St. Gallen. A misspelt name, or one town stored twice, is still offered. [The rule](docs/configuration.md#places-that-look-alike).
+- **A refused filter submission of your agent says what was stored.** The answers on places in the call stay stored when its verdicts are refused; the agent now reads which were stored and which refused, and that only the verdicts are to be sent again, where it used to read that nothing was stored and sent the places once more.
 
 ### Updating
 
 Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 16), so an older version does not start on this database afterwards.
 
-Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting, and now shows under Unrecognised places. The skill of your agent needs no new copy: the guide on candidates comes from the server.
+Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting, and now shows under Unrecognised places. If you copied the /jobs skill and its agents instead of linking them, copy `jobs-filter` again ([how](docs/skill.md)): it no longer sends the places of a refused call once more. The guide on candidates comes from the server.
 
 Offers to merge two different towns that are already in Settings → Places go away by themselves in the background after the start, or once the towns of the country are downloaded; no place is merged, moved or renamed. A merge you made before is not undone.
 

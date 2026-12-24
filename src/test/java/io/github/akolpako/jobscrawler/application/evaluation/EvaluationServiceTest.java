@@ -4,6 +4,7 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
@@ -33,6 +34,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmi
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.VerdictsRefusedException;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
@@ -88,10 +90,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class EvaluationServiceTest {
@@ -105,6 +111,8 @@ class EvaluationServiceTest {
             Verdict.REJECT, List.of(FilterResultFixture.rule("language", "German is a plus")), List.of());
     private static final FilterVerdict REJECT_UNQUOTED = new FilterVerdict(
             Verdict.REJECT, List.of(FilterResultFixture.rule("language", "Fluent Romansh")), List.of());
+    private static final FilterVerdict REJECT_UNKNOWN_RULE = new FilterVerdict(
+            Verdict.REJECT, List.of(FilterResultFixture.rule("shoe_size", "German is a plus")), List.of());
     private static final RatingVerdict LEAD_AND_JAVA = new RatingVerdict(List.of(1, 2), List.of(), List.of(), "Lead.");
 
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
@@ -1308,6 +1316,18 @@ class EvaluationServiceTest {
         }
     }
 
+    private static final class EveryVerdictWriteLost extends ForwardingVacancyRepository {
+
+        EveryVerdictWriteLost(VacancyRepository delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public Vacancy update(Vacancy vacancy) {
+            throw new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with(String.valueOf(vacancy.id())));
+        }
+    }
+
     private static final class AnotherInstanceBlocksBeforeVerdict extends ForwardingVacancyRepository {
 
         private final String id;
@@ -1724,6 +1744,155 @@ class EvaluationServiceTest {
 
             assertThatThrownBy(() -> service.submitFilter(batch.id(), List.of(), List.of()))
                     .isInstanceOf(InvalidValueException.class);
+        }
+    }
+
+    @Nested
+    class VerdictsRefusedBesidePlaces {
+
+        private static final PlaceAnswer.Located COUNTRY_THAT_IS_NONE =
+                new PlaceAnswer.Located(List.of(List.of(PlaceStep.country("XX"))));
+        private static final List<SpellingAnswer> ONE_STORED_ONE_REFUSED = List.of(
+                new SpellingAnswer("bern", new PlaceAnswer.Unsure()), new SpellingAnswer("zug", COUNTRY_THAT_IS_NONE));
+        private static final SpellingOutcome ZUG_REFUSED =
+                new SpellingOutcome.Refused("zug", "Not an ISO 3166 country code: XX");
+
+        private String id;
+        private Batch batch;
+
+        @BeforeEach
+        void batchWithTwoSpellings() {
+            places.insertAlias(
+                    PlaceAliasFixture.create().unsaved().withRaw("Bern").build());
+            places.insertAlias(
+                    PlaceAliasFixture.create().unsaved().withRaw("Zug").build());
+            id = fetched();
+            store(vacancies, VacancyFixture.create().withCity("Zug").passed(1));
+            batch = batch(EvaluationStage.FILTER, 10);
+        }
+
+        static Stream<Arguments> refusedVerdicts() {
+            return Stream.of(
+                    Arguments.argumentSet("repeated vacancy", verdicts(id -> List.of(pass(id), pass(id)))),
+                    Arguments.argumentSet("vacancy not of the batch", verdicts(id -> List.of(pass("elsewhere")))),
+                    Arguments.argumentSet(
+                            "wrong role", verdicts(id -> List.of(new FilterSubmission(id, "Baker", PASS)))),
+                    Arguments.argumentSet(
+                            "rule the criteria do not have",
+                            verdicts(id ->
+                                    List.of(new FilterSubmission(id, VacancyFixture.ROLE, REJECT_UNKNOWN_RULE)))));
+        }
+
+        private static Function<String, List<FilterSubmission>> verdicts(
+                Function<String, List<FilterSubmission>> verdicts) {
+            return verdicts;
+        }
+
+        @ParameterizedTest
+        @MethodSource("refusedVerdicts")
+        void submitFilter_refusedVerdicts_tellsTheStoredAndTheRefusedPlace(
+                Function<String, List<FilterSubmission>> verdicts) {
+            VerdictsRefusedException refusal = refusalOf(verdicts.apply(id));
+
+            assertThat(refusal.noneStored()).isTrue();
+            assertThat(refusal.batchDropped()).isFalse();
+            assertThat(refusal.places()).first().isInstanceOf(SpellingOutcome.Marked.class);
+            assertThat(refusal.places()).last().isEqualTo(ZUG_REFUSED);
+            assertThat(places.getAlias("bern").state()).isEqualTo(new AliasState.Unsure());
+            VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void submitFilter_vacancyNotOfTheBatch_claimsNotThatNothingWasStored() {
+            VerdictsRefusedException refusal = refusalOf(List.of(pass("elsewhere")));
+
+            assertThat(refusal)
+                    .hasMessage("Vacancies not in the batch or already submitted: [elsewhere]."
+                            + " The batch still waits for: [" + id + "]");
+        }
+
+        @Test
+        void submitFilter_criteriaChanged_tellsThePlacesAndKeepsTheRefusedOneWithTheBatch() {
+            criteria.insert(criteria.findActive()
+                    .orElseThrow()
+                    .next(CriteriaFixture.create().build(), NOW));
+
+            VerdictsRefusedException refusal = refusalOf(List.of(pass(id)));
+
+            assertThat(refusal).hasCauseInstanceOf(CriteriaChangedException.class);
+            assertThat(refusal.batchDropped()).isTrue();
+            assertThat(refusal.places()).last().isEqualTo(ZUG_REFUSED);
+            assertThat(service.submitFilter(
+                                    batch.id(), List.of(), List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())))
+                            .places())
+                    .singleElement()
+                    .isInstanceOf(SpellingOutcome.Marked.class);
+        }
+
+        @Test
+        void submitFilter_vacanciesOfTheBatchGone_tellsThePlaces() {
+            service.release(batch.id(), List.of(id));
+
+            VerdictsRefusedException refusal = refusalOf(List.of(pass(id)));
+
+            assertThat(refusal).hasCauseInstanceOf(UnknownBatchException.class);
+            assertThat(refusal.batchDropped()).isTrue();
+            assertThat(refusal.places()).last().isEqualTo(ZUG_REFUSED);
+        }
+
+        @Test
+        void submitFilter_writeLostWhileStoring_saysNotThatNoVerdictWasStored() {
+            EvaluationService losing = service(new EveryVerdictWriteLost(vacancies), criteria);
+
+            assertThatThrownBy(() -> losing.submitFilter(batch.id(), List.of(pass(id)), ONE_STORED_ONE_REFUSED))
+                    .isInstanceOfSatisfying(VerdictsRefusedException.class, refusal -> {
+                        assertThat(refusal).hasCauseInstanceOf(ConcurrentUpdateException.class);
+                        assertThat(refusal.noneStored()).isFalse();
+                        assertThat(refusal.places()).last().isEqualTo(ZUG_REFUSED);
+                    });
+        }
+
+        @Test
+        void submitFilter_correctedVerdictsAfterARefusal_areAcceptedWithTheRefusedPlace() {
+            refusalOf(List.of(pass("elsewhere")));
+
+            Submitted submitted = service.submitFilter(
+                    batch.id(), List.of(pass(id)), List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
+
+            assertThat(submitted.places()).singleElement().isInstanceOf(SpellingOutcome.Marked.class);
+            VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void submitFilter_correctedVerdictsAloneAfterARefusal_areAccepted() {
+            refusalOf(List.of(pass("elsewhere")));
+
+            Submitted submitted = service.submitFilter(batch.id(), List.of(pass(id)));
+
+            assertThat(submitted.unanswered()).containsExactly("zug");
+            VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void submitFilter_storedPlaceSentAgain_saysThatItIsStored() {
+            refusalOf(List.of(pass("elsewhere")));
+
+            Submitted submitted = service.submitFilter(batch.id(), List.of(pass(id)), ONE_STORED_ONE_REFUSED);
+
+            assertThat(submitted.places()).first().isEqualTo(new SpellingOutcome.AlreadyAnswered("bern"));
+        }
+
+        @Test
+        void submitFilter_refusedVerdictsOfTheBuiltInRun_throwsThePlainRefusal() {
+            assertThatThrownBy(() -> service.submitFilter(
+                            batch.id(), List.of(pass("elsewhere")), List.of(), Set.of("zug"), Actor.BUILT_IN))
+                    .isInstanceOf(InvalidValueException.class);
+        }
+
+        private VerdictsRefusedException refusalOf(List<FilterSubmission> verdicts) {
+            return catchThrowableOfType(
+                    VerdictsRefusedException.class,
+                    () -> service.submitFilter(batch.id(), verdicts, ONE_STORED_ONE_REFUSED));
         }
     }
 

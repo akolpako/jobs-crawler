@@ -96,6 +96,8 @@ public interface EvaluateUseCase {
      * @throws UnknownBatchException when the call carries answers alone and the batch holds neither vacancies nor
      *                               spellings
      * @throws InvalidValueException when the call carries neither verdicts nor answers
+     * @throws VerdictsRefusedException instead of the exceptions of {@link #submitFilter(String, List)}, when the call
+     *                               of the agent carried answers on places: they stay as they were taken
      */
     default Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
         return submitFilter(batchId, verdicts, places, Actor.AGENT);

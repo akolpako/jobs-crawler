@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCrite
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.VerdictsRefusedException;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
@@ -891,6 +892,71 @@ class EvaluationToolsTest {
                 .recordRefusal(
                         EvaluationStage.FILTER,
                         "Batch 'gone' is unknown, of the other stage or its lease ran out: take a new batch");
+    }
+
+    @Test
+    void submitFilter_verdictsRefusedBesidePlaces_tellsWhatBecameOfEachAndRecordsCounts() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
+                .willThrow(new VerdictsRefusedException(
+                        new UnknownBatchException("b1"),
+                        true,
+                        List.of(
+                                new SpellingOutcome.Marked(PlaceAliasFixture.create()
+                                        .withRaw("Cham")
+                                        .resolved("p1")
+                                        .build()),
+                                new SpellingOutcome.AlreadyAnswered("baar"),
+                                new SpellingOutcome.Refused("zug", "Not an ISO 3166 country code: XX"))));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass")),
+                                "places",
+                                List.of(
+                                        Map.of("key", "cham", "unsure", true),
+                                        Map.of("key", "rotkreuz", "unsure", true, "remote", true)))))
+                .isError("""
+                        Kein Urteil dieses Aufrufs wurde gespeichert. Der Stapel „b1“ ist unbekannt, gehört zur \
+                        anderen Stufe oder seine Reservierung ist abgelaufen: nehmen Sie einen neuen Stapel
+                        Gespeicherte Orte, nicht noch einmal senden: "cham", "baar"
+                        Abgelehnte Orte: \n\
+                        - "zug": Not an ISO 3166 country code: XX
+                        - "rotkreuz": Give exactly one of paths, remote, unsure or ambiguous
+                        Senden Sie für diesen Stapel keine Urteile mehr. Ein abgelehnter Ort, den der Stapel noch \
+                        hält, kann in einem Aufruf ohne Urteile beantwortet werden.""");
+
+        verify(evaluate).recordRefusal(EvaluationStage.FILTER, """
+                No verdict of this call was stored. Batch 'b1' is unknown, of the other stage or its lease ran out: \
+                take a new batch
+                Places of the call stored: 2, refused: 2""");
+    }
+
+    @Test
+    void submitFilter_ruleWithoutQuoteBesidePlaces_isRefusedBeforeAnythingIsStored() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "role",
+                                        "Java Engineer",
+                                        "verdict",
+                                        "reject",
+                                        "rules",
+                                        List.of(Map.of("criterion", "language")))),
+                                "places",
+                                List.of(Map.of("key", "zug", "unsure", true)))))
+                .isError("Stelle v1: Regel „language“ hat kein Zitat: kopieren Sie den Satz, der sie zeigt");
+
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
     }
 
     @Test

@@ -9,6 +9,7 @@ enum EvaluationServiceRefusal implements MessageKey {
     NOTHING_SUBMITTED,
     REPEATED_VACANCIES,
     FOREIGN_VACANCIES,
+    FOREIGN_VACANCIES_WITH_PLACES,
     VACANCY_REFUSED;
 
     @Override

@@ -26,7 +26,14 @@ function from(
 export function posting(
   vacancy: Pick<
     ReviewRow | DuplicateOriginal,
-    'role' | 'company' | 'city' | 'places' | 'remoteSpelling' | 'sources' | 'postedAt'
+    | 'role'
+    | 'company'
+    | 'city'
+    | 'places'
+    | 'remoteSpelling'
+    | 'noPlaceSpelling'
+    | 'sources'
+    | 'postedAt'
   >,
   names: Named,
   i18n: { readonly t: Catalog; readonly f: Formats },

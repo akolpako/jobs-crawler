@@ -11,6 +11,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  WritableSignal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
@@ -23,7 +24,12 @@ import { EmptyState } from '../shared/empty-state/empty-state';
 import { IconButton } from '../shared/icon-button/icon-button';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
-import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
+import {
+  NOTHING_CHOSEN,
+  PlaceChoice,
+  PlaceDialog,
+  PlaceToStore,
+} from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { inCountryNames } from '../shared/place/country-names';
 import { PlaceList } from './place-list/place-list';
@@ -36,10 +42,13 @@ import {
   lineOf,
   mergeTargets,
   moveTargets,
+  NoPlaceRow,
+  noPlaceRows,
   PlaceLine,
   placeLines,
   SpellingLine,
   spellingRemovalQuestion,
+  SpellingRow,
   UnrecognisedRow,
   unrecognisedRows,
   PlaceWords,
@@ -49,12 +58,11 @@ import { WriteControl } from '../shared/writes';
 
 /** The open place dialog and what its answer is for. */
 type Dialog =
-  | { readonly kind: 'mark'; readonly row: UnrecognisedRow }
+  | { readonly kind: 'mark'; readonly row: SpellingRow }
   | { readonly kind: 'add' }
   | { readonly kind: 'move'; readonly line: PlaceLine }
   | { readonly kind: 'merge'; readonly line: PlaceLine };
 
-const NOTHING: PlaceChoice = { placeIds: [], remote: false };
 const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
 /** How often the page asks the server while the towns of a country download. */
 const POLL_MS = 3000;
@@ -62,7 +70,7 @@ const POLL_MS = 3000;
 /**
  * Settings → Places: the places that look like another one (merge them, or say they differ), the spellings the
  * agent could not mark (a pencil opens the place dialog, whose Save marks all vacancies of the spelling at once),
- * and All places by country with the file of each country's towns, the spellings of the open place and Rename,
+ * those the user gave no place (the same pencil, or a bin that takes the decision off), and All places by country with the file of each country's towns, the spellings of the open place and Rename,
  * Move…, Merge into… and Delete. Nothing is a draft: every action is stored at once. A change of a place carries the
  * version read; a 409 reads the places again and says so. While the towns of a country download, the page asks the
  * server every few seconds. The open place is in the query (`?place=`), so the facts of a vacancy link to it; a
@@ -94,7 +102,7 @@ export class PlacesPage {
   readonly place = input<string>();
 
   protected readonly places = this.api.places();
-  /** Read again only when a spelling loses its place; one marked in this visit keeps its row. */
+  /** Read again only when a spelling comes or goes; one given a place in this visit keeps its row. */
   protected readonly waiting = this.api.unresolvedSpellings();
   private readonly marked = signal<Readonly<Record<string, Spelling>>>({});
   private readonly listed = linkedSignal<SpellingCount[], SpellingCount[]>({
@@ -103,15 +111,22 @@ export class PlacesPage {
       keepingMarked(fresh, previous?.value ?? [], untracked(this.marked)),
   });
 
+  protected readonly withoutPlace = this.api.noPlaceSpellings();
+  /** The spellings given no place; one decided or taken back here changes the list before it is read again. */
+  private readonly decided = linkedSignal<SpellingCount[], SpellingCount[]>({
+    source: () => (this.withoutPlace.hasValue() ? this.withoutPlace.value() : []),
+    computation: (fresh, previous) => keepingMarked(fresh, previous?.value ?? [], {}),
+  });
+
   protected readonly failed = failedReads(
     () => this.t().problem,
-    () => [this.places, this.waiting],
+    () => [this.places, this.waiting, this.withoutPlace],
   );
-  /** The page shows its sections once both reads answered, so nothing moves in after them. */
+  /** The page shows its sections once all reads answered, so nothing moves in after them. */
   protected readonly shown = computed(() => this.places.hasValue() && this.answered());
   /** Whether the spellings were read once: reading them again keeps the page. */
   private readonly answered = linkedSignal<boolean, boolean>({
-    source: () => !this.waiting.isLoading(),
+    source: () => !this.waiting.isLoading() && !this.withoutPlace.isLoading(),
     computation: (read, previous) => read || (previous?.value ?? false),
   });
   private readonly entries = computed(() =>
@@ -122,6 +137,7 @@ export class PlacesPage {
   protected readonly rows = computed(() =>
     unrecognisedRows(this.w(), this.listed(), this.marked(), this.entries()),
   );
+  protected readonly noPlace = computed(() => noPlaceRows(this.w(), this.decided()));
   protected readonly notSet = computed(
     () => this.rows().filter((row) => row.places.length === 0).length,
   );
@@ -132,7 +148,7 @@ export class PlacesPage {
   protected readonly total = computed(() => this.allLines().length);
   protected readonly open = computed(() => lineOf(this.allLines(), this.place()));
   protected readonly empty = computed(
-    () => this.entries().length === 0 && this.rows().length === 0,
+    () => this.entries().length === 0 && this.rows().length === 0 && this.noPlace().length === 0,
   );
   /** What the last add or delete did: "Added Mägenwil and, above it, Aargau (CH-AG)." */
   protected readonly message = signal<string | null>(null);
@@ -172,13 +188,15 @@ export class PlacesPage {
         return this.options();
     }
   });
-  protected readonly chosen = signal<PlaceChoice>(NOTHING);
+  protected readonly chosen = signal<PlaceChoice>(NOTHING_CHOSEN);
   protected readonly dialogError = signal<string | null>(null);
 
   protected readonly busy = signal(false);
   protected readonly renaming = signal(false);
   /** Why the last action on a pair of look-alikes failed. */
   protected readonly pairError = signal<string | null>(null);
+  /** Why the last decision taken off a spelling failed. */
+  protected readonly noPlaceError = signal<string | null>(null);
   /** Why the last action on the open place failed. */
   protected readonly placeError = signal<string | null>(null);
   /**
@@ -186,8 +204,10 @@ export class PlacesPage {
    * dropped by the resource, and that read may have left before the change was stored.
    */
   private readonly outdated = signal(false);
-  /** Set when a spelling loses its place: the spellings are read again once no read of them is open. */
+  /** Set when a spelling comes or goes: the unrecognised ones are read again once no read of them is open. */
   private readonly unlisted = signal(false);
+  /** The same for the spellings given no place. */
+  private readonly undecided = signal(false);
 
   constructor() {
     effect((onCleanup) => {
@@ -204,6 +224,11 @@ export class PlacesPage {
       if (!this.unlisted() || this.waiting.isLoading()) return;
       this.unlisted.set(false);
       this.waiting.reload();
+    });
+    effect(() => {
+      if (!this.undecided() || this.withoutPlace.isLoading()) return;
+      this.undecided.set(false);
+      this.withoutPlace.reload();
     });
     let revealed = false;
     effect(() => {
@@ -238,21 +263,28 @@ export class PlacesPage {
   }
 
   protected mark(row: UnrecognisedRow): void {
-    this.openDialog({ kind: 'mark', row }, { placeIds: row.placeIds, remote: row.remote });
+    this.openDialog(
+      { kind: 'mark', row },
+      { ...NOTHING_CHOSEN, placeIds: row.placeIds, remote: row.remote },
+    );
+  }
+
+  protected changeNoPlace(row: NoPlaceRow): void {
+    this.openDialog({ kind: 'mark', row }, { ...NOTHING_CHOSEN, noPlace: true });
   }
 
   protected add(): void {
-    this.openDialog({ kind: 'add' }, NOTHING);
+    this.openDialog({ kind: 'add' }, NOTHING_CHOSEN);
   }
 
   protected move(): void {
     const line = this.open();
-    if (line) this.openDialog({ kind: 'move', line }, NOTHING);
+    if (line) this.openDialog({ kind: 'move', line }, NOTHING_CHOSEN);
   }
 
   protected mergeInto(): void {
     const line = this.open();
-    if (line) this.openDialog({ kind: 'merge', line }, NOTHING);
+    if (line) this.openDialog({ kind: 'merge', line }, NOTHING_CHOSEN);
   }
 
   private openDialog(dialog: Dialog, chosen: PlaceChoice): void {
@@ -266,18 +298,22 @@ export class PlacesPage {
     this.dialog.set(null);
   }
 
-  /** Save in the dialog of a spelling: all its vacancies get the places at once. */
+  /** Save in the dialog of a spelling: all its vacancies get the places, or none, at once. */
   protected async saveMark(choice: PlaceChoice): Promise<void> {
     const dialog = this.dialog();
     if (dialog?.kind !== 'mark') return;
     const key = dialog.row.key;
-    const mark: SpellingMark = choice.remote
-      ? { key, remote: true }
-      : { key, paths: choice.placeIds.map((id) => [{ id }]) };
     await this.inDialog(async () => {
-      const spelling = await this.api.markSpelling(mark);
-      this.marked.update((marked) => ({ ...marked, [key]: spelling }));
+      const spelling = await this.api.markSpelling(markOf(key, choice));
       this.dialog.set(null);
+      if (choice.noPlace) {
+        this.leaves(key, this.rows(), this.listed, this.decided, spelling);
+        return;
+      }
+      this.marked.update((marked) => ({ ...marked, [key]: spelling }));
+      if (this.decided().some((entry) => entry.spelling.key === key)) {
+        this.leaves(key, this.noPlace(), this.decided);
+      }
     });
   }
 
@@ -291,8 +327,8 @@ export class PlacesPage {
       const created = await this.api.createPlace(place.path);
       if (dialog?.kind === 'mark') {
         this.chosen.update(({ placeIds }) => ({
+          ...NOTHING_CHOSEN,
           placeIds: placeIds.includes(created.id) ? placeIds : [...placeIds, created.id],
-          remote: false,
         }));
         return;
       }
@@ -372,13 +408,65 @@ export class PlacesPage {
     if (!agreed) return;
     await this.onPlace(async () => {
       await this.api.unmarkSpelling(spelling.key);
-      this.marked.update((marked) => {
-        const rest = { ...marked };
-        delete rest[spelling.key];
-        return rest;
-      });
+      this.unmark(spelling.key);
       this.unlisted.set(true);
     });
+  }
+
+  /** The bin of a spelling given no place: it waits for a place again, which marking it anew takes back. */
+  protected async takeOffNoPlace(row: NoPlaceRow): Promise<void> {
+    await this.act(this.noPlaceError, async () => {
+      const spelling = await this.api.unmarkSpelling(row.key);
+      this.leaves(row.key, this.noPlace(), this.decided, this.listed, spelling);
+    });
+  }
+
+  private unmark(key: string): void {
+    this.marked.update((marked) => {
+      const rest = { ...marked };
+      delete rest[key];
+      return rest;
+    });
+  }
+
+  /**
+   * A spelling leaves the list `from`, for the end of `to` when that is given, and both are read again. The focus goes
+   * to the row after it, or before it for the last one, or to the spelling itself where it is now.
+   */
+  private leaves(
+    key: string,
+    rows: readonly SpellingRow[],
+    from: WritableSignal<SpellingCount[]>,
+    to?: WritableSignal<SpellingCount[]>,
+    spelling?: Spelling,
+  ): void {
+    const at = rows.findIndex((row) => row.key === key);
+    const near = rows[at + 1] ?? rows[at - 1];
+    const entry = from().find((it) => it.spelling.key === key);
+    from.update((list) => list.filter((it) => it !== entry));
+    if (to && entry && spelling) {
+      this.unmark(key);
+      to.update((list) => [...list, { ...entry, spelling }]);
+    }
+    this.unlisted.set(true);
+    this.undecided.set(true);
+    this.keepFocus(near?.key ?? key);
+  }
+
+  /** The button that had the focus is gone with its row: the focus goes to the row of `key`, else to Add a place. */
+  private keepFocus(key: string): void {
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const { activeElement, body } = host.ownerDocument;
+        if (activeElement !== body && activeElement !== null) return;
+        const row = [...host.querySelectorAll<HTMLElement>('.uline')].find(
+          (line) => line.dataset['key'] === key,
+        );
+        (row ?? host).querySelector<HTMLElement>(row ? 'button' : '.add')?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async mergePair(pair: DuplicatePair): Promise<void> {
@@ -420,6 +508,7 @@ export class PlacesPage {
     if (this.busy()) return;
     this.pairError.set(null);
     this.placeError.set(null);
+    this.noPlaceError.set(null);
     this.dialogError.set(null);
     this.busy.set(true);
     try {
@@ -437,4 +526,9 @@ export class PlacesPage {
       this.pipeline.reload();
     }
   }
+}
+
+function markOf(key: string, { placeIds, remote, noPlace }: PlaceChoice): SpellingMark {
+  if (noPlace) return { key, noPlace };
+  return remote ? { key, remote } : { key, paths: placeIds.map((id) => [{ id }]) };
 }

@@ -6,7 +6,7 @@ const ROWS: EvalRow[] = ['a', 'b', 'c'].map((key) => ({
   role: `Engineer ${key}`,
   company: 'Example Systems AG',
   logo: null,
-  location: { city: 'Zurich', places: [], remoteSpelling: null },
+  location: { city: 'Zurich', places: [], remoteSpelling: null, noPlaceSpelling: null },
   date: '2 days ago',
   pills: [],
 }));

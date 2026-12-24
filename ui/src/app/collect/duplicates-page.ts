@@ -98,7 +98,7 @@ export function duplicateRow(
     role: first?.role ?? w.noLongerStored,
     otherRole: second && second.role !== first?.role ? second.role : null,
     company: first?.company ?? second?.company ?? t.shared.hiddenEmployer,
-    location: first ?? { city: null, places: [], remoteSpelling: null },
+    location: first ?? { city: null, places: [], remoteSpelling: null, noPlaceSpelling: null },
     otherLocation: second && placeOf(second) !== placeOf(first) ? second : null,
     verdict: pill.text,
     tone: pill.tone,

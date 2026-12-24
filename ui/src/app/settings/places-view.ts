@@ -85,17 +85,27 @@ export interface DuplicatePair {
   readonly oldName: string;
 }
 
-/** A spelling the agent could not mark, with what the user chose for it in this visit. */
-export interface UnrecognisedRow {
+/** A spelling the user marks here. */
+export interface SpellingRow {
   readonly key: string;
   readonly raw: string;
   /** "For example: Senior Java Consultant, Tannwald IT Services AG"; empty without a vacancy. */
   readonly example: string;
+}
+
+/** A spelling the user gave no place. */
+export interface NoPlaceRow extends SpellingRow {
+  /** "3 vacancies". */
+  readonly vacancies: string;
+}
+
+/** A spelling the agent could not mark, with what the user chose for it in this visit. */
+export interface UnrecognisedRow extends SpellingRow {
   /** The names of the chosen places, or `Remote`; empty while not set. */
   readonly places: readonly string[];
   readonly placeIds: readonly string[];
   readonly remote: boolean;
-  /** "you removed it from its place"; empty for any other row. */
+  /** "you removed its marking"; empty for any other row. */
   readonly reason: string;
 }
 
@@ -339,6 +349,20 @@ export function keepingMarked(
   return [...kept, ...added.values()];
 }
 
+function exampleWords(w: PlaceWords['w'], example: SpellingCount['example']): string {
+  if (!example) return '';
+  return w.forExample(example.company ? `${example.role}, ${example.company}` : example.role);
+}
+
+export function noPlaceRows(w: PlaceWords['w'], decided: readonly SpellingCount[]): NoPlaceRow[] {
+  return decided.map(({ spelling, vacancies, example }) => ({
+    key: spelling.key,
+    raw: spelling.raw,
+    example: exampleWords(w, example),
+    vacancies: w.vacancies(vacancies),
+  }));
+}
+
 /**
  * The spellings waiting for the user as rows. One marked in this visit (`marked`, by key) stays with its places:
  * so the row does not jump away under the user.
@@ -356,9 +380,7 @@ export function unrecognisedRows(
     return {
       key: spelling.key,
       raw: spelling.raw,
-      example: example
-        ? w.forExample(example.company ? `${example.role}, ${example.company}` : example.role)
-        : '',
+      example: exampleWords(w, example),
       places: remote ? [w.remote] : now.placeIds.map((id) => names.get(id) ?? w.aPlace),
       placeIds: now.placeIds,
       remote,

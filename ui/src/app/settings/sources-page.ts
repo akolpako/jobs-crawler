@@ -23,7 +23,12 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { PlaceQuery } from '../api/place';
 import { EditLine, EditLineTools } from '../shared/edit-line/edit-line';
-import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
+import {
+  NOTHING_CHOSEN,
+  PlaceChoice,
+  PlaceDialog,
+  PlaceToStore,
+} from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { inCountryNames } from '../shared/place/country-names';
 import { Usage } from '../shared/usage/usage';
@@ -90,7 +95,6 @@ export interface LocationLine {
   readonly tools: EditLineTools;
 }
 
-const NOTHING: PlaceChoice = { placeIds: [], remote: false };
 const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
 
 /**
@@ -140,7 +144,7 @@ export class SourcesPage implements HasUnsavedChanges {
   );
   protected readonly options = computed(() => placeOptions(this.entries()));
   protected readonly dialog = signal<LocationDialog | null>(null);
-  protected readonly chosen = signal<PlaceChoice>(NOTHING);
+  protected readonly chosen = signal<PlaceChoice>(NOTHING_CHOSEN);
   protected readonly query = signal<PlaceQuery>(NO_QUERY);
   protected readonly found = this.api.searchPlaces(() => this.query());
   protected readonly foundValue = computed(() =>
@@ -490,7 +494,7 @@ export class SourcesPage implements HasUnsavedChanges {
     if (!draft) return;
     this.closeCurrent(false);
     const name = item ? this.locationLine(item).name : '';
-    this.chosen.set({ placeIds: item?.placeId ? [item.placeId] : [], remote: false });
+    this.chosen.set({ ...NOTHING_CHOSEN, placeIds: item?.placeId ? [item.placeId] : [] });
     this.query.set(NO_QUERY);
     this.dialogError.set(null);
     this.dialog.set({

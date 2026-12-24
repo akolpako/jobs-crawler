@@ -2,11 +2,13 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlaceQuery, PlaceSearch } from '../../api/place';
 import { GERMANY, MAGENWIL, TREE } from '../../api/place-testing';
-import { PlaceChoice, PlaceDialog, PlaceToStore } from './place-dialog';
+import { NOTHING_CHOSEN, PlaceChoice, PlaceDialog, PlaceToStore } from './place-dialog';
 import { placeOptions } from './place-options';
 import { I18n } from '../../i18n/i18n';
 import { Language } from '../../i18n/language';
 import { expectBusy } from '../../api/write-testing';
+
+const NOTHING_FOUND: PlaceSearch = { known: [], found: [], more: 0 };
 
 @Component({
   imports: [PlaceDialog],
@@ -17,7 +19,7 @@ import { expectBusy } from '../../api/write-testing';
         title="Place of “Zürich und/oder Mägenwil”"
         [options]="options"
         [multi]="multi()"
-        [remote]="multi()"
+        [spelling]="multi()"
         [add]="add()"
         [beyond]="beyond()"
         [found]="found()"
@@ -44,7 +46,7 @@ class Host {
   readonly searchFailed = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  readonly chosen = signal<PlaceChoice>({ placeIds: [], remote: false });
+  readonly chosen = signal<PlaceChoice>(NOTHING_CHOSEN);
   readonly query = signal<PlaceQuery>({ text: '', kinds: [] });
   readonly picked: string[] = [];
   readonly saved: PlaceChoice[] = [];
@@ -142,20 +144,26 @@ describe('PlaceDialog', () => {
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Find a place');
     });
 
-    it('lists Remote first, then the places by name with the parent of a shared name, no counts', async () => {
+    it('lists Remote and No place first, then the places by name with the parent of a shared name, no counts', async () => {
       await show();
 
-      expect(items().slice(0, 4)).toEqual(['Remote', 'Bern', 'Cham Switzerland', 'Cham Zug']);
+      expect(items().slice(0, 5)).toEqual([
+        'Remote',
+        'No place not a place, or one that does not matter',
+        'Bern',
+        'Cham Switzerland',
+        'Cham Zug',
+      ]);
       expect(element.querySelector('[role=listbox]')?.getAttribute('aria-multiselectable')).toBe(
         'true',
       );
     });
 
     it('lists the ticked places first', async () => {
-      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      host.chosen.set({ placeIds: ['zurich'], remote: false, noPlace: false });
       await show();
 
-      expect(items().slice(0, 2)).toEqual(['Remote', 'Zürich']);
+      expect(items()[2]).toBe('Zürich');
     });
 
     it('ticks a place on a click and unticks it on the next', async () => {
@@ -166,19 +174,66 @@ describe('PlaceDialog', () => {
       await click(option('Zürich'));
 
       expect(ticked()).toEqual(['Bern']);
-      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false });
+      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false, noPlace: false });
     });
 
     it('takes Remote instead of places and a place instead of Remote', async () => {
-      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      host.chosen.set({ placeIds: ['zurich'], remote: false, noPlace: false });
       await show();
 
       await click(option('Remote'));
       const remote = host.chosen();
       await click(option('Bern'));
 
-      expect(remote).toEqual({ placeIds: [], remote: true });
-      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false });
+      expect(remote).toEqual({ placeIds: [], remote: true, noPlace: false });
+      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false, noPlace: false });
+    });
+
+    it('takes No place instead of places and Remote, and each of them instead of No place', async () => {
+      host.chosen.set({ placeIds: ['zurich'], remote: false, noPlace: false });
+      await show();
+
+      await click(option('No place'));
+      const noPlace = host.chosen();
+      await click(option('Remote'));
+      const remote = host.chosen();
+      await click(option('No place'));
+      await click(option('Bern'));
+
+      expect(noPlace).toEqual({ placeIds: [], remote: false, noPlace: true });
+      expect(remote).toEqual({ placeIds: [], remote: true, noPlace: false });
+      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false, noPlace: false });
+    });
+
+    it('saves No place alone and nothing once it is unticked', async () => {
+      await show();
+
+      await click(option('No place'));
+      await click(button('Save'));
+      await click(option('No place'));
+
+      expect(host.saved).toEqual([{ placeIds: [], remote: false, noPlace: true }]);
+      expect(button('Save').disabled).toBe(true);
+    });
+
+    it('takes on Enter the place typed, not No place that begins alike', async () => {
+      await show();
+      await type('n', NOTHING_FOUND);
+
+      await press('Enter');
+
+      expect(items()[0]).toContain('No place');
+      expect(host.chosen().noPlace).toBe(false);
+      expect(host.chosen().placeIds).toHaveLength(1);
+    });
+
+    it('takes No place on Enter once its name is typed', async () => {
+      await show();
+      await type('no place', NOTHING_FOUND);
+
+      await press('Enter');
+
+      expect(host.chosen().noPlace).toBe(true);
     });
 
     it('takes no press on Save while the save runs, and keeps the focus', async () => {
@@ -203,7 +258,7 @@ describe('PlaceDialog', () => {
       await click(button('Save'));
 
       expect(nothing).toBe(true);
-      expect(host.saved).toEqual([{ placeIds: ['winterthur'], remote: false }]);
+      expect(host.saved).toEqual([{ placeIds: ['winterthur'], remote: false, noPlace: false }]);
     });
 
     it('says with nothing typed that any place can be added', async () => {
@@ -244,7 +299,7 @@ describe('PlaceDialog', () => {
     });
 
     it('makes the first place the server knows active and says what a click on it does', async () => {
-      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      host.chosen.set({ placeIds: ['zurich'], remote: false, noPlace: false });
       await show();
 
       await type('Mäg', { known: [], found: [MAGENWIL], more: 0 });
@@ -288,7 +343,7 @@ describe('PlaceDialog', () => {
     it('says when nothing is found that a small town needs its country', async () => {
       await show();
 
-      await type('Xyz', { known: [], found: [], more: 0 });
+      await type('Xyz', NOTHING_FOUND);
 
       expect(words(element.querySelector('.none-hit'))).toBe(
         'No place “Xyz” found. A small town is found once its country is among your places.',
@@ -322,7 +377,7 @@ describe('PlaceDialog', () => {
       await show();
       await type('Xyz');
 
-      host.found.set({ known: [], found: [], more: 0 });
+      host.found.set(NOTHING_FOUND);
       await fixture.whenStable();
 
       expect(items()).toEqual(['+ Create “Xyz” as a new place…']);
@@ -348,16 +403,30 @@ describe('PlaceDialog', () => {
       await TestBed.inject(I18n).use(language);
       await show();
 
-      await type(typed, { known: [], found: [], more: 0 });
+      await type(typed, NOTHING_FOUND);
 
       expect(items()[0]).toBe(remote);
+    });
+
+    it.each<[Language, string, string]>([
+      ['en', 'no pl', 'No place'],
+      ['ru', 'без', 'Без места'],
+      ['ru', 'no pl', 'Без места'],
+      ['de', 'kein', 'Kein Ort'],
+    ])('in %s finds No place by “%s”', async (language, typed, noPlace) => {
+      await TestBed.inject(I18n).use(language);
+      await show();
+
+      await type(typed, NOTHING_FOUND);
+
+      expect(items()[0].startsWith(noPlace)).toBe(true);
     });
 
     it('does not offer Remote for a word of another language', async () => {
       await TestBed.inject(I18n).use('de');
       await show();
 
-      await type('удал', { known: [], found: [], more: 0 });
+      await type('удал', NOTHING_FOUND);
 
       expect(items()).not.toContain('Remote');
     });
@@ -380,7 +449,7 @@ describe('PlaceDialog', () => {
 
     it('picks a place there is and says it opens its line', async () => {
       await show();
-      await type('Bern', { known: [], found: [], more: 0 });
+      await type('Bern', NOTHING_FOUND);
 
       const said = hint();
       await click(option('Bern'));
@@ -427,7 +496,7 @@ describe('PlaceDialog', () => {
   describe('a place of one’s own', () => {
     async function startForm(): Promise<void> {
       await show();
-      await type('Suurstoffi', { known: [], found: [], more: 0 });
+      await type('Suurstoffi', NOTHING_FOUND);
       await click(option('+ Create'));
     }
 

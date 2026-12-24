@@ -8,8 +8,8 @@ export type PlaceMode = 'row' | 'fact';
 
 /**
  * Where a vacancy is: the name of the lowest place its city stands for and nothing above it (`Cham`), several places
- * `Bern, Luzern +1` with all names in the tooltip, `Remote`, or a spelling not recognised yet as the site wrote it,
- * grey, italic and dotted (never colour alone). As a fact each name links to the place (`link` gives the address,
+ * `Bern, Luzern +1` with all names in the tooltip, `Remote`, a spelling the user gave no place as the site wrote it, in
+ * plain text, or one not recognised yet, grey, italic and dotted (never colour alone). As a fact each name links to the place (`link` gives the address,
  * the click asks the page to go there through `opened`) and an unrecognised spelling carries a dashed "unrecognized".
  */
 @Component({
@@ -42,6 +42,8 @@ export type PlaceMode = 'row' | 'fact';
       }
     } @else if (where.remoteSpelling) {
       <span>{{ t().shared.place.remote }}</span>
+    } @else if (where.noPlaceSpelling) {
+      <span>{{ where.city }}</span>
     } @else if (where.city) {
       <span
         class="unrec"

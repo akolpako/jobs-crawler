@@ -36,11 +36,15 @@ import { I18n } from '../../i18n/i18n';
 import { searchInCountryNames } from '../place/country-names';
 import { WriteControl } from '../writes';
 
-/** What is ticked in the dialog: places, or remote work instead of them. */
+/** What is ticked in the dialog: places, or remote work or no place at all instead of them. */
 export interface PlaceChoice {
   readonly placeIds: readonly string[];
   readonly remote: boolean;
+  readonly noPlace: boolean;
 }
+
+/** Nothing ticked. */
+export const NOTHING_CHOSEN: PlaceChoice = { placeIds: [], remote: false, noPlace: false };
 
 /** A place the dialog asks the page to store: the path and what the page says once it is stored. */
 export interface PlaceToStore {
@@ -61,7 +65,7 @@ interface Line {
   readonly cap?: string;
   /** What a click does, said under the list while the line is active. */
   readonly say: string;
-  readonly kind: 'remote' | 'known' | 'found' | 'create' | 'note';
+  readonly kind: 'remote' | 'no-place' | 'known' | 'found' | 'create' | 'note';
   readonly found?: FoundPlace;
   readonly option?: PlaceOption;
 }
@@ -83,8 +87,8 @@ const IN_DISTRICT: readonly PlaceKind[] = ['city'];
  * the ticked ones first; once something is typed, the countries, regions and cities the server knows beyond them
  * (`found`, the answer to `query`) under "Not in your places yet", and "+ Create “…” as a new place…", whose form
  * (name, City or District, Stands in by the same search) replaces the list. With `multi` a click ticks and Save
- * takes all, Remote (`remote`) standing instead of places; without it a click picks one. With `add` nothing is
- * ticked: a place there is is picked, a new one stored. A click on a place the server knows asks the page to store
+ * takes all, Remote and No place (`spelling`) each standing instead of places; without it a click picks one. With
+ * `add` nothing is ticked: a place there is is picked, a new one stored. A click on a place the server knows asks the page to store
  * it (`create`); the page ticks, picks or opens it. A change of the text makes the first line active (where places
  * are ticked or picked, the first one the server knows); arrows move it from the search, Enter takes it.
  * The dialog loads and stores nothing; `Esc` and Cancel ask to close and the focus goes back where it was.
@@ -283,8 +287,8 @@ export class PlaceDialog {
   readonly options = input<readonly PlaceOption[]>([]);
   /** Several places are ticked and Save takes them; otherwise a click picks one. */
   readonly multi = input(false);
-  /** Offers Remote as the first item; only with `multi`. */
-  readonly remote = input(false);
+  /** What is marked is a spelling: Remote and No place are offered first; only with `multi`. */
+  readonly spelling = input(false);
   /** All places: nothing is ticked, a place there is is picked and a new one stored. */
   readonly add = input(false);
   /** Whether typing finds the places the server knows and offers a place of one's own. */
@@ -298,7 +302,7 @@ export class PlaceDialog {
   /** Why the last Save or store failed; `null` for none. */
   readonly error = input<string | null>(null);
   /** What is ticked; the page adds a place it stored. */
-  readonly chosen = model<PlaceChoice>({ placeIds: [], remote: false });
+  readonly chosen = model<PlaceChoice>(NOTHING_CHOSEN);
   /** What the page asks the server: the text typed and, in the form, the kinds a new place stands in. */
   readonly query = model<PlaceQuery>({ text: '', kinds: ALL });
 
@@ -323,9 +327,10 @@ export class PlaceDialog {
     return own.at ? 'chosen' : 'form';
   });
   protected readonly ticks = computed(() => this.multi() && !this.add() && !this.own());
-  protected readonly nothingChosen = computed(
-    () => !this.chosen().remote && this.chosen().placeIds.length === 0,
-  );
+  protected readonly nothingChosen = computed(() => {
+    const { placeIds, remote, noPlace } = this.chosen();
+    return !remote && !noPlace && placeIds.length === 0;
+  });
   /** The answer of the server, when it is for what is typed now. */
   private readonly answer = computed(() => {
     const found = this.found();
@@ -345,7 +350,10 @@ export class PlaceDialog {
     const typed = this.own()?.text ?? this.text();
     if (!typed.trim()) return null;
     const leads = this.add() || this.own() !== null;
-    const first = leads ? undefined : takeable.find((line) => line.kind === 'found');
+    const first = leads
+      ? undefined
+      : (takeable.find((line) => line.kind === 'found') ??
+        takeable.find((line) => line.kind !== 'no-place' && line.kind !== 'create'));
     return (first ?? takeable[0])?.id ?? null;
   });
   protected readonly activeOption = computed(() => {
@@ -392,7 +400,11 @@ export class PlaceDialog {
     const known = this.knownLines(fold(raw), answer);
     const ticked = new Set(this.chosen().placeIds);
     const hit = known.some((line) => line.option && !ticked.has(line.option.id));
-    const lines = [...this.remoteLine(fold(raw)), ...(!this.add() || raw ? known : [])];
+    const lines = [
+      ...this.remoteLine(fold(raw)),
+      ...this.noPlaceLine(fold(raw)),
+      ...(!this.add() || raw ? known : []),
+    ];
     if (!this.beyond() || !raw) {
       return raw && !hit ? [...lines, note(words.noKnown(raw))] : lines;
     }
@@ -429,7 +441,7 @@ export class PlaceDialog {
   /** Remote, first, while the text could be it or it is ticked. */
   private remoteLine(typed: string): Line[] {
     const chosen = this.chosen().remote;
-    if (!this.multi() || !this.remote() || (typed && !this.namesRemote(typed) && !chosen)) {
+    if (!this.multi() || !this.spelling() || (typed && !this.namesRemote(typed) && !chosen)) {
       return [];
     }
     return [
@@ -441,6 +453,15 @@ export class PlaceDialog {
         say: '',
       },
     ];
+  }
+
+  /** No place, after Remote, while the text is the start of it or it is ticked. */
+  private noPlaceLine(typed: string): Line[] {
+    const { noPlace: name, noPlaceHint: hint } = this.t().shared.place;
+    const chosen = this.chosen().noPlace;
+    const named = ['No place', name].some((word) => fold(word).startsWith(typed));
+    if (!this.multi() || !this.spelling() || (!named && !chosen)) return [];
+    return [{ id: 'no-place', kind: 'no-place', name, hint, ticked: chosen, say: '' }];
   }
 
   /** The places there are that the text names, by their name or another the server knows; ticked ones first. */
@@ -566,7 +587,10 @@ export class PlaceDialog {
   protected take(line: Line): void {
     switch (line.kind) {
       case 'remote':
-        this.chosen.update(({ remote }) => ({ placeIds: [], remote: !remote }));
+        this.chosen.update(({ remote }) => ({ ...NOTHING_CHOSEN, remote: !remote }));
+        return;
+      case 'no-place':
+        this.chosen.update(({ noPlace }) => ({ ...NOTHING_CHOSEN, noPlace: !noPlace }));
         return;
       case 'known':
         this.takeKnown(line);
@@ -598,10 +622,10 @@ export class PlaceDialog {
       return;
     }
     this.chosen.update(({ placeIds }) => ({
+      ...NOTHING_CHOSEN,
       placeIds: placeIds.includes(option.id)
         ? placeIds.filter((it) => it !== option.id)
         : [...placeIds, option.id],
-      remote: false,
     }));
   }
 

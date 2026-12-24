@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.TownFilesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
@@ -91,6 +92,7 @@ public final class E2eServer {
                 SourceConfigRepository sources,
                 PlaceRepository places,
                 TownRepository towns,
+                TownFilesUseCase townFiles,
                 ManagePlacesUseCase markPlaces,
                 DuplicateDecisionRepository decisions,
                 ConfigureUseCase configure) {
@@ -101,7 +103,7 @@ public final class E2eServer {
                     vacancies,
                     companies,
                     sources,
-                    new E2eData.Places(places, towns),
+                    new E2eData.Places(places, towns, townFiles),
                     markPlaces,
                     decisions,
                     configure);

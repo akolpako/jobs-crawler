@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.TownFilesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
@@ -39,6 +40,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -173,6 +175,7 @@ final class E2eData {
     private final SourceConfigRepository sources;
     private final PlaceRepository places;
     private final TownRepository towns;
+    private final TownFilesUseCase townFiles;
     private final ManagePlacesUseCase markPlaces;
     private final DuplicateDecisionRepository decisions;
     private final ConfigureUseCase configure;
@@ -192,13 +195,14 @@ final class E2eData {
         this.sources = sources;
         this.places = places.places();
         this.towns = places.towns();
+        this.townFiles = places.townFiles();
         this.markPlaces = markPlaces;
         this.decisions = decisions;
         this.configure = configure;
     }
 
     /** Where the places are stored: the places with their spellings, and the towns of the countries. */
-    record Places(PlaceRepository places, TownRepository towns) {}
+    record Places(PlaceRepository places, TownRepository towns, TownFilesUseCase townFiles) {}
 
     /**
      * Empties everything but the preset's settings, criteria and sources, and stores the data again. Versions of the
@@ -282,10 +286,16 @@ final class E2eData {
     }
 
     /**
-     * Waits for the download of the towns of Switzerland, which the first place of the country starts in the
-     * background from the saved file, and dates it 19 Nov, so that the page always says the same.
+     * Downloads the towns of a stored Switzerland that has none, from the saved file, as on the user's word: the sites
+     * of the data are switched off, so the server would not. Waits for the download and dates it 19 Nov, so that the
+     * page always says the same.
      */
     private void settleTowns() {
+        if (towns.findFile("CH").isEmpty()) {
+            places.findAll().stream()
+                    .filter(place -> place.kind() == PlaceKind.COUNTRY && "CH".equals(place.code()))
+                    .forEach(switzerland -> townFiles.download(switzerland.id()));
+        }
         Instant until = Instant.now().plusSeconds(TOWNS_WAIT_SECONDS);
         while (towns.findFile("CH")
                 .filter(file -> file.state() instanceof TownFile.State.Loading)

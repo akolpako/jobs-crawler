@@ -8,7 +8,6 @@ import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
@@ -18,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunTask;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -52,7 +52,7 @@ public final class RunFixture {
     private @Nullable String builtInRunId;
     private ModelChoice choice = new ModelChoice.Auto(ModelTier.BALANCED);
     private ModelLimits limits = ModelLimits.DEFAULT;
-    private @Nullable ChosenModels chosen;
+    private List<RunTask> tasks = List.of();
     private final List<ModelUsage> usage = new ArrayList<>();
     private boolean stopRequested;
     private @Nullable StopReason stopReason;
@@ -127,11 +127,11 @@ public final class RunFixture {
 
     /** Chose Haiku 5.5 and Sonnet 5.5, the first models of the tier balanced. */
     public RunFixture withModelsChosen() {
-        return withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", null, null));
+        return withTasks(RunTasksFixture.create().build());
     }
 
-    public RunFixture withModelsChosen(ChosenModels chosen) {
-        this.chosen = chosen;
+    public RunFixture withTasks(List<RunTask> tasks) {
+        this.tasks = List.copyOf(tasks);
         return this;
     }
 
@@ -142,7 +142,9 @@ public final class RunFixture {
      */
     public RunFixture withUsage(String model, @Nullable String costUsd) {
         this.usage.add(new ModelUsage(
-                model, new TokenUsage(1000, 100, 0, 0, 0), costUsd == null ? null : new BigDecimal(costUsd)));
+                ModelRefFixture.anthropic(model),
+                new TokenUsage(1000, 100, 0, 0, 0),
+                costUsd == null ? null : new BigDecimal(costUsd)));
         return this;
     }
 
@@ -377,7 +379,7 @@ public final class RunFixture {
         run.startCardCheck();
         String chosenModel = cardModel;
         if (chosenModel != null) {
-            run.chooseCardModel(chosenModel);
+            run.chooseCardModel(ModelRefFixture.anthropic(chosenModel));
         }
         usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
         run.cardChecked(cardCounters);
@@ -415,9 +417,8 @@ public final class RunFixture {
         if (counted != null) {
             run.count(counted);
         }
-        ChosenModels models = chosen;
-        if (models != null) {
-            run.chooseModels(models);
+        if (!tasks.isEmpty()) {
+            run.chooseModels(tasks);
         }
         run.counted(stepCounters);
         usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));

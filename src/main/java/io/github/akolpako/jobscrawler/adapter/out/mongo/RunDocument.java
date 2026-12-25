@@ -1,10 +1,13 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument.LimitsDocument;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelMode;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -12,7 +15,6 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
@@ -29,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.RunTask;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -248,10 +251,12 @@ public record RunDocument(
     /**
      * The part of a collect run whose cards a model judged.
      *
-     * @param model   absent until the check chose it, and when it ended without one
-     * @param outcome absent while the check goes, and when the run ended during it
+     * @param provider absent without a {@code model}, and in runs stored before it existed
+     * @param model    absent until the check chose it, and when it ended without one
+     * @param outcome  absent while the check goes, and when the run ended during it
      */
     record CardCheckDocument(
+            @Nullable String provider,
             @Nullable String model,
             List<UsageDocument> usage,
             int judged,
@@ -262,8 +267,10 @@ public record RunDocument(
 
         static CardCheckDocument from(CardCheckRun check) {
             CardCheckCounters counters = check.counters();
+            ModelRef model = check.model();
             return new CardCheckDocument(
-                    check.model(),
+                    model == null ? null : Keys.of(model.provider()),
+                    model == null ? null : model.model(),
                     check.usage().stream().map(UsageDocument::from).toList(),
                     counters.judged(),
                     counters.rejected(),
@@ -273,8 +280,9 @@ public record RunDocument(
         }
 
         CardCheckRun toDomain() {
+            String asked = model;
             return new CardCheckRun(
-                    model,
+                    asked == null ? null : new ModelRef(providerOf(provider), asked),
                     usage.stream().map(UsageDocument::toDomain).toList(),
                     new CardCheckCounters(judged, rejected, deferred, unanswered),
                     Keys.parseNullable(CardCheckOutcome.class, outcome));
@@ -283,13 +291,13 @@ public record RunDocument(
 
     /**
      * The part of a run of the built-in evaluation, flat: the choice is {@code mode} with either {@code tier} or both
-     * {@code smallModel} and {@code largeModel}, the models it chose are {@code small} and {@code large}.
+     * {@code smallModel} and {@code largeModel}. The models it chose are in {@code tasks}; the six fields from
+     * {@code small} to {@code largeInsteadOf} hold them in documents written before that and are not written any more.
      *
      * @param tier       only with {@code auto}
      * @param smallModel only with {@code manual}
      * @param largeModel only with {@code manual}
-     * @param small      absent until the run chose its models
-     * @param large      absent until the run chose its models
+     * @param tasks      absent in documents with {@code small} and {@code large}
      * @param costUsd    the cost of every call together, kept for the sums of spending; absent when a price is
      *                   unknown
      * @param stopReason absent while the run goes
@@ -300,6 +308,7 @@ public record RunDocument(
             @Nullable String tier,
             @Nullable String smallModel,
             @Nullable String largeModel,
+            @Nullable List<RunTaskDocument> tasks,
             @Nullable String small,
             @Nullable String large,
             @Nullable Boolean smallFallback,
@@ -324,7 +333,6 @@ public record RunDocument(
 
         static BuiltInDocument from(BuiltInEvaluation evaluation) {
             ModelChoice choice = evaluation.choice();
-            ChosenModels chosen = evaluation.chosen();
             BigDecimal cost = evaluation.costUsd();
             return new BuiltInDocument(
                     Keys.of(evaluation.provider()),
@@ -332,12 +340,13 @@ public record RunDocument(
                     choice instanceof ModelChoice.Auto auto ? Keys.of(auto.tier()) : null,
                     choice instanceof ModelChoice.Manual manual ? manual.smallModel() : null,
                     choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
-                    chosen == null ? null : chosen.small(),
-                    chosen == null ? null : chosen.large(),
-                    chosen != null && chosen.smallFallback(),
-                    chosen != null && chosen.largeFallback(),
-                    chosen == null ? null : chosen.smallInsteadOf(),
-                    chosen == null ? null : chosen.largeInsteadOf(),
+                    evaluation.tasks().stream().map(RunTaskDocument::from).toList(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
                     LimitsDocument.from(evaluation.limits()),
                     evaluation.usage().stream().map(UsageDocument::from).toList(),
                     cost == null ? null : new Decimal128(cost),
@@ -366,7 +375,7 @@ public record RunDocument(
                                 smallModel,
                                 largeModel),
                         limits.toDomain(),
-                        chosen(runId),
+                        tasksOf(runId),
                         usage.stream().map(UsageDocument::toDomain).toList(),
                         new BuiltInCounters(
                                 passed,
@@ -389,21 +398,37 @@ public record RunDocument(
             }
         }
 
-        private @Nullable ChosenModels chosen(String runId) {
+        private List<RunTask> tasksOf(String runId) {
+            List<RunTaskDocument> stored = tasks;
+            return stored == null
+                    ? tasksOfPair(runId)
+                    : stored.stream().map(RunTaskDocument::toDomain).toList();
+        }
+
+        /**
+         * A document written before each task had a model: the small one did the filter, the large one the rating.
+         * Whether briefs were written or texts translated it does not say.
+         */
+        private List<RunTask> tasksOfPair(String runId) {
             String smallChosen = small;
             String largeChosen = large;
             if ((smallChosen == null) != (largeChosen == null)) {
                 throw new IllegalArgumentException("Run " + runId + " chose one model of two");
             }
-            return smallChosen == null || largeChosen == null
-                    ? null
-                    : new ChosenModels(
-                            smallChosen,
-                            largeChosen,
-                            smallInsteadOf,
+            if (smallChosen == null || largeChosen == null) {
+                return List.of();
+            }
+            ProviderKind asked = Keys.parse(ProviderKind.class, provider);
+            ModelRef filter = new ModelRef(asked, smallChosen);
+            boolean filterFallback = fallback(smallFallback, smallInsteadOf);
+            return List.of(
+                    new RunTask.Chosen(AiTask.HARD_RULES, filter, smallInsteadOf, filterFallback),
+                    new RunTask.Chosen(AiTask.REJECTION_CHECK, filter, smallInsteadOf, filterFallback),
+                    new RunTask.Chosen(
+                            AiTask.RATING,
+                            new ModelRef(asked, largeChosen),
                             largeInsteadOf,
-                            fallback(smallFallback, smallInsteadOf),
-                            fallback(largeFallback, largeInsteadOf));
+                            fallback(largeFallback, largeInsteadOf)));
         }
 
         // A document written before the flags were kept has none; its replaced model says it then.
@@ -416,6 +441,52 @@ public record RunDocument(
             return reason == null
                     ? new Progress.Running(stopRequested)
                     : new Progress.Ended(Keys.parse(StopReason.class, reason));
+        }
+    }
+
+    /**
+     * What one task of a run worked with.
+     *
+     * @param provider  absent with a {@code problem}, as {@code model} and {@code fallback}
+     * @param insteadOf the first model of the tier's list, when {@code model} stands in for it and it is known
+     * @param problem   why the task had no model; absent when it had one
+     */
+    record RunTaskDocument(
+            String task,
+            @Nullable String provider,
+            @Nullable String model,
+            @Nullable String insteadOf,
+            @Nullable Boolean fallback,
+            @Nullable String problem) {
+
+        static RunTaskDocument from(RunTask task) {
+            return switch (task) {
+                case RunTask.Chosen chosen ->
+                    new RunTaskDocument(
+                            Keys.of(chosen.task()),
+                            Keys.of(chosen.model().provider()),
+                            chosen.model().model(),
+                            chosen.insteadOf(),
+                            chosen.fallback(),
+                            null);
+                case RunTask.Blocked blocked ->
+                    new RunTaskDocument(Keys.of(blocked.task()), null, null, null, null, Keys.of(blocked.problem()));
+            };
+        }
+
+        RunTask toDomain() {
+            AiTask settled = Keys.parse(AiTask.class, task);
+            String why = problem;
+            if (why != null) {
+                return new RunTask.Blocked(settled, Keys.parse(TaskProblem.class, why));
+            }
+            return new RunTask.Chosen(
+                    settled,
+                    new ModelRef(
+                            Keys.parse(ProviderKind.class, Objects.requireNonNull(provider, "provider")),
+                            Objects.requireNonNull(model, "model")),
+                    insteadOf,
+                    Boolean.TRUE.equals(fallback));
         }
     }
 
@@ -512,8 +583,17 @@ public record RunDocument(
         }
     }
 
-    /** @param costUsd absent when the price of the model is unknown */
+    // Documents written before a run kept the provider of a model are all of Anthropic, the only provider then.
+    private static ProviderKind providerOf(@Nullable String stored) {
+        return stored == null ? ProviderKind.ANTHROPIC : Keys.parse(ProviderKind.class, stored);
+    }
+
+    /**
+     * @param provider absent in documents written before runs kept it
+     * @param costUsd  absent when the price of the model is unknown
+     */
     record UsageDocument(
+            @Nullable String provider,
             String model,
             long inputTokens,
             long outputTokens,
@@ -526,7 +606,8 @@ public record RunDocument(
             TokenUsage tokens = usage.tokens();
             BigDecimal cost = usage.costUsd();
             return new UsageDocument(
-                    usage.model(),
+                    Keys.of(usage.model().provider()),
+                    usage.model().model(),
                     tokens.input(),
                     tokens.output(),
                     tokens.cacheWrite(),
@@ -538,7 +619,7 @@ public record RunDocument(
         ModelUsage toDomain() {
             Decimal128 cost = costUsd;
             return new ModelUsage(
-                    model,
+                    new ModelRef(providerOf(provider), model),
                     new TokenUsage(inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens, webSearches),
                     cost == null ? null : cost.bigDecimalValue());
         }

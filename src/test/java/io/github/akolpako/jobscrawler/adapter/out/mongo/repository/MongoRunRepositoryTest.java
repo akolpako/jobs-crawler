@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
@@ -13,10 +14,20 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
+import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -26,6 +37,8 @@ import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -130,54 +143,159 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     }
 
     @Test
-    void findById_builtInStoredBeforeInsteadOfAndNames_readsStoredFallbackAndNoNames() {
-        Run run = RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
-                .build();
-        run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", "Java Engineer", "Example AG"));
-        Run stored = repository.insert(run);
-        mongo.updateFirst(
-                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
-                new Update()
-                        .unset("builtIn.largeInsteadOf")
-                        .unset("builtIn.refused.0.role")
-                        .unset("builtIn.refused.0.company"),
-                RunDocument.COLLECTION);
-
-        assertThat(repository.findById(stored.id()))
-                .get(RunAssert.RUN)
-                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, null, false, true))
+    void findById_runOfOneModelPair_readsItsTasksAndUsage() {
+        RunAssert.assertThat(storedBeforeTasks("""
+                        {"small": "claude-haiku-5-5", "large": "claude-opus-5-5",
+                         "smallFallback": false, "largeFallback": true, "largeInsteadOf": "claude-sonnet-5-5"}"""))
+                .isOk()
+                .hasStopReason(StopReason.DONE)
+                .hasChoice(new ModelChoice.Auto(ModelTier.BALANCED))
+                .hasTasks(RunTasksFixture.create()
+                        .with(AiTask.RATING, OPUS, SONNET)
+                        .build())
+                .hasUsage(
+                        new ModelUsage(anthropic(HAIKU), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12")),
+                        new ModelUsage(anthropic(OPUS), new TokenUsage(10, 1, 0, 0, 2), null))
                 .hasRefused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", null, null));
     }
 
     @Test
-    void findById_smallFallbackStoredWithoutInsteadOf_readsFallback() {
-        Run stored = repository.insert(RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels(SONNET, OPUS, HAIKU, null))
-                .build());
-        mongo.updateFirst(
-                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
-                new Update().unset("builtIn.smallInsteadOf"),
-                RunDocument.COLLECTION);
-
-        assertThat(repository.findById(stored.id()))
-                .get(RunAssert.RUN)
-                .hasModelsChosen(new ChosenModels(SONNET, OPUS, null, null, true, false));
+    void findById_runStoredWithFallbackButNoInsteadOf_readsFallback() {
+        RunAssert.assertThat(storedBeforeTasks("""
+                        {"small": "claude-sonnet-5-5", "large": "claude-opus-5-5",
+                         "smallFallback": true, "largeFallback": true}"""))
+                .hasTasks(RunTasksFixture.create()
+                        .withFallback(AiTask.HARD_RULES, SONNET)
+                        .withFallback(AiTask.REJECTION_CHECK, SONNET)
+                        .withFallback(AiTask.RATING, OPUS)
+                        .build());
     }
 
     @Test
-    void findById_builtInStoredWithoutFallbackFlags_derivesThemFromInsteadOf() {
-        Run stored = repository.insert(RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
-                .build());
-        mongo.updateFirst(
-                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
-                new Update().unset("builtIn.smallFallback").unset("builtIn.largeFallback"),
-                RunDocument.COLLECTION);
+    void findById_runStoredWithoutFallbackFlags_derivesThemFromInsteadOf() {
+        RunAssert.assertThat(storedBeforeTasks("""
+                        {"small": "claude-sonnet-5-5", "large": "claude-opus-5-5",
+                         "smallInsteadOf": "claude-haiku-5-5"}"""))
+                .hasTasks(RunTasksFixture.create()
+                        .withFilter(SONNET, HAIKU)
+                        .with(AiTask.RATING, OPUS)
+                        .build());
+    }
 
-        assertThat(repository.findById(stored.id()))
+    @Test
+    void findById_runStoredBeforeItChoseModels_readsNoTasks() {
+        RunAssert.assertThat(storedBeforeTasks("{}")).hasTasks(List.of());
+    }
+
+    @Test
+    void findById_cardCheckStoredWithoutProvider_readsItAsOfAnthropic() {
+        String id = storedRaw("""
+                {"stage": "collect", "source": "jobsch", "status": "ok", "trigger": "manual",
+                 "counters": {"found": 40, "new": 12},
+                 "cardCheck": {"model": "claude-haiku-5-5",
+                               "usage": [{"model": "claude-haiku-5-5", "inputTokens": 1000, "outputTokens": 100,
+                                          "cacheWriteTokens": 20, "cacheReadTokens": 30, "webSearches": 0,
+                                          "costUsd": {"$numberDecimal": "0.12"}}],
+                               "judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2, "outcome": "done"}}""");
+
+        assertThat(repository.findById(id))
                 .get(RunAssert.RUN)
-                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET, false, true));
+                .hasCardCheck(new CardCheckRun(
+                        anthropic(HAIKU),
+                        List.of(new ModelUsage(
+                                anthropic(HAIKU), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"))),
+                        new CardCheckCounters(40, 25, 5, 2),
+                        CardCheckOutcome.DONE));
+    }
+
+    @Test
+    void findById_cvAdviceStoredWithoutProviderOfUsage_readsItAsOfAnthropic() {
+        String id = storedRaw("""
+                {"stage": "cv", "source": "general", "status": "ok", "trigger": "manual", "counters": {},
+                 "cvAdvice": {"kind": "general", "cvId": "cv-1", "provider": "anthropic",
+                              "mode": "auto", "tier": "balanced", "model": "claude-opus-5-5", "modelFallback": false,
+                              "usage": [{"model": "claude-opus-5-5", "inputTokens": 1000, "outputTokens": 100,
+                                         "cacheWriteTokens": 20, "cacheReadTokens": 30, "webSearches": 0,
+                                         "costUsd": {"$numberDecimal": "0.12"}}],
+                              "costUsd": {"$numberDecimal": "0.12"}, "stopReason": "done"}}""");
+
+        assertThat(repository.findById(id))
+                .get()
+                .extracting(run -> run.cvAdvice().orElseThrow())
+                .isEqualTo(new CvAdviceRun(
+                        CvAdviceRun.Kind.GENERAL,
+                        null,
+                        "cv-1",
+                        ProviderKind.ANTHROPIC,
+                        new ModelChoice.Auto(ModelTier.BALANCED),
+                        OPUS,
+                        false,
+                        List.of(new ModelUsage(
+                                anthropic(OPUS), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"))),
+                        StopReason.DONE));
+    }
+
+    @Test
+    void insert_builtInRun_storesTasksInsteadOfOneModelPair() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withTasks(RunTasksFixture.create()
+                        .with(AiTask.RATING, OPUS, SONNET)
+                        .withProblem(AiTask.COMPANY_BRIEFS, TaskProblem.NO_WEB_SEARCH)
+                        .build())
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField(
+                        "builtIn.tasks",
+                        List.of(
+                                chosen("hard_rules", HAIKU).append("fallback", false),
+                                chosen("rejection_check", HAIKU).append("fallback", false),
+                                chosen("rating", OPUS)
+                                        .append("insteadOf", SONNET)
+                                        .append("fallback", true),
+                                new Document("task", "company_briefs").append("problem", "no_web_search")))
+                .hasNoFields("builtIn.small", "builtIn.large", "builtIn.smallFallback", "builtIn.largeInsteadOf");
+    }
+
+    private static Document chosen(String task, String model) {
+        return new Document("task", task).append("provider", "anthropic").append("model", model);
+    }
+
+    private Run storedBeforeTasks(String models) {
+        Document run = Document.parse("""
+                {"stage": "evaluate", "status": "ok", "trigger": "manual", "counters": {},
+                 "builtIn": {"provider": "anthropic", "mode": "auto", "tier": "balanced",
+                             "limits": {"vacanciesPerStage": 20, "costUsd": {"$numberDecimal": "1.50"}},
+                             "usage": [{"model": "claude-haiku-5-5", "inputTokens": 1000, "outputTokens": 100,
+                                        "cacheWriteTokens": 20, "cacheReadTokens": 30, "webSearches": 0,
+                                        "costUsd": {"$numberDecimal": "0.12"}},
+                                       {"model": "claude-opus-5-5", "inputTokens": 10, "outputTokens": 1,
+                                        "cacheWriteTokens": 0, "cacheReadTokens": 0, "webSearches": 2}],
+                             "passed": 4, "filtered": 6, "places": 0, "rated": 4, "ratingRejected": 1,
+                             "briefs": 2, "briefsSkipped": 0, "translated": 3, "ratedAfterPassing": 0,
+                             "refused": [{"vacancyId": "vacancy-1", "stage": "filter", "criteriaVersion": 2,
+                                          "reason": "no verdict"}],
+                             "stopRequested": false, "stopReason": "done"}}""");
+        run.get("builtIn", Document.class).putAll(Document.parse(models));
+        return repository.findById(storedRaw(run)).orElseThrow();
+    }
+
+    private String storedRaw(String run) {
+        return storedRaw(Document.parse(run));
+    }
+
+    private String storedRaw(Document run) {
+        ObjectId id = new ObjectId("6750a1b2c3d4e5f6a7b8c9d0");
+        run.append("_id", id)
+                .append("dryRun", false)
+                .append("startedAt", Date.from(STARTED_AT))
+                .append("finishedAt", Date.from(STARTED_AT))
+                .append("marks", List.of())
+                .append("errors", List.of())
+                .append("version", 0L);
+        mongo.getCollection(RunDocument.COLLECTION).insertOne(run);
+        return id.toHexString();
     }
 
     @Test
@@ -193,18 +311,6 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
         assertThat(repository.findById(stored.id()))
                 .get(RunAssert.RUN)
                 .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0));
-    }
-
-    @Test
-    void insert_fallbackModel_storesWhatItStandsInFor() {
-        Run stored = repository.insert(RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
-                .build());
-
-        documents
-                .assertThat(RunDocument.COLLECTION, stored.id())
-                .hasField("builtIn.largeFallback", true)
-                .hasField("builtIn.largeInsteadOf", SONNET);
     }
 
     @Test

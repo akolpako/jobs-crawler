@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceExcepti
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
@@ -181,11 +182,11 @@ final class CollectProgress {
         run.startCardCheck();
     }
 
-    void cardModel(String model) {
+    void cardModel(ModelRef model) {
         run.chooseCardModel(model);
     }
 
-    void cardUsed(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
+    void cardUsed(ModelRef model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
         run.used(model, tokens, costUsd);
     }
 

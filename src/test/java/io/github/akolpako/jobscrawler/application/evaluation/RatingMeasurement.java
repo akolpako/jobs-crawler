@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.MeasuredModel;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -50,7 +51,9 @@ public final class RatingMeasurement {
                                 "Set " + order.set(),
                                 "Model %s, repeats %d, vacancies %d in %d batches"
                                         .formatted(
-                                                order.access().models().large(),
+                                                order.access()
+                                                        .model(AiTask.RATING)
+                                                        .model(),
                                                 order.repeats(),
                                                 outcomes.size(),
                                                 results.size())),

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.StepTokens;
 import java.util.function.Function;
 
@@ -9,4 +10,4 @@ import java.util.function.Function;
  *
  * @param perVacancy {@link CostProfile#filter} or {@link CostProfile#rating}
  */
-record StageModel(String model, Function<CostProfile, StepTokens> perVacancy) {}
+record StageModel(ModelRef model, Function<CostProfile, StepTokens> perVacancy) {}

@@ -12,12 +12,14 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -36,7 +38,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
     class Start {
 
         @Test
-        void start_defaultTier_recordsChosenPairAndEndsDone() {
+        void start_defaultTier_recordsModelOfEveryTaskAndEndsDone() {
             Run run = startedAndRun();
 
             RunAssert.assertThat(run)
@@ -44,7 +46,10 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .isOk()
                     .hasStopReason(StopReason.DONE)
                     .hasChoice(new ModelChoice.Auto(ModelTier.BALANCED))
-                    .hasModelsChosen(new ChosenModels(ModelTableFixture.HAIKU, ModelTableFixture.SONNET, null, null));
+                    .hasTasks(RunTasksFixture.create()
+                            .with(AiTask.COMPANY_BRIEFS, ModelTableFixture.SONNET)
+                            .with(AiTask.TRANSLATION, ModelTableFixture.HAIKU)
+                            .build());
             assertThat(run.trigger()).isEqualTo(RunTrigger.MANUAL);
         }
 
@@ -53,15 +58,46 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             catalog.offers(List.of(HAIKU, OPUS));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasModelsChosen(new ChosenModels(
-                            ModelTableFixture.HAIKU, ModelTableFixture.OPUS, null, ModelTableFixture.SONNET));
+                    .hasTasks(RunTasksFixture.create()
+                            .with(AiTask.RATING, ModelTableFixture.OPUS, ModelTableFixture.SONNET)
+                            .with(AiTask.COMPANY_BRIEFS, ModelTableFixture.OPUS, ModelTableFixture.SONNET)
+                            .with(AiTask.TRANSLATION, ModelTableFixture.HAIKU)
+                            .build());
+        }
+
+        @Test
+        void start_briefsAndTranslationOff_recordsOnlyTheTasksOfTheTwoSteps() {
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withBriefs(false)
+                    .withTranslate(false)
+                    .build());
+
+            RunAssert.assertThat(startedAndRun())
+                    .hasTasks(RunTasksFixture.create().build());
+        }
+
+        @Test
+        void start_modelWithoutWebSearch_recordsWhyTheBriefsHadNone() {
+            settings.save(ModelSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withBriefs(true)
+                    .withTranslate(false)
+                    .build());
+            model.withoutWebSearch();
+
+            RunAssert.assertThat(startedAndRun())
+                    .hasStopReason(StopReason.DONE)
+                    .hasTasks(RunTasksFixture.create()
+                            .withProblem(AiTask.COMPANY_BRIEFS, TaskProblem.NO_WEB_SEARCH)
+                            .build());
         }
 
         @Test
         void start_beforeBackground_runGoesWithoutModels() {
             String runId = service.start();
 
-            RunAssert.assertThat(runs.get(runId)).isGoing(false).hasModelsChosen(null);
+            RunAssert.assertThat(runs.get(runId)).isGoing(false).hasTasks(List.of());
         }
 
         @Test
@@ -73,7 +109,11 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             RunAssert.assertThat(startedAndRun())
                     .hasStopReason(StopReason.DONE)
                     .hasChoice(new ModelChoice.Manual(ModelTableFixture.SONNET, ModelTableFixture.OPUS))
-                    .hasModelsChosen(new ChosenModels(ModelTableFixture.SONNET, ModelTableFixture.OPUS, null, null));
+                    .hasTasks(RunTasksFixture.create()
+                            .withFilter(ModelTableFixture.SONNET)
+                            .with(AiTask.RATING, ModelTableFixture.OPUS)
+                            .with(AiTask.TRANSLATION, ModelTableFixture.SONNET)
+                            .build());
         }
 
         @Test
@@ -122,7 +162,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             RunAssert.assertThat(startedAndRun())
                     .hasFailedWith("No model of the tier balanced is available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
-                    .hasModelsChosen(null);
+                    .hasTasks(List.of());
         }
 
         @Test
@@ -135,7 +175,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             RunAssert.assertThat(startedAndRun())
                     .hasFailedWith("Model claude-opus-5-5 is not available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
-                    .hasModelsChosen(null);
+                    .hasTasks(List.of());
         }
 
         @Test

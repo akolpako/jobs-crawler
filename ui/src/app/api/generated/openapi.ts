@@ -1171,6 +1171,8 @@ export interface components {
         /** @enum {string} */
         readonly AdviceState: "none" | "running" | "done" | "failed";
         /** @enum {string} */
+        readonly AiTask: "card_check" | "hard_rules" | "rejection_check" | "company_briefs" | "rating" | "translation" | "cv_review" | "cv_fit";
+        /** @enum {string} */
         readonly AliasStateAliasKind: "pending" | "resolved" | "remote" | "unsure" | "ambiguous" | "no_place";
         readonly ApplicationMetricsResponse: {
             /** Format: int32 */
@@ -1359,6 +1361,7 @@ export interface components {
             readonly smallInsteadOf: string | null;
             readonly stopReason: components["schemas"]["StopReason"] | null;
             readonly stopRequested: boolean;
+            readonly tasks: readonly components["schemas"]["RunTaskBody"][];
             readonly tier: components["schemas"]["ModelTier"] | null;
             /** Format: int32 */
             readonly translated: number;
@@ -1429,6 +1432,7 @@ export interface components {
             readonly judged: number;
             readonly model: string | null;
             readonly outcome: components["schemas"]["CardCheckOutcome"] | null;
+            readonly provider: components["schemas"]["ProviderKind"] | null;
             /** Format: int32 */
             readonly rejected: number;
             /** Format: int32 */
@@ -2771,6 +2775,14 @@ export interface components {
         readonly RunStage: "collect" | "filter" | "rating" | "evaluate" | "cv";
         /** @enum {string} */
         readonly RunStatus: "running" | "ok" | "failed";
+        readonly RunTaskBody: {
+            readonly fallback: boolean;
+            readonly insteadOf: string | null;
+            readonly model: string | null;
+            readonly problem: components["schemas"]["TaskProblem"] | null;
+            readonly provider: components["schemas"]["ProviderKind"] | null;
+            readonly task: components["schemas"]["AiTask"];
+        };
         /** @enum {string} */
         readonly RunTrigger: "schedule" | "manual" | "startup" | "agent" | "upload";
         readonly RunUsageBody: {
@@ -2784,6 +2796,7 @@ export interface components {
             readonly model: string;
             /** Format: int64 */
             readonly outputTokens: number;
+            readonly provider: components["schemas"]["ProviderKind"];
             /** Format: int32 */
             readonly webSearches: number;
         };
@@ -3011,6 +3024,8 @@ export interface components {
         };
         /** @enum {string} */
         readonly StopReason: "done" | "limit_vacancies" | "limit_cost" | "stopped" | "outdated" | "key_rejected" | "billing" | "rejected_request" | "rate_limited" | "unavailable" | "model_unavailable" | "interrupted" | "fault";
+        /** @enum {string} */
+        readonly TaskProblem: "model_unavailable" | "no_web_search";
         /** @enum {string} */
         readonly TextChunkKind: "common" | "own" | "skipped";
         readonly TierChoiceBody: {

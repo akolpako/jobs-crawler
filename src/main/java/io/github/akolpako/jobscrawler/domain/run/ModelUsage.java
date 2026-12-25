@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param costUsd {@code null} when the server knows no price of the model
  */
 public record ModelUsage(
-        String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
+        ModelRef model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
 
     public ModelUsage {
         Objects.requireNonNull(model, "model");
@@ -21,7 +22,7 @@ public record ModelUsage(
     }
 
     /** The usage by model with one more call of {@code model}. */
-    static List<ModelUsage> add(List<ModelUsage> usage, String model, TokenUsage tokens, @Nullable BigDecimal cost) {
+    static List<ModelUsage> add(List<ModelUsage> usage, ModelRef model, TokenUsage tokens, @Nullable BigDecimal cost) {
         List<ModelUsage> changed = new ArrayList<>(usage);
         for (int i = 0; i < changed.size(); i++) {
             if (changed.get(i).model().equals(model)) {

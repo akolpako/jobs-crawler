@@ -1,12 +1,16 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -26,7 +30,7 @@ class RunTest {
 
     private static final Instant STARTED_AT = Instant.parse("2026-11-14T08:00:00Z");
     private static final Instant FINISHED_AT = Instant.parse("2026-11-14T08:10:00Z");
-    private static final String HAIKU = "claude-haiku-5-5";
+    private static final ModelRef HAIKU = anthropic("claude-haiku-5-5");
 
     @Test
     void start_stage_isRunningWithZeroCounters() {
@@ -167,7 +171,7 @@ class RunTest {
 
     @Test
     void used_twoCallsOfOneModel_sumsThem() {
-        Run run = RunFixture.collect().withCardModel(HAIKU).build();
+        Run run = RunFixture.collect().withCardModel(HAIKU.model()).build();
 
         run.used(HAIKU, new TokenUsage(1000, 100, 20, 30, 1), new BigDecimal("0.01"));
         run.used(HAIKU, new TokenUsage(500, 50, 5, 5, 0), new BigDecimal("0.02"));
@@ -183,9 +187,12 @@ class RunTest {
 
     @Test
     void used_modelOfUnknownPrice_leavesTheCostUnknown() {
-        Run run = RunFixture.collect().withCardCheck().withUsage(HAIKU, "0.01").build();
+        Run run = RunFixture.collect()
+                .withCardCheck()
+                .withUsage(HAIKU.model(), "0.01")
+                .build();
 
-        run.used("claude-x", TokenUsage.NONE, null);
+        run.used(anthropic("claude-x"), TokenUsage.NONE, null);
 
         RunAssert.assertThat(run).hasModelCost(null);
     }
@@ -202,7 +209,7 @@ class RunTest {
 
     @Test
     void chooseCardModel_secondOne_throws() {
-        Run run = RunFixture.collect().withCardModel(HAIKU).build();
+        Run run = RunFixture.collect().withCardModel(HAIKU.model()).build();
 
         assertThatThrownBy(() -> run.chooseCardModel(HAIKU)).isInstanceOf(IllegalStateException.class);
     }
@@ -326,14 +333,15 @@ class RunTest {
     @Test
     void chooseModels_chosenAlready_throws() {
         Run run = RunFixture.builtIn().withModelsChosen().build();
-        ChosenModels other = new ChosenModels(HAIKU, HAIKU, null, "claude-sonnet-5-5");
+        List<RunTask> other =
+                RunTasksFixture.create().with(AiTask.RATING, "claude-haiku-5-5").build();
 
         assertThatThrownBy(() -> run.chooseModels(other)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void used_sameModelTwice_addsUp() {
-        Run run = RunFixture.builtIn().withUsage(HAIKU, "0.10").build();
+        Run run = RunFixture.builtIn().withUsage(HAIKU.model(), "0.10").build();
 
         run.used(HAIKU, new TokenUsage(500, 50, 10, 20, 1), new BigDecimal("0.05"));
 
@@ -344,7 +352,7 @@ class RunTest {
     @Test
     void costUsd_modelWithoutPrice_isUnknown() {
         Run run = RunFixture.builtIn()
-                .withUsage(HAIKU, "0.10")
+                .withUsage(HAIKU.model(), "0.10")
                 .withUsage("claude-x", null)
                 .build();
 
@@ -413,20 +421,21 @@ class RunTest {
 
     @Test
     void takenBy_secondModel_keepsFirst() {
-        Run run = RunFixture.evaluation(RunStage.FILTER).withModel(HAIKU).build();
+        Run run =
+                RunFixture.evaluation(RunStage.FILTER).withModel(HAIKU.model()).build();
 
         run.takenBy("claude-sonnet-5-5");
 
-        RunAssert.assertThat(run).hasModel(HAIKU);
+        RunAssert.assertThat(run).hasModel(HAIKU.model());
     }
 
     @Test
     void takenBy_paddedModel_storesItStripped() {
         Run run = RunFixture.evaluation(RunStage.FILTER).build();
 
-        run.takenBy(" " + HAIKU + " ");
+        run.takenBy(" " + HAIKU.model() + " ");
 
-        RunAssert.assertThat(run).hasModel(HAIKU);
+        RunAssert.assertThat(run).hasModel(HAIKU.model());
     }
 
     @ParameterizedTest
@@ -439,7 +448,7 @@ class RunTest {
     void takenBy_finishedRun_throws() {
         Run run = RunFixture.evaluation(RunStage.FILTER).succeeded().build();
 
-        assertThatThrownBy(() -> run.takenBy(HAIKU)).isInstanceOf(IllegalTransitionException.class);
+        assertThatThrownBy(() -> run.takenBy(HAIKU.model())).isInstanceOf(IllegalTransitionException.class);
     }
 
     private static Stream<String> badModels() {

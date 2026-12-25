@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInPr
 import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
@@ -132,6 +133,7 @@ class CollectToolsTest {
     void runsLast_collectRunWithCardCheck_showsItsCountsAndOutcome() {
         Run checked = stored(RunFixture.collect()
                 .startedAt(STARTED_AT)
+                .withCardModel(ModelTableFixture.HAIKU)
                 .withCardCounters(40, 25, 5, 2)
                 .withCardOutcome(CardCheckOutcome.LIMIT_TIME)
                 .succeededAt(STARTED_AT.plusSeconds(30)));
@@ -139,7 +141,7 @@ class CollectToolsTest {
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(checked), paging, 1));
 
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
-                [{"id": "r1", "cardCheck": {"judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2,
+                [{"id": "r1", "cardCheck": {"provider": "anthropic", "judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2,
                                             "outcome": "limit_time"}}]""");
     }
 

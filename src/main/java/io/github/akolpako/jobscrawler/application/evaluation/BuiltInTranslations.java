@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The translations of the vacancies a rating batch rated, one call of the small model each, saved as the agent saves
+ * The translations of the vacancies a rating batch rated, one call each, saved as the agent saves
  * them. A vacancy the rating rejected, or one with a translation in any language, is not translated. A translation the
  * server does not take is noted in the run and not asked for again.
  */
@@ -60,7 +60,7 @@ final class BuiltInTranslations {
             if (meter.beforeCall().isPresent()) {
                 break;
             }
-            if (meter.affordable(target.model(), CostProfile::translation, 1) == 0) {
+            if (meter.affordable(target.ref(), CostProfile::translation, 1) == 0) {
                 outOfMoney.set(true);
                 break;
             }

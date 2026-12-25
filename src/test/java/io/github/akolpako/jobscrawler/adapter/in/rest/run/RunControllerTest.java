@@ -19,10 +19,12 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
@@ -371,8 +373,9 @@ class RunControllerTest {
         given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
 
         assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"cardCheck": {"model": "claude-haiku-5-5",
-                  "usage": [{"model": "claude-haiku-5-5", "inputTokens": 1000, "outputTokens": 100, "cacheWriteTokens": 0,
+                {"cardCheck": {"provider": "anthropic", "model": "claude-haiku-5-5",
+                  "usage": [{"provider": "anthropic", "model": "claude-haiku-5-5",
+                             "inputTokens": 1000, "outputTokens": 100, "cacheWriteTokens": 0,
                              "cacheReadTokens": 0, "webSearches": 0, "costUsd": 0.04}],
                   "costUsd": 0.04, "judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2,
                   "outcome": "limit_cards"}}""");
@@ -381,14 +384,27 @@ class RunControllerTest {
     @Test
     void get_builtInRun_givesWhatFallbackStandsInForAndNamesOfRefused() {
         Run run = RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-opus-5-5", null, "claude-sonnet-5-5"))
+                .withTasks(RunTasksFixture.create()
+                        .with(AiTask.RATING, "claude-opus-5-5", "claude-sonnet-5-5")
+                        .withProblem(AiTask.COMPANY_BRIEFS, TaskProblem.NO_WEB_SEARCH)
+                        .build())
                 .build();
         run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", "Java Engineer", null));
         given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
 
         assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"builtIn": {"smallFallback": false, "largeFallback": true,
+                {"builtIn": {"small": "claude-haiku-5-5", "large": "claude-opus-5-5",
+                             "smallFallback": false, "largeFallback": true,
                              "smallInsteadOf": null, "largeInsteadOf": "claude-sonnet-5-5",
+                             "tasks": [
+                               {"task": "hard_rules", "provider": "anthropic", "model": "claude-haiku-5-5",
+                                "fallback": false, "insteadOf": null, "problem": null},
+                               {"task": "rejection_check", "provider": "anthropic", "model": "claude-haiku-5-5",
+                                "fallback": false, "insteadOf": null, "problem": null},
+                               {"task": "rating", "provider": "anthropic", "model": "claude-opus-5-5",
+                                "fallback": true, "insteadOf": "claude-sonnet-5-5", "problem": null},
+                               {"task": "company_briefs", "provider": null, "model": null,
+                                "fallback": false, "insteadOf": null, "problem": "no_web_search"}],
                              "refused": [{"vacancyId": "vacancy-1", "stage": "filter", "criteriaVersion": 2,
                                           "reason": "no verdict", "role": "Java Engineer", "company": null}]}}""");
     }
@@ -407,7 +423,9 @@ class RunControllerTest {
     @Test
     void get_builtInRunStoredWithFallbackButNoInsteadOf_givesTheFallback() {
         Run run = RunFixture.builtIn()
-                .withModelsChosen(new ChosenModels("claude-sonnet-5-5", "claude-opus-5-5", null, null, true, false))
+                .withTasks(RunTasksFixture.create()
+                        .withFallback(AiTask.HARD_RULES, "claude-sonnet-5-5")
+                        .build())
                 .build();
         given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
 

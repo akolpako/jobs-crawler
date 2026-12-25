@@ -1,8 +1,10 @@
 package io.github.akolpako.jobscrawler.application.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.StepTokens;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
@@ -20,13 +22,10 @@ import org.jspecify.annotations.Nullable;
  * so that a stop from another instance or the limit by money ends it.
  *
  * @param limits {@code null} for a run without limits, as a call for CV advice is
- * @param table  {@code null} when the server has no table of the provider: no call has a price then
+ * @param tables the prices of each provider; a call to one without a table has no price
  */
 public record RunMeter(
-        String runId,
-        MeteredRuns runs,
-        @Nullable ModelLimits limits,
-        @Nullable ModelTable table) {
+        String runId, MeteredRuns runs, @Nullable ModelLimits limits, ModelTables tables) {
 
     /** Why the run must not make another call; empty when it may. */
     public Optional<StopReason> beforeCall() {
@@ -51,8 +50,8 @@ public record RunMeter(
         return Optional.ofNullable(runs.read(runId).modelCostUsd());
     }
 
-    /** {@link #affordable(String, Function, BigDecimal, int)} at the estimate of the table alone. */
-    public int affordable(String model, Function<CostProfile, StepTokens> step, int most) {
+    /** {@link #affordable(ModelRef, Function, BigDecimal, int)} at the estimate of the table alone. */
+    public int affordable(ModelRef model, Function<CostProfile, StepTokens> step, int most) {
         return affordable(model, step, BigDecimal.ZERO, most);
     }
 
@@ -66,13 +65,13 @@ public record RunMeter(
      * @return at most {@code most}; {@code most} itself when there is no limit by money, no table, no price of the
      *     model or the estimate is free
      */
-    public int affordable(String model, Function<CostProfile, StepTokens> step, BigDecimal atLeast, int most) {
+    public int affordable(ModelRef model, Function<CostProfile, StepTokens> step, BigDecimal atLeast, int most) {
         ModelLimits bound = limits;
-        ModelTable known = table;
+        ModelTable known = tables.table(model.provider()).orElse(null);
         if (bound == null || bound.costUsd().signum() == 0 || known == null) {
             return most;
         }
-        Optional<BigDecimal> unit = known.unitCost(model, step.apply(known.profile()));
+        Optional<BigDecimal> unit = known.unitCost(model.model(), step.apply(known.profile()));
         Optional<BigDecimal> spent = spent();
         if (unit.isEmpty() || spent.isEmpty()) {
             return most;
@@ -100,10 +99,10 @@ public record RunMeter(
      * @return the cost of the call; {@code null} when the model has no price
      */
     public @Nullable BigDecimal used(ModelTarget target, TokenUsage usage) {
-        ModelTable known = table;
-        BigDecimal cost =
-                known == null ? null : known.costOfCall(target.model(), usage).orElse(null);
-        runs.change(runId, run -> run.used(target.model(), usage, cost));
+        BigDecimal cost = tables.table(target.provider())
+                .flatMap(table -> table.costOfCall(target.model(), usage))
+                .orElse(null);
+        runs.change(runId, run -> run.used(target.ref(), usage, cost));
         return cost;
     }
 

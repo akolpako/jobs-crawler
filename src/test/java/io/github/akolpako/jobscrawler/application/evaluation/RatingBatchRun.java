@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +47,7 @@ final class RatingBatchRun {
         Optional<String> failure = stores.run(
                 model,
                 access,
-                access.models().large(),
+                AiTask.RATING,
                 (meter, steps, target, scope) -> new BuiltInRating(
                                 meter,
                                 steps,

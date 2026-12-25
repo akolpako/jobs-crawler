@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
 import java.util.List;
@@ -15,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * @param outcome  {@code null} while the check goes, and when the run ended during it
  */
 public record CardCheckRun(
-        @Nullable String model,
+        @Nullable ModelRef model,
         List<ModelUsage> usage,
         CardCheckCounters counters,
         @Nullable CardCheckOutcome outcome) {
@@ -35,7 +36,7 @@ public record CardCheckRun(
     }
 
     /** @throws IllegalStateException when the check is over, or its model is chosen already */
-    CardCheckRun withModel(String chosen) {
+    CardCheckRun withModel(ModelRef chosen) {
         requireGoing();
         if (model != null) {
             throw new IllegalStateException("The model of a card check is chosen once");
@@ -43,7 +44,7 @@ public record CardCheckRun(
         return new CardCheckRun(Objects.requireNonNull(chosen, "model"), usage, counters, null);
     }
 
-    CardCheckRun used(String used, TokenUsage tokens, @Nullable BigDecimal cost) {
+    CardCheckRun used(ModelRef used, TokenUsage tokens, @Nullable BigDecimal cost) {
         requireGoing();
         return new CardCheckRun(model, ModelUsage.add(usage, used, tokens, cost), counters, null);
     }

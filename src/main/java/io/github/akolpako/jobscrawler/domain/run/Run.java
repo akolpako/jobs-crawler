@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.run;
 
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
@@ -460,10 +461,10 @@ public final class Run {
         state = new RunState.Paused(now, next, minIntervalMinutes);
     }
 
-    /** Records the models a run of the built-in evaluation chose; they stay until its end. */
-    public void chooseModels(ChosenModels models) {
+    /** Records what tasks of a run of the built-in evaluation work with; it stays until the end of the run. */
+    public void chooseModels(List<RunTask> tasks) {
         requireRunning();
-        builtIn = requireBuiltIn().withModels(models);
+        builtIn = requireBuiltIn().withTasks(tasks);
     }
 
     /**
@@ -480,7 +481,7 @@ public final class Run {
     }
 
     /** Records the model the card check chose; it stays until its end. */
-    public void chooseCardModel(String model) {
+    public void chooseCardModel(ModelRef model) {
         requireRunning();
         cardCheck = requireCardCheck().withModel(model);
     }
@@ -498,7 +499,7 @@ public final class Run {
     }
 
     /** Adds what one call to the provider used to the usage of its model. */
-    public void used(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
+    public void used(ModelRef model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
         requireRunning();
         if (stage == RunStage.COLLECT) {
             cardCheck = requireCardCheck().used(model, tokens, costUsd);

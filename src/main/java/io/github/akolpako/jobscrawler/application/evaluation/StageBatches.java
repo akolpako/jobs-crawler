@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUse
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.StepTokens;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
@@ -43,7 +44,7 @@ final class StageBatches {
     private final EvaluationStage stage;
     private final RunMeter meter;
     private final EvaluateUseCase evaluation;
-    private final String model;
+    private final ModelRef model;
     private final Function<CostProfile, StepTokens> step;
     private final @Nullable BigDecimal spentAtStart;
     private final Set<String> excluded;
@@ -107,7 +108,7 @@ final class StageBatches {
         int size = Math.min(Math.min(most, perStage() - taken.get()), byMoney);
         try {
             Optional<Batch> batch =
-                    evaluation.nextBatch(stage, size, model, excluded, new BuiltInTake(meter.runId(), byMoney));
+                    evaluation.nextBatch(stage, size, model.model(), excluded, new BuiltInTake(meter.runId(), byMoney));
             if (batch.isPresent() && isEmpty(batch.get())) {
                 outOfMoney.set(true);
                 return Optional.empty();

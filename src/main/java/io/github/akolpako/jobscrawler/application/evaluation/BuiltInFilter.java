@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarge
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionCheckReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
@@ -46,8 +47,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The step of the hard rules and places of one run: a call of the small model per batch, its answer submitted as the
- * agent's would be, except that a rejection is stored only after a check by the same model ({@link RejectionCheck}).
+ * The step of the hard rules and places of one run: a call per batch, its answer submitted as the
+ * agent's would be, except that a rejection is stored only after a check by the model of that task ({@link RejectionCheck}).
  * Every other verdict the server takes is stored at once; only the vacancies and places still open go back
  * to the model with what is wrong, at most {@value #CORRECTIONS} times. Then the run gives up, each with its own
  * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease
@@ -73,21 +74,27 @@ final class BuiltInFilter {
     private final RunMeter meter;
     private final BuiltInSteps steps;
     private final ModelTarget target;
+    private final ModelTarget checking;
     private final StageBatches batches;
     private final PassedInRun passedInRun;
     private final ModelCallRecorder calls;
 
-    BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, StepScope scope) {
+    /**
+     * @param target   the model of the hard rules
+     * @param checking the model its rejections are put to once more
+     */
+    BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, ModelTarget checking, StepScope scope) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
+        this.checking = checking;
         this.passedInRun = scope.passed();
         this.calls = scope.calls();
         this.batches = new StageBatches(
                 EvaluationStage.FILTER,
                 meter,
                 steps.waiting().evaluation(),
-                new StageModel(target.model(), CostProfile::filter),
+                new StageModel(target.ref(), CostProfile::filter),
                 scope.excluded());
     }
 
@@ -125,9 +132,11 @@ final class BuiltInFilter {
                 verdicts -> count(
                         evaluate().submitFilter(batch.id(), verdicts, List.of(), places.given(), Actor.BUILT_IN)));
         Instant deadline = batches.deadline();
+        CallCancel cancel = batches.cancel(deadline);
         Round round = new Round(
                 batch,
-                target.withCancel(batches.cancel(deadline)),
+                target.withCancel(cancel),
+                checking.withCancel(cancel),
                 deadline,
                 calls.batch(EvaluationStage.FILTER, batch.id(), target));
         while (true) {
@@ -137,7 +146,8 @@ final class BuiltInFilter {
             }
             round.journal().asking(corrections, open.ids());
             FilterReply reply = ask(
-                    round,
+                    round.asked(),
+                    batch,
                     round.journal(),
                     () -> steps.model()
                             .filter(new FilterCall(
@@ -180,11 +190,11 @@ final class BuiltInFilter {
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
      *     when the call was given up while waiting to retry: the batch is put back
      */
-    private <R extends ModelReply> @Nullable R ask(Round round, BatchCalls journal, Supplier<R> call) {
-        Batch batch = round.batch();
+    private <R extends ModelReply> @Nullable R ask(
+            ModelTarget asked, Batch batch, BatchCalls journal, Supplier<R> call) {
         try {
             R reply = call.get();
-            journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
+            journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(asked, reply.usage()));
             return reply;
         } catch (ProviderException e) {
             journal.failed(e.failure());
@@ -257,7 +267,7 @@ final class BuiltInFilter {
      * @return empty when the check is over; otherwise the batch was given back meanwhile
      */
     private Optional<PutBack> check(Round round, RejectionCheck check) {
-        BatchCalls journal = round.journal().rejectionCheck();
+        BatchCalls journal = round.journal().rejectionCheck(round.checking());
         List<ModelCorrection> corrections = new ArrayList<>();
         for (int call = 1; call <= CHECKS && !check.settled(); call++) {
             Optional<PutBack> stopped = stopped(round);
@@ -266,11 +276,12 @@ final class BuiltInFilter {
             }
             journal.asking(corrections, check.openVacancies());
             RejectionCheckReply reply = ask(
-                    round,
+                    round.checking(),
+                    round.batch(),
                     journal,
                     () -> steps.model()
                             .checkRejections(new RejectionCheckCall(
-                                    round.asked(),
+                                    round.checking(),
                                     steps.guides().part(GuidePart.FILTER_CHECK),
                                     round.batch(),
                                     check.claims(),
@@ -363,7 +374,7 @@ final class BuiltInFilter {
     }
 
     /** What every call on one batch shares. */
-    private record Round(Batch batch, ModelTarget asked, Instant deadline, BatchCalls journal) {}
+    private record Round(Batch batch, ModelTarget asked, ModelTarget checking, Instant deadline, BatchCalls journal) {}
 
     /**
      * The batch is no longer the run's, though vacancies of it are open.

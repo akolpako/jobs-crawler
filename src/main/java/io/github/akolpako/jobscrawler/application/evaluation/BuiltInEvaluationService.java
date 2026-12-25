@@ -1,6 +1,9 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
+import io.github.akolpako.jobscrawler.application.model.ModelLists;
+import io.github.akolpako.jobscrawler.application.model.TaskModel;
+import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus.Blocker;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
@@ -11,9 +14,10 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVaca
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -270,15 +274,16 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
      * keep to it. A tier picks only priced models.
      */
     private Optional<String> unpriced(ModelSettings settings) {
-        if (!(settings.choice() instanceof ModelChoice.Manual manual)
-                || settings.limits().costUsd().signum() == 0) {
+        if (settings.limits().costUsd().signum() == 0) {
             return Optional.empty();
         }
-        return List.of(manual.smallModel(), manual.largeModel()).stream()
-                .filter(model -> models.tables()
-                        .table(settings.provider())
-                        .flatMap(table -> table.find(model))
-                        .isEmpty())
+        TaskModels tasks = models.tasks();
+        return Stream.of(AiTask.HARD_RULES, AiTask.RATING)
+                .map(task -> tasks.resolve(task, settings.provider(), settings.choice(), ModelLists.NOT_ASKED))
+                .filter(TaskModel.Ready.class::isInstance)
+                .map(found -> ((TaskModel.Ready) found).model())
+                .filter(model -> tasks.known(model).isEmpty())
+                .map(ModelRef::model)
                 .findFirst();
     }
 }

@@ -42,6 +42,10 @@ A resource that outgrows one package splits into sub-packages named after its pa
 
 `ArchitectureTest` checks these borders: `domain` and `application` know neither Spring nor MongoDB, the layers and the resources of a layer depend one way, and beans keep no state, because instances can share one database ([code-style.md](code-style.md#state)).
 
+## The model of an AI task
+
+What the server asks a model for is one of the eight tasks of `AiTask`: the card check, the hard rules, the check of their rejections, the company briefs, the rating, the translation, the review of the CV and its fit to a vacancy. `TaskModels` is the only place that turns the settings into the model of a task (`ArchitectureTest`): the services ask it for a task and never pick a model themselves. A model is always a `ModelRef`, the provider and the name together, and a run records what each of its tasks worked with (`RunTask`).
+
 ## Changing the stored documents
 
 When a change needs a schema step and which rules it follows: [code-style.md](code-style.md#stored-data). How the steps work:

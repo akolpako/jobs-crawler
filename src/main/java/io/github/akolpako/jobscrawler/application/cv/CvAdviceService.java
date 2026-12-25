@@ -1,5 +1,8 @@
 package io.github.akolpako.jobscrawler.application.cv;
 
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
+import io.github.akolpako.jobscrawler.application.model.ModelLists;
+import io.github.akolpako.jobscrawler.application.model.TaskModel;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability.Blocker;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
@@ -16,11 +19,11 @@ import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
-import io.github.akolpako.jobscrawler.domain.model.ModelTable;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -267,23 +270,18 @@ public class CvAdviceService implements AdviseCvUseCase {
         return new AdviceAvailability(null, estimate);
     }
 
-    /** The price of a usual call with the first large model of the tier advice uses, or the one chosen by hand. */
+    /** The price of a usual call with the first model the settings give advice, whether or not the key may use it. */
     private @Nullable BigDecimal estimate(ModelSettings settings) {
-        Optional<ModelTable> table = wiring.parts().models().tables().table(settings.provider());
-        if (table.isEmpty()) {
-            return null;
-        }
-        ModelTable known = table.get();
-        Optional<String> model = switch (settings.choice()) {
-            case ModelChoice.Auto auto ->
-                known.tier(CvAdviceTask.adviceTier(auto)).large().stream()
-                        .filter(id -> known.find(id).isPresent())
-                        .findFirst();
-            case ModelChoice.Manual manual -> Optional.of(manual.largeModel());
+        ModelAccess models = wiring.parts().models();
+        ProviderKind provider = settings.provider();
+        return switch (models.tasks().resolve(AiTask.CV_REVIEW, provider, settings.choice(), ModelLists.NOT_ASKED)) {
+            case TaskModel.Blocked _ -> null;
+            case TaskModel.Ready ready ->
+                models.tables()
+                        .table(provider)
+                        .flatMap(table -> table.find(ready.model().model()).map(found -> table.costOf(found, ESTIMATE)))
+                        .orElse(null);
         };
-        return model.flatMap(known::find)
-                .map(found -> known.costOf(found, ESTIMATE))
-                .orElse(null);
     }
 
     private Vacancy vacancyOf(String vacancyId) {

@@ -4,21 +4,17 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.github.akolpako.jobscrawler.adapter.out.model.ModelTableResources;
 import io.github.akolpako.jobscrawler.application.evaluation.MeasurementStores.Access;
+import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
-import io.github.akolpako.jobscrawler.domain.model.KnownModel;
-import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.model.TierChoice;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -27,7 +23,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -92,11 +87,11 @@ final class Measurement {
     }
 
     private static Order order(ApiKey key, Plan plan) {
-        ModelTable table = new ModelTableResources(JsonMapper.builder().build())
-                .table(ProviderKind.ANTHROPIC)
-                .orElseThrow();
+        ModelTableResources tables =
+                new ModelTableResources(JsonMapper.builder().build());
+        ModelTable table = tables.table(ProviderKind.ANTHROPIC).orElseThrow();
         return new Order(
-                new Access(key, models(plan.tier(), table), table),
+                new Access(key, plan.tier(), new TaskModels(tables)),
                 plan.set(),
                 plan.repeats(),
                 new MeasurementPurse(table, plan.limit()));
@@ -119,16 +114,6 @@ final class Measurement {
         } catch (ExecutionException e) {
             throw new IllegalStateException("A batch could not be set up", e);
         }
-    }
-
-    private static ChosenModels models(ModelTier tier, ModelTable table) {
-        TierChoice choice = ModelChooser.choose(
-                tier, table, table.models().stream().map(KnownModel::id).collect(Collectors.toUnmodifiableSet()));
-        return new ChosenModels(
-                Objects.requireNonNull(choice.small()).model(),
-                Objects.requireNonNull(choice.large()).model(),
-                null,
-                null);
     }
 
     /** Without a cause: the error of a file names its path. */

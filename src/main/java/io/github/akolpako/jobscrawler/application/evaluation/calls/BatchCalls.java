@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallCause;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -47,9 +48,11 @@ public final class BatchCalls {
     /**
      * The calls that check the rejections of the call just answered. They are numbered on with those of the batch and
      * leave the answered call open, so what the server took of it can follow the check.
+     *
+     * @param target the model that checks
      */
-    public BatchCalls rejectionCheck() {
-        return new BatchCalls(recorder, origin, attempts, CallCause.REJECTION_CHECK);
+    public BatchCalls rejectionCheck(ModelTarget target) {
+        return new BatchCalls(recorder, origin.askedOf(target), attempts, CallCause.REJECTION_CHECK);
     }
 
     /**

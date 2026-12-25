@@ -77,7 +77,7 @@ final class BuiltInRating {
                 EvaluationStage.RATING,
                 meter,
                 steps.waiting().evaluation(),
-                new StageModel(target.model(), CostProfile::rating),
+                new StageModel(target.ref(), CostProfile::rating),
                 scope.excluded());
     }
 

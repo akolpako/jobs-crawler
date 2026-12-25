@@ -19,6 +19,7 @@ export function attention(overrides: Partial<Attention>): Attention {
     unrecognisedPlaces: null,
     duplicatePlaces: null,
     reason: null,
+    failedTask: null,
     ...overrides,
   };
 }

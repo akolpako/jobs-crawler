@@ -267,7 +267,7 @@ test.describe('Settings, AI', () => {
     await page.getByRole('list', { name: 'Evaluate' }).getByText('Rating', { exact: true }).hover();
 
     await expect(page.locator('.tip-bubble')).toContainText(
-      'Stands in for claude-sonnet-5-5, which this key does not offer.',
+      'Stands in for Sonnet 5.5, which this key does not offer.',
     );
   });
 

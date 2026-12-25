@@ -127,6 +127,17 @@ class ModelOptionsServiceTest {
     }
 
     @Test
+    void options_keyThatListsOneModel_stillNameEveryModelOfTheTable() {
+        keys.save(ModelKeyFixture.create()
+                .withOffered(CHECKED, OfferedModelFixture.of(SONNET, "Sonnet of the key", "sonnet"))
+                .build());
+
+        assertThat(service.options().providers().getFirst().names())
+                .containsEntry(OPUS, "Claude Opus 5.5")
+                .containsKeys(HAIKU, HAIKU_OLD, SONNET);
+    }
+
+    @Test
     void options_noKey_presetsGiveTheirFirstModels() {
         List<PresetOption> presets = service.options().presets();
 

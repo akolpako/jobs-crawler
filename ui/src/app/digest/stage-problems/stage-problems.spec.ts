@@ -53,10 +53,7 @@ describe('StageProblems', () => {
   it.each<[Partial<Attention>, string]>([
     [{ reason: 'key_rejected' }, 'Evaluation stopped: the provider rejected the API key.'],
     [{ reason: 'billing' }, 'Evaluation stopped: the provider refused because of billing.'],
-    [
-      { reason: 'model_unavailable' },
-      'Evaluation stopped: no known model is available to the API key.',
-    ],
+    [{ reason: 'model_unavailable' }, 'Evaluation stopped: a task had no model it could use.'],
     [
       { reason: 'rejected_request', error: '400' },
       'Evaluation stopped: the provider rejected the request (400).',

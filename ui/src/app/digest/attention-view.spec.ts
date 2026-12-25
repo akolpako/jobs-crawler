@@ -166,15 +166,43 @@ describe('attentionItems', () => {
   it.each([
     ['key_rejected', 'Evaluation stopped: the provider rejected the API key.', 'Replace key'],
     ['billing', 'Evaluation stopped: the provider refused because of billing.', 'Check billing'],
-    [
-      'model_unavailable',
-      'Evaluation stopped: no known model is available to the API key.',
-      'Choose model',
-    ],
+    ['model_unavailable', 'Evaluation stopped: a task had no model it could use.', 'Choose model'],
   ] as const)('a built-in run that ended %s leads to Settings → AI', (reason, text, fix) => {
     const [item] = attentionItems(en, only(attention({ kind: 'evaluation_failed', reason })));
 
     expect(item).toEqual({ status: 'fail', text, fix, link: '/settings/ai' });
+  });
+
+  const stopped = (reason: string, failedTask: Attention['failedTask'], t = en) =>
+    attentionItems(
+      t,
+      only(attention({ kind: 'evaluation_failed', reason, failedTask } as Partial<Attention>)),
+    )[0].text;
+
+  it('names the provider of the task that failed', () => {
+    const failed = { task: 'rating', provider: 'anthropic', model: 'Claude Opus 5.5' } as const;
+
+    expect(stopped('key_rejected', failed)).toBe(
+      'Evaluation stopped: Anthropic rejected the API key.',
+    );
+  });
+
+  it.each([
+    [en, 'Evaluation stopped: the task “Rating” could not use Opus 5.5 (Anthropic).'],
+    [de, 'Bewertung angehalten: Die Aufgabe „Rating“ konnte Opus 5.5 (Anthropic) nicht verwenden.'],
+    [ru, 'Оценка остановлена: задача «Рейтинг» не смогла использовать Opus 5.5 (Anthropic).'],
+  ])('names the task and the model which were not available, %#', (t, text) => {
+    const failed = { task: 'rating', provider: 'anthropic', model: 'Claude Opus 5.5' } as const;
+
+    expect(stopped('model_unavailable', failed, t)).toBe(text);
+  });
+
+  it('names the task alone where its tier had no model', () => {
+    const failed = { task: 'rating', provider: 'anthropic', model: null } as const;
+
+    expect(stopped('model_unavailable', failed)).toBe(
+      'Evaluation stopped: there was no model for the task “Rating” (Anthropic).',
+    );
   });
 
   it.each(['rate_limited', 'unavailable', 'interrupted'] as const)(

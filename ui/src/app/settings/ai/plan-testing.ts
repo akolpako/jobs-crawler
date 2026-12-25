@@ -39,6 +39,7 @@ export const ANTHROPIC: ProviderOption = {
   modelsAsOf: '2026-09-29T08:00:00Z',
   webSearch: true,
   models: [HAIKU, SONNET, OPUS],
+  modelNames: { 'claude-sonnet-5': 'Claude Sonnet 5' },
 };
 export const NO_PROVIDER_KEY: ProviderOption = {
   ...ANTHROPIC,

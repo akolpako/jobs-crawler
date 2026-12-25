@@ -77,7 +77,7 @@ export function chosenModel(
       provider: provider.provider,
       providerName: provider.name,
       id: choice.model,
-      name: shortName(option?.name ?? choice.model),
+      name: shortName(option?.name ?? provider.modelNames[choice.model] ?? choice.model),
       option,
       effort: choice.effort,
       insteadOf: null,
@@ -97,7 +97,10 @@ export function chosenModel(
     name: shortName(option?.name ?? given.model),
     option,
     effort: option?.defaultEffort ?? null,
-    insteadOf: given.insteadOf === null ? null : shortName(given.insteadOf),
+    insteadOf:
+      given.insteadOf === null
+        ? null
+        : shortName(provider.modelNames[given.insteadOf] ?? given.insteadOf),
     gone: false,
   };
 }

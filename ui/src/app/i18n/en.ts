@@ -155,7 +155,7 @@ export const en = {
         rejected_request: 'The provider rejected the request',
         rate_limited: 'The provider limited the rate of requests',
         unavailable: 'The provider was not available',
-        model_unavailable: 'No model available to the key',
+        model_unavailable: 'A task had no model it could use',
         interrupted: 'The server stopped during the run',
         fault: 'Server error, see the log',
       } as Readonly<Record<string, string>>,
@@ -2370,7 +2370,7 @@ export const en = {
         rejected_request: 'Stopped: request rejected',
         rate_limited: 'Stopped: rate limited',
         unavailable: 'Stopped: provider not available',
-        model_unavailable: 'Stopped: no supported model',
+        model_unavailable: 'Stopped: a task had no model',
         interrupted: 'Stopped: server restarted',
         fault: 'Stopped: server error',
       } as Readonly<Record<string, string>>,
@@ -2419,6 +2419,7 @@ export const en = {
         `${num(translated)}${skipped > 0 ? `, ${num(skipped)} skipped` : ''}`,
       refused: 'Skipped',
       refusedNote: `The agent evaluates them; the built-in evaluation tries again after 7 days, with new criteria or after ${EVALUATE_AGAIN}`,
+      refusedNoteByAgent: 'The agent evaluates them',
       tokens: 'Tokens and cost',
       total: (cost: string, limit: string | null) => `total ${cost}${limit ? ` of ${limit}` : ''}`,
       over: (by: string) => `over the limit by ${by}`,
@@ -2574,13 +2575,19 @@ export const en = {
           `Evaluation stopped: ${provider ?? 'the provider'} rejected the API key.`,
         billing: (provider: string | null) =>
           `Evaluation stopped: ${provider ?? 'the provider'} refused because of billing.`,
-        model_unavailable: () => 'Evaluation stopped: no known model is available to the API key.',
         rate_limited: (provider: string | null) =>
           `Evaluation stopped: ${provider ?? 'the provider'} limited the requests.`,
         unavailable: (provider: string | null) =>
           `Evaluation stopped: ${provider ?? 'the provider'} was not available.`,
         interrupted: () => 'Evaluation stopped: the server stopped during the run.',
       } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInNoModel: (task: string | null, model: string | null, provider: string | null) => {
+        if (task === null) return 'Evaluation stopped: a task had no model it could use.';
+        const by = provider ? ` (${provider})` : '';
+        return model === null
+          ? `Evaluation stopped: there was no model for the task “${task}”${by}.`
+          : `Evaluation stopped: the task “${task}” could not use ${model}${by}.`;
+      },
       builtInRejected: (error: string | null, provider: string | null) =>
         `Evaluation stopped: ${provider ?? 'the provider'} rejected the request${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>

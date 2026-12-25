@@ -30,6 +30,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Counts what the form of the plan offers from the tables and the models of the last accepted checks. */
 public class ModelOptionsService implements ModelOptionsQuery {
@@ -74,9 +75,16 @@ public class ModelOptionsService implements ModelOptionsQuery {
                             new KeySummary(provider, lost.hint(), lost.savedAt(), null),
                             null,
                             webSearch,
-                            knownModels(provider)))
+                            knownModels(provider),
+                            names(provider)))
                     .orElseGet(() -> new ProviderOption(
-                            provider, ProviderState.MISSING, null, null, webSearch, knownModels(provider)));
+                            provider,
+                            ProviderState.MISSING,
+                            null,
+                            null,
+                            webSearch,
+                            knownModels(provider),
+                            names(provider)));
         }
         OfferedModels offered = key.offered();
         return new ProviderOption(
@@ -89,7 +97,8 @@ public class ModelOptionsService implements ModelOptionsQuery {
                         ? knownModels(provider)
                         : offered.models().stream()
                                 .map(model -> offered(provider, model))
-                                .toList());
+                                .toList(),
+                names(provider));
     }
 
     // The models of an accepted key outlive a check that found the provider out of reach, and so does the state.
@@ -105,6 +114,12 @@ public class ModelOptionsService implements ModelOptionsQuery {
         return tables.table(provider).stream()
                 .flatMap(table -> table.models().stream().map(model -> known(table, model)))
                 .toList();
+    }
+
+    private Map<String, String> names(ProviderKind provider) {
+        return tables.table(provider).stream()
+                .flatMap(table -> table.models().stream())
+                .collect(Collectors.toMap(KnownModel::id, KnownModel::name));
     }
 
     private ModelOption offered(ProviderKind provider, OfferedModel model) {

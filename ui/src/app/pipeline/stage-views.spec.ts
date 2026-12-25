@@ -294,7 +294,7 @@ describe('stageViews', () => {
     it.each([
       ['key-error', 'key_rejected', 'The provider did not accept the key'],
       ['billing', 'billing', 'The provider refused because of billing'],
-      ['model', 'model_unavailable', 'No model available to the key'],
+      ['model', 'model_unavailable', 'A task had no model it could use'],
       ['overloaded', 'unavailable', 'The provider was not available'],
     ] as const)(
       '%s: an amber problem with the reason and play stays',

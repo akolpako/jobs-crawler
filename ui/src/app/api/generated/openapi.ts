@@ -1367,6 +1367,7 @@ export interface components {
             /** Format: int32 */
             readonly duplicatePlaces: number | null;
             readonly error: string | null;
+            readonly failedTask: components["schemas"]["FailedTaskBody"] | null;
             /** @enum {string} */
             readonly kind: "source_blocked" | "source_empty" | "budget_spent" | "run_failed" | "closed_in_preparation" | "agent_queue" | "duplicates_waiting" | "proposals_waiting" | "places_waiting" | "evaluation_failed" | "cv_missing";
             readonly name: string | null;
@@ -1409,6 +1410,7 @@ export interface components {
             readonly costUsd: number | null;
             /** Format: int32 */
             readonly evaluated: number;
+            readonly failed: components["schemas"]["FailedTaskBody"] | null;
             /** Format: int32 */
             readonly filtered: number;
             readonly large: string | null;
@@ -2037,6 +2039,11 @@ export interface components {
             readonly sole: number;
             readonly word: string;
         };
+        readonly FailedTaskBody: {
+            readonly model: string | null;
+            readonly provider: components["schemas"]["ProviderKind"] | null;
+            readonly task: components["schemas"]["AiTask"];
+        };
         readonly FileBody: {
             readonly kind: components["schemas"]["FileRefKind"];
             readonly path: string;
@@ -2578,6 +2585,9 @@ export interface components {
             /** Format: date-time */
             readonly checkedAt: string | null;
             readonly hint: string | null;
+            readonly modelNames: {
+                readonly [key: string]: string;
+            };
             readonly models: readonly components["schemas"]["ModelOptionBody"][];
             /** Format: date-time */
             readonly modelsAsOf: string | null;

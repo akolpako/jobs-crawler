@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RefusalRes
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -153,10 +154,14 @@ public final class BuiltInJournal implements MeteredRuns {
      * @return whether this call ended it
      */
     boolean end(String id, StopReason reason, @Nullable String error) {
+        return end(id, reason, error, null);
+    }
+
+    boolean end(String id, StopReason reason, @Nullable String error, @Nullable FailedTask failed) {
         Optional<Run> ended = OptimisticRetry.call(() -> runs.findById(id)
                 .filter(run -> run.status() == RunStatus.RUNNING)
                 .map(run -> {
-                    run.end(reason, error, clock.instant());
+                    run.end(reason, error, clock.instant(), failed);
                     return runs.update(run);
                 }));
         ended.ifPresent(this::closeSteps);

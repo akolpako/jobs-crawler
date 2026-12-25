@@ -3284,6 +3284,10 @@ components:
           type:
           - string
           - "null"
+        failedTask:
+          oneOf:
+          - $ref: "#/components/schemas/FailedTaskBody"
+          - type: "null"
         kind:
           type: string
           enum:
@@ -3343,6 +3347,7 @@ components:
       - coolingUntil
       - duplicatePlaces
       - error
+      - failedTask
       - kind
       - name
       - reason
@@ -3429,6 +3434,10 @@ components:
         evaluated:
           type: integer
           format: int32
+        failed:
+          oneOf:
+          - $ref: "#/components/schemas/FailedTaskBody"
+          - type: "null"
         filtered:
           type: integer
           format: int32
@@ -3503,6 +3512,7 @@ components:
       - briefsSkipped
       - costUsd
       - evaluated
+      - failed
       - filtered
       - large
       - largeFallback
@@ -5341,6 +5351,23 @@ components:
       - rejected
       - sole
       - word
+    FailedTaskBody:
+      type: object
+      properties:
+        model:
+          type:
+          - string
+          - "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
+        task:
+          $ref: "#/components/schemas/AiTask"
+      required:
+      - model
+      - provider
+      - task
     FileBody:
       type: object
       properties:
@@ -6960,6 +6987,10 @@ components:
           type:
           - string
           - "null"
+        modelNames:
+          type: object
+          additionalProperties:
+            type: string
         models:
           type: array
           items:
@@ -6986,6 +7017,7 @@ components:
       - checkOutcome
       - checkedAt
       - hint
+      - modelNames
       - models
       - modelsAsOf
       - name

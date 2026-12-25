@@ -154,7 +154,7 @@ export const ru: Catalog = {
         rejected_request: 'Провайдер отклонил запрос',
         rate_limited: 'Провайдер ограничил частоту запросов',
         unavailable: 'Провайдер был недоступен',
-        model_unavailable: 'Ключу недоступна ни одна модель',
+        model_unavailable: 'У задачи не оказалось доступной модели',
         interrupted: 'Сервер остановился посреди запуска',
         fault: 'Ошибка сервера, см. журнал',
       } as Readonly<Record<string, string>>,
@@ -2291,7 +2291,7 @@ export const ru: Catalog = {
         rejected_request: 'Остановлен: запрос отклонён',
         rate_limited: 'Остановлен: лимит запросов',
         unavailable: 'Остановлен: провайдер недоступен',
-        model_unavailable: 'Остановлен: нет подходящей модели',
+        model_unavailable: 'Остановлен: у задачи нет модели',
         interrupted: 'Остановлен: сервер перезапущен',
         fault: 'Остановлен: ошибка сервера',
       } as Readonly<Record<string, string>>,
@@ -2341,6 +2341,7 @@ export const ru: Catalog = {
         `${num(translated)}${skipped > 0 ? `, пропущено: ${num(skipped)}` : ''}`,
       refused: 'Пропущены',
       refusedNote: `Их оценит агент; встроенная оценка попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}»`,
+      refusedNoteByAgent: 'Их оценит агент',
       tokens: 'Токены и стоимость',
       total: (cost: string, limit: string | null) => `итого ${cost}${limit ? ` из ${limit}` : ''}`,
       over: (by) => `лимит превышен на ${by}`,
@@ -2486,13 +2487,19 @@ export const ru: Catalog = {
           `Оценка остановлена: ${provider ?? 'провайдер'} отклонил API-ключ.`,
         billing: (provider: string | null) =>
           `Оценка остановлена: ${provider ?? 'провайдер'} отказал из-за оплаты.`,
-        model_unavailable: () => 'Оценка остановлена: ключу не доступна ни одна известная модель.',
         rate_limited: (provider: string | null) =>
           `Оценка остановлена: ${provider ?? 'провайдер'} ограничил запросы.`,
         unavailable: (provider: string | null) =>
           `Оценка остановлена: ${provider ?? 'провайдер'} был недоступен.`,
         interrupted: () => 'Оценка остановлена: сервер остановился посреди запуска.',
       } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInNoModel: (task: string | null, model: string | null, provider: string | null) => {
+        if (task === null) return 'Оценка остановлена: у задачи не оказалось доступной модели.';
+        const by = provider ? ` (${provider})` : '';
+        return model === null
+          ? `Оценка остановлена: для задачи «${task}» не нашлось модели${by}.`
+          : `Оценка остановлена: задача «${task}» не смогла использовать ${model}${by}.`;
+      },
       builtInRejected: (error: string | null, provider: string | null) =>
         `Оценка остановлена: ${provider ?? 'провайдер'} отклонил запрос${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>

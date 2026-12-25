@@ -232,12 +232,12 @@ test.describe('Built-in evaluation', () => {
     await expect(tile(page).locator('.bdg.warn')).toBeVisible();
     const line = page.locator('app-attention li').filter({ hasText: 'Evaluation stopped' });
     await expect(line).toContainText(
-      'Evaluation stopped: no known model is available to the API key.',
+      'Evaluation stopped: there was no model for the task “Hard rules” (Anthropic).',
     );
     await page.goto('/evaluate');
     const problem = page.locator('app-stage-problems');
     await expect(problem).toContainText(
-      'Evaluation stopped: no known model is available to the API key.',
+      'Evaluation stopped: there was no model for the task “Hard rules” (Anthropic).',
     );
     await expectAccessible(page, 'app-evaluate-page');
     await problem.getByRole('link', { name: 'Choose model' }).click();

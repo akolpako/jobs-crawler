@@ -40,6 +40,21 @@ describe('the model of a choice', () => {
     expect(chosen?.insteadOf).toBe('claude-sonnet-5-5');
   });
 
+  it('names a replaced model and a gone one the key does not list', () => {
+    const tasks = [{ task: 'rating' as const, model: HAIKU.id, insteadOf: 'claude-sonnet-5' }];
+    const options = { ...OPTIONS, presets: [{ tier: 'balanced' as const, tasks }] };
+
+    const preset = chosenModel(options, 'rating', { kind: 'preset', tier: 'balanced' });
+    const fixed = chosenModel(options, 'rating', {
+      kind: 'fixed',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5',
+      effort: 'high',
+    });
+
+    expect([preset?.insteadOf, fixed?.name]).toEqual(['Sonnet 5', 'Sonnet 5']);
+  });
+
   it('is none when the preset has no model for the task', () => {
     const options = { ...OPTIONS, presets: [] };
 

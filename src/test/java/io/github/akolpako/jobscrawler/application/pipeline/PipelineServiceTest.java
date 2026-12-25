@@ -94,7 +94,10 @@ import io.github.akolpako.jobscrawler.domain.fixture.RuleProposalFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -121,6 +124,8 @@ class PipelineServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T08:00:00Z");
     private static final Instant WEEK_AGO = NOW.minus(Duration.ofDays(7));
+    private static final FailedTask NO_RATING_MODEL =
+            new FailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Opus 5.5");
     private static final Instant MONTH_AGO = NOW.minus(Duration.ofDays(30));
 
     private final Journeys journeys = new Journeys();
@@ -832,6 +837,7 @@ class PipelineServiceTest {
             Run failed = runs.insert(RunFixture.builtIn()
                     .startedAt(WEEK_AGO)
                     .endedAt(WEEK_AGO.plusSeconds(5), StopReason.MODEL_UNAVAILABLE, "No model")
+                    .withFailedTask(NO_RATING_MODEL)
                     .build());
 
             Pipeline pipeline = service.pipeline();
@@ -839,7 +845,22 @@ class PipelineServiceTest {
             assertThat(pipeline.evaluate().problem()).isTrue();
             assertThat(pipeline.attention())
                     .contains(new EvaluationFailed(
-                            failed.id(), StopReason.MODEL_UNAVAILABLE, "No model", WEEK_AGO.plusSeconds(5)));
+                            failed.id(),
+                            StopReason.MODEL_UNAVAILABLE,
+                            "No model",
+                            WEEK_AGO.plusSeconds(5),
+                            NO_RATING_MODEL));
+        }
+
+        @Test
+        void pipeline_stepOfFailedBuiltInRun_isNotAFailureOfItsOwn() {
+            runs.insert(RunFixture.evaluation(RunStage.FILTER)
+                    .withBuiltInRunId("built-in-1")
+                    .startedAt(WEEK_AGO)
+                    .failedAt(WEEK_AGO.plusSeconds(5), "The built-in evaluation run built-in-1 failed")
+                    .build());
+
+            assertThat(service.pipeline().attention()).isEmpty();
         }
 
         @Test

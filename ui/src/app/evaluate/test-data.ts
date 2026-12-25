@@ -23,6 +23,7 @@ function runTask(task: RunTask['task'], model: string): RunTask {
 /** What a built-in run of the tier Balanced did: 12 through the filter, 7 through the rating, two models used. */
 export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
   return {
+    failed: null,
     provider: 'anthropic',
     mode: 'auto',
     tier: 'balanced',

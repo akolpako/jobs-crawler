@@ -59,11 +59,13 @@ class ProviderControllerTest {
                     Effort.HIGH,
                     true,
                     Pricing.KNOWN,
-                    Map.of(AiTask.RATING, new BigDecimal("0.0800")))));
+                    Map.of(AiTask.RATING, new BigDecimal("0.0800")))),
+            Map.of("claude-haiku-3-5", "Claude Haiku 3.5"));
     private static final String ACCEPTED_JSON = """
             {"provider": "anthropic", "name": "Anthropic", "state": "accepted", "hint": "AbCd",
              "savedAt": "2026-12-05T09:00:00Z", "checkedAt": "2026-12-05T09:01:00Z", "checkOutcome": "accepted",
              "modelsAsOf": "2026-12-05T09:01:00Z", "webSearch": true,
+             "modelNames": {"claude-haiku-3-5": "Claude Haiku 3.5"},
              "models": [{"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "efforts": ["low", "high"],
                          "defaultEffort": "high", "webSearch": true, "pricing": "known",
                          "costs": [{"task": "rating", "usd": 0.0800}]}]}""";

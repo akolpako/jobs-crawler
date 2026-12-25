@@ -603,6 +603,11 @@ public final class Run {
      * @param error English, for the journal; {@code null} when there is nothing to add
      */
     public void end(StopReason given, @Nullable String error, Instant now) {
+        end(given, error, now, null);
+    }
+
+    /** {@link #end(StopReason, String, Instant)} of a run the failure of a task stopped. */
+    public void end(StopReason given, @Nullable String error, Instant now, @Nullable FailedTask failed) {
         requireRunning();
         CvAdviceRun advice = cvAdvice;
         BuiltInEvaluation evaluation = advice == null ? requireBuiltIn() : null;
@@ -618,7 +623,7 @@ public final class Run {
             cvAdvice = advice.ended(reason);
         }
         if (evaluation != null) {
-            builtIn = evaluation.ended(reason);
+            builtIn = evaluation.ended(reason, failed);
         }
     }
 

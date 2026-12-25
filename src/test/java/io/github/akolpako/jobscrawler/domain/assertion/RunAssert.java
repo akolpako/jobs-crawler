@@ -1,7 +1,9 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
 import io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -9,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
@@ -267,7 +270,25 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     public RunAssert hasStopReason(StopReason expected) {
         Assertions.assertThat(builtIn().progress())
                 .as("progress of %s", subject())
-                .isEqualTo(new BuiltInEvaluation.Progress.Ended(expected));
+                .isInstanceOfSatisfying(
+                        BuiltInEvaluation.Progress.Ended.class,
+                        ended -> Assertions.assertThat(ended.reason()).isEqualTo(expected));
+        return this;
+    }
+
+    /** A run of the built-in evaluation that a failure of {@code task} ended. */
+    public RunAssert hasFailedTask(AiTask task, @Nullable ProviderKind provider, @Nullable String model) {
+        Assertions.assertThat(builtIn().findFailedTask())
+                .as("failed task of %s", subject())
+                .contains(new FailedTask(task, provider, model));
+        return this;
+    }
+
+    /** A run of the built-in evaluation that no task stopped. */
+    public RunAssert hasNoFailedTask() {
+        Assertions.assertThat(builtIn().findFailedTask())
+                .as("failed task of %s", subject())
+                .isEmpty();
         return this;
     }
 

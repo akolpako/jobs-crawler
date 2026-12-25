@@ -146,7 +146,7 @@ export const de: Catalog = {
         rejected_request: 'Der Anbieter hat die Anfrage abgelehnt',
         rate_limited: 'Der Anbieter hat die Anfragerate begrenzt',
         unavailable: 'Der Anbieter war nicht erreichbar',
-        model_unavailable: 'Kein Modell für den Schlüssel verfügbar',
+        model_unavailable: 'Eine Aufgabe hatte kein nutzbares Modell',
         interrupted: 'Der Server wurde während des Laufs angehalten',
         fault: 'Serverfehler, siehe Protokoll',
       } as Readonly<Record<string, string>>,
@@ -2311,7 +2311,7 @@ export const de: Catalog = {
         rejected_request: 'Angehalten: Anfrage abgelehnt',
         rate_limited: 'Angehalten: Anfragelimit',
         unavailable: 'Angehalten: Anbieter nicht erreichbar',
-        model_unavailable: 'Angehalten: kein passendes Modell',
+        model_unavailable: 'Angehalten: Aufgabe ohne Modell',
         interrupted: 'Angehalten: Server neu gestartet',
         fault: 'Angehalten: Serverfehler',
       } as Readonly<Record<string, string>>,
@@ -2364,6 +2364,7 @@ export const de: Catalog = {
         `${num(translated)}${skipped > 0 ? `, übersprungen: ${num(skipped)}` : ''}`,
       refused: 'Übersprungen',
       refusedNote: `Der Agent bewertet sie; die eingebaute Bewertung versucht es nach 7 Tagen, mit neuen Kriterien oder nach „${EVALUATE_AGAIN}“ erneut`,
+      refusedNoteByAgent: 'Der Agent bewertet sie',
       tokens: 'Tokens und Kosten',
       total: (cost: string, limit: string | null) =>
         `gesamt ${cost}${limit ? ` von ${limit}` : ''}`,
@@ -2511,14 +2512,19 @@ export const de: Catalog = {
           `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat den API-Schlüssel abgelehnt.`,
         billing: (provider: string | null) =>
           `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat wegen der Abrechnung abgelehnt.`,
-        model_unavailable: () =>
-          'Bewertung angehalten: Kein bekanntes Modell ist für den API-Schlüssel verfügbar.',
         rate_limited: (provider: string | null) =>
           `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat die Anfragen begrenzt.`,
         unavailable: (provider: string | null) =>
           `Bewertung angehalten: ${provider ?? 'der Anbieter'} war nicht erreichbar.`,
         interrupted: () => 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
       } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInNoModel: (task: string | null, model: string | null, provider: string | null) => {
+        if (task === null) return 'Bewertung angehalten: Eine Aufgabe hatte kein nutzbares Modell.';
+        const by = provider ? ` (${provider})` : '';
+        return model === null
+          ? `Bewertung angehalten: Für die Aufgabe „${task}“ gab es kein Modell${by}.`
+          : `Bewertung angehalten: Die Aufgabe „${task}“ konnte ${model}${by} nicht verwenden.`;
+      },
       builtInRejected: (error: string | null, provider: string | null) =>
         `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>

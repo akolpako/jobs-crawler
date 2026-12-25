@@ -260,7 +260,7 @@ export const ru: Catalog = {
       vacancies: 'До … вакансий на шаг',
       cost: 'Стоп на … $ за запуск (пусто: без лимита)',
       vacanciesInvalid: 'Допустимо: целое число от 1 до 1000.',
-      costInvalid: 'Допустимо: до 1000; пусто — без лимита.',
+      costInvalid: 'Допустимо: до 1000, не точнее центов; пусто — без лимита.',
       prices: (day: string) => `По ценам на ${day}; счёт в консоли Anthropic.`,
       save: 'Сохранить',
       saving: 'Сохраняю…',
@@ -322,6 +322,8 @@ export const ru: Catalog = {
       inClaudeCode: 'в Claude Code',
       notWithSkill: 'с /jobs не используется',
       choose: 'Выберите модель',
+      noModels: (provider: string, others: boolean) =>
+        `Этот ключ ${provider} не открывает ни одной модели из наборов. Разрешите их для ключа в ${provider}, затем нажмите «Изменить» и «Проверить ключ» — или замените там ключ.${others ? ' Либо выберите модель у каждой задачи сами.' : ''}`,
       off: 'Выключено',
       effort: 'Усилие',
       instead: (name: string) => `Вместо ${name}: этому ключу она недоступна.`,

@@ -54,7 +54,15 @@ import { ProviderDialog } from './provider-dialog';
 import { ProviderList } from './provider-list';
 import { SkillDialog } from './skill-dialog';
 import { StageWorkerSwitch } from './stage-worker';
-import { fixedChoice, isReady, lacksWebSearch, money, providerIn, totalCost } from './task-models';
+import {
+  chosenModel,
+  fixedChoice,
+  isReady,
+  lacksWebSearch,
+  money,
+  providerIn,
+  totalCost,
+} from './task-models';
 import { TaskRow } from './task-row';
 
 /** The dialog on the page: of a provider, for the task whose list asked for it or for none, or of the skill. */
@@ -137,7 +145,12 @@ export class AiPage implements HasUnsavedChanges {
     );
     min(path.cost, 0);
     max(path.cost, 1000);
-    validate(path.cost, ({ value }) => (Number.isNaN(value()) ? { kind: 'unread' } : null));
+    validate(path.cost, ({ value }) => {
+      const cost = value();
+      if (cost === null) return null;
+      if (Number.isNaN(cost)) return { kind: 'unread' };
+      return Math.round(cost * 100) / 100 === cost ? null : { kind: 'cents' };
+    });
   });
   readonly unsavedChanges = unsavedChanges(() =>
     this.plan.hasValue() ? planChanges(this.plan.value(), this.draft(), this.limits()) : 0,
@@ -168,6 +181,23 @@ export class AiPage implements HasUnsavedChanges {
       changed: stage !== 'collect' && this.draft()[stage] !== this.stored()[stage],
       tasks: options.filter((task) => task.stage === stage),
     }));
+  });
+  /** Why tasks wait for a model: the key opens none that a preset names. `null` when that is not the case. */
+  protected readonly noModels = computed(() => {
+    if (!this.options.hasValue()) return null;
+    const options = this.options.value();
+    const provider = providerIn(options, PRESET_PROVIDER);
+    if (!provider || !isReady(provider) || provider.modelsAsOf === null) return null;
+    if (options.presets.some((preset) => preset.tasks.length > 0)) return null;
+    const waits = this.stages().some(
+      (row) =>
+        !row.agent &&
+        row.tasks.some(({ task }) => {
+          const choice = this.draft().choices[task];
+          return choice.kind !== 'off' && !chosenModel(options, task, choice);
+        }),
+    );
+    return waits ? this.p().noModels(provider.name, provider.models.length > 0) : null;
   });
   protected readonly cardCheckSources = computed(() => {
     if (!this.sources.hasValue()) return null;

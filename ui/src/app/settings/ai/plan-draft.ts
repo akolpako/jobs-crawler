@@ -75,7 +75,12 @@ export function toDraft(plan: ModelPlan): PlanDraft {
 
 export function toLimits(plan: ModelPlan): LimitsDraft {
   const { vacanciesPerStage, costUsd } = plan.limits;
-  return { vacancies: vacanciesPerStage, cost: costUsd === 0 ? null : costUsd };
+  return { vacancies: vacanciesPerStage, cost: noLimit(costUsd) };
+}
+
+/** A money limit of 0 is stored for none. */
+function noLimit(cost: number | null): number | null {
+  return cost === 0 ? null : cost;
 }
 
 function toTaskChoice(task: AiTask, choice: Choice): TaskChoice {
@@ -119,7 +124,7 @@ export function planChanges(
     draft.prepare !== was.prepare,
     ...TASKS.map((task) => !sameChoice(draft.choices[task], was.choices[task])),
     limits.vacancies !== wasLimits.vacancies,
-    (limits.cost ?? null) !== wasLimits.cost,
+    noLimit(limits.cost ?? null) !== wasLimits.cost,
   ].filter(Boolean).length;
 }
 
@@ -141,7 +146,7 @@ export function rebaseLimits(was: ModelPlan, mine: LimitsDraft, now: ModelPlan):
   const stored = toLimits(now);
   return {
     vacancies: mineOr(old.vacancies, mine.vacancies, stored.vacancies),
-    cost: mineOr(old.cost, mine.cost, stored.cost),
+    cost: mineOr(old.cost, noLimit(mine.cost), stored.cost),
   };
 }
 

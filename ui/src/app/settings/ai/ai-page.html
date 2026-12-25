@@ -47,6 +47,11 @@
         }
       </div>
     </div>
+    <div aria-live="polite">
+      @if (noModels(); as text) {
+        <p class="notice-warn no-models">{{ text }}</p>
+      }
+    </div>
     @for (row of stages(); track row.stage) {
       <div class="stg">
         <div class="who">

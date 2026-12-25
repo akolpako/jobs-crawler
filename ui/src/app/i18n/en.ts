@@ -262,7 +262,7 @@ export const en = {
       vacancies: 'Up to … vacancies a step',
       cost: 'Stop at … $ a run (empty: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
-      costInvalid: 'Allowed: up to 1000, or empty for no limit.',
+      costInvalid: 'Allowed: up to 1000, in whole cents, or empty for no limit.',
       prices: (day: string) => `At the prices of ${day}; the bill is in the Anthropic console.`,
       save: 'Save',
       saving: 'Saving…',
@@ -323,6 +323,8 @@ export const en = {
       inClaudeCode: 'in Claude Code',
       notWithSkill: 'not used with /jobs',
       choose: 'Choose a model',
+      noModels: (provider: string, others: boolean) =>
+        `This ${provider} key opens none of the models the presets use. Allow them for the key at ${provider}, then press Change and Check key, or replace the key there.${others ? ' Or choose a model at each task.' : ''}`,
       off: 'Off',
       effort: 'Effort',
       instead: (name: string) => `Stands in for ${name}, which this key does not offer.`,

@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ModelOptions, ModelPlan, ModelUsage } from '../../api/model';
+import { ModelOption, ModelOptions, ModelPlan, ModelUsage } from '../../api/model';
 import { flushProblem } from '../../api/problem-testing';
 import { PIPELINE } from '../../pipeline/test-data';
 import {
@@ -21,6 +21,7 @@ import {
   OPTIONS,
   OPUS,
   presetChoice,
+  SONNET,
   textOf,
   UNPRICED,
   USAGE,
@@ -35,7 +36,7 @@ const KEY = 'sk-ant-test-invented-0000-Xq7d';
 const NO_KEY = withProvider(NO_PROVIDER_KEY);
 const VACANCIES = 'Up to … vacancies a step';
 const COST = 'Stop at … $ a run (empty: no limit)';
-const COST_ERROR = 'Allowed: up to 1000, or empty for no limit.';
+const COST_ERROR = 'Allowed: up to 1000, in whole cents, or empty for no limit.';
 const VACANCIES_ERROR = 'Allowed: a whole number from 1 to 1000.';
 
 describe('AiPage', () => {
@@ -381,6 +382,7 @@ describe('AiPage', () => {
       [VACANCIES, '1.5', VACANCIES_ERROR],
       [COST, '-1', COST_ERROR],
       [COST, '1001', COST_ERROR],
+      [COST, '0.001', COST_ERROR],
     ])('explain an invalid value of %s at the field: %s', async (label, value, error) => {
       await open();
 
@@ -452,6 +454,7 @@ describe('AiPage', () => {
     it.each([
       [2, '', 0],
       [0, '5', 5],
+      [2, '0.29', 0.29],
     ])('save a limit of %s changed to "%s" as %s', async (stored, typed, sent) => {
       await open(limited(stored));
 
@@ -463,6 +466,99 @@ describe('AiPage', () => {
       expect(put.request.body).toEqual(limited(sent));
       expect(limit(COST).value).toBe(typed);
       expect(said()).toBe('Saved.');
+    });
+  });
+
+  describe('a limit of 0', () => {
+    it('is saved as no limit: the field empties and nothing stays unsaved', async () => {
+      await open();
+
+      await type(COST, '0');
+      const put = await save();
+      put.flush({ ...BALANCED, limits: { ...BALANCED.limits, costUsd: 0 } });
+      await settle();
+
+      expect(limit(COST).value).toBe('');
+      expect(element.querySelector('.savebar .bar')).toBeNull();
+      expect(said()).toBe('Saved.');
+    });
+  });
+
+  describe('an effort changed by hand', () => {
+    async function effort(task: string, value: string): Promise<void> {
+      const select = row(task).querySelector('select')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    }
+
+    it('counts nothing once changed back, and the task follows its preset again', async () => {
+      await open();
+      await effort('Rating', 'high');
+      expect(presets()).toEqual([]);
+
+      await effort('Rating', 'medium');
+
+      expect(presets()).toEqual(['Balanced']);
+      expect(element.querySelector('.savebar .bar')).toBeNull();
+    });
+
+    it('keeps a task fixed that was fixed, also at the effort its preset would give', async () => {
+      await open(withTasks(BALANCED, fixedTask('rating', SONNET.id, 'high')));
+
+      await effort('Rating', 'medium');
+      const put = await save();
+
+      expect(put.request.body.tasks).toContainEqual(fixedTask('rating', SONNET.id, 'medium'));
+    });
+
+    it('counts nothing once another model is picked and the preset one again', async () => {
+      await open();
+      await pick('Rating', 'Opus');
+
+      await pick('Rating', 'Sonnet');
+
+      expect(presets()).toEqual(['Balanced']);
+      expect(element.querySelector('.savebar .bar')).toBeNull();
+    });
+  });
+
+  describe('a key to which no model of the app is open', () => {
+    const closed = (models: ModelOption[]): ModelOptions => ({
+      ...withProvider({ models }),
+      presets: OPTIONS.presets.map(({ tier }) => ({ tier, tasks: [] })),
+    });
+    const why = () => textOf(element.querySelector('.no-models'));
+
+    it('is named as the reason, with what to do', async () => {
+      await open(BALANCED, closed([]));
+
+      expect(why()).toBe(
+        'This Anthropic key opens none of the models the presets use. Allow them for the key at Anthropic, then press Change and Check key, or replace the key there.',
+      );
+    });
+
+    it('also offers the models chosen by hand when the key lists some', async () => {
+      await open(BALANCED, closed([UNPRICED]));
+
+      expect(why()).toContain('Or choose a model at each task.');
+    });
+
+    it('is not mentioned once no task waits for a model', async () => {
+      const byHand = withTasks(
+        BALANCED,
+        ...OPTIONS.tasks.map(({ task }) => fixedTask(task, UNPRICED.id)),
+      );
+
+      await open(byHand, closed([UNPRICED]));
+
+      expect(why()).toBe('');
+    });
+
+    it('is not mentioned for a key that opens the models', async () => {
+      await open();
+
+      expect(why()).toBe('');
     });
   });
 

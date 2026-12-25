@@ -78,7 +78,8 @@ public abstract class ProviderClientContract {
                 new ReplyTool(tool, "Submit the verdicts", JSON.readTree("{\"type\": \"object\"}"), forced),
                 null,
                 4000,
-                CallCancel.NEVER);
+                CallCancel.NEVER,
+                null);
     }
 
     @Test

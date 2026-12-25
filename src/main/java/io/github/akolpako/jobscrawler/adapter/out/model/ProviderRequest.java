@@ -40,19 +40,6 @@ public record ProviderRequest(
         }
     }
 
-    /** A request with the client's own time for each attempt. */
-    public ProviderRequest(
-            String model,
-            @Nullable Effort effort,
-            List<SystemBlock> system,
-            List<ProviderTurn> turns,
-            ReplyTool tool,
-            @Nullable Integer webSearches,
-            int maxTokens,
-            CallCancel cancel) {
-        this(model, effort, system, turns, tool, webSearches, maxTokens, cancel, null);
-    }
-
     public ProviderRequest withCancel(CallCancel cancel) {
         return new ProviderRequest(model, effort, system, turns, tool, webSearches, maxTokens, cancel, timeout);
     }

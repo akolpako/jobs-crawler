@@ -528,7 +528,8 @@ class AnthropicClientTest extends ProviderClientContract {
                     new ReplyTool("save_brief", "Save the brief", JSON.readTree("{\"type\": \"object\"}"), false),
                     3,
                     4000,
-                    CallCancel.NEVER);
+                    CallCancel.NEVER,
+                    null);
         }
     }
 
@@ -818,6 +819,7 @@ class AnthropicClientTest extends ProviderClientContract {
                 usual.tool(),
                 usual.webSearches(),
                 maxTokens,
-                usual.cancel());
+                usual.cancel(),
+                null);
     }
 }

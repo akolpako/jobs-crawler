@@ -113,6 +113,7 @@ class ModelCvAdvice implements CvAdviceModel {
                                 tool,
                                 null,
                                 AnswerLimit.tokens(MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
     }
 }

@@ -131,7 +131,8 @@ class ModelEvaluation implements EvaluationModel {
                                 AnswerLimit.tokens(
                                         target.thinksOnlyToRate() ? THINKING_RATING_MAX_TOKENS : RATING_MAX_TOKENS,
                                         target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return malformedRating(notCalled(reply, SUBMIT_RATING), reply, reply.text());
@@ -186,7 +187,8 @@ class ModelEvaluation implements EvaluationModel {
                                         !searches && target.forcedToolChoice()),
                                 searches ? BRIEF_SEARCHES : null,
                                 AnswerLimit.tokens(BRIEF_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return new BriefReply.NotWritten(notCalled(reply, SAVE_BRIEF), reply.usage());
@@ -229,7 +231,8 @@ class ModelEvaluation implements EvaluationModel {
                                         target.forcedToolChoice()),
                                 null,
                                 AnswerLimit.tokens(TRANSLATION_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return new TranslationReply.NotTranslated(notCalled(reply, SAVE_TRANSLATION), reply.usage());
@@ -305,7 +308,8 @@ class ModelEvaluation implements EvaluationModel {
                                         target.forcedToolChoice()),
                                 null,
                                 AnswerLimit.tokens(FILTER_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
         return read(reply, call.batch().criteria().criteria());
     }
 
@@ -329,7 +333,8 @@ class ModelEvaluation implements EvaluationModel {
                                         target.forcedToolChoice()),
                                 null,
                                 AnswerLimit.tokens(FILTER_CHECK_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                null));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return malformedCheck(notCalled(reply, SUBMIT_FILTER_CHECK), reply, reply.text());
@@ -370,7 +375,8 @@ class ModelEvaluation implements EvaluationModel {
                                         target.forcedToolChoice()),
                                 null,
                                 AnswerLimit.tokens(CARD_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                target.cancel(),
+                                call.timeout()));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return malformedCards(notCalled(reply, SUBMIT_CARD_CHECK), reply, reply.text());

@@ -431,7 +431,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         }
 
         @Test
-        void run_briefFailsAfterCorrection_storesTheUnquotedRating() {
+        void run_briefFailsAfterCorrection_asksOnForTheUnquotedRating() {
             model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
                     .thenRates(call -> answering(call, ratingJson(posting, FITS)))
                     .thenBriefFails(ProviderFailure.KEY_REJECTED);
@@ -441,9 +441,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(model.briefCalls()).hasSize(1);
             assertThat(storedRating(first))
                     .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
-                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
-            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
-            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+                    .containsExactly("Fits", List.of(), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStopReason(StopReason.DONE);
         }
 
         @Test
@@ -737,7 +737,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasRefused()
                     .hasErrors()
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 1, 1, 0, 0, 1, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 1, 1, 0, 0, 1, 0, 2));
         }
 
         @Test
@@ -847,7 +847,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0, 2, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0, 2, 0, 2));
         }
 
         @Test
@@ -1212,7 +1212,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 2));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 0, 2));
         }
 
         @Test
@@ -1222,7 +1222,12 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2));
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 0, 2));
+            assertThat(run.errors())
+                    .containsExactly("Task company briefs is off for the rest of the run:"
+                            + " Model claude-sonnet-5-5 of Anthropic has no web search");
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
         }
 
@@ -1234,7 +1239,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 0, 2));
             assertThat(run.errors()).singleElement().asString().startsWith("No brief of " + COMPANY);
         }
 
@@ -1266,7 +1271,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(storedCompany().brief().shortBrief()).isNull();
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2))
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 0, 2))
                     .hasErrors("No brief of " + COMPANY + ": The brief is not in English");
         }
 
@@ -1286,8 +1291,10 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2, 3, 3));
-            assertThat(run.errors()).singleElement().asString().startsWith("Briefs are off for the rest of the run");
+                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2, 3, 0, 3));
+            assertThat(run.errors())
+                    .containsExactly("Task company briefs is off for the rest of the run:"
+                            + " Anthropic answered with REJECTED_REQUEST");
         }
     }
 
@@ -1560,7 +1567,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
             RunAssert.assertThat(run)
                     .hasStopReason(StopReason.LIMIT_COST)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 0, 2));
         }
     }
 }

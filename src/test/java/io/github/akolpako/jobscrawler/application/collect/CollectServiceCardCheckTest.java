@@ -13,11 +13,13 @@ import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -26,6 +28,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
@@ -51,6 +54,7 @@ import org.junit.jupiter.api.Test;
 class CollectServiceCardCheckTest extends CollectHarness {
 
     private static final String HAIKU = ModelTableFixture.HAIKU;
+    private static final String UNPRICED = "claude-haiku-5-9";
     private static final OfferedModel HAIKU_OFFERED =
             OfferedModelFixture.of(HAIKU, "Claude Haiku 5.5", "haiku").build();
     private static final CriteriaVersion FIRST_CRITERIA =
@@ -117,6 +121,19 @@ class CollectServiceCardCheckTest extends CollectHarness {
     private CardReply slowDownloading(CardCall call) {
         clock.advance(Duration.ofSeconds(61));
         return FakeEvaluationModel.downloadingAll(call);
+    }
+
+    private CardReply silentToTheEnd(CardCall call) {
+        clock.advance(call.timeout());
+        throw new ProviderException(ProviderFailure.UNAVAILABLE, "Anthropic gave no answer");
+    }
+
+    private void chooseTheUnpricedModel() {
+        catalog.offers(List.of(
+                OfferedModelFixture.of(UNPRICED, "Claude Haiku 5.9", "haiku").build()));
+        modelSettings.save(AiSettingsFixture.create()
+                .withModel(AiTask.CARD_CHECK, UNPRICED, null)
+                .build());
     }
 
     @Nested
@@ -326,6 +343,69 @@ class CollectServiceCardCheckTest extends CollectHarness {
 
         @Test
         void start_timePastTheLimit_stopsBeforeTheNextBatch() {
+            waitingCards(41);
+            model.thenScreens(CollectServiceCardCheckTest.this::slowDownloading);
+
+            collect().singleElement().hasCardCheckEnded(CardCheckOutcome.LIMIT_TIME);
+            assertThat(model.screenedCards()).hasSize(1);
+        }
+
+        @Test
+        void start_everyBatch_getsWhatIsLeftOfTheMinute() {
+            waitingCards(41);
+            model.thenScreens(call -> {
+                clock.advance(Duration.ofSeconds(45));
+                return FakeEvaluationModel.downloadingAll(call);
+            });
+
+            service().start(CollectCommand.ALL);
+
+            assertThat(model.cardCalls())
+                    .extracting(CardCall::timeout)
+                    .containsExactly(Duration.ofSeconds(60), Duration.ofSeconds(15));
+        }
+
+        @Test
+        void start_callTakesTheRestOfTheMinute_endsByTime() {
+            Vacancy card = waiting("Senior Java Engineer", 13);
+            model.thenScreens(CollectServiceCardCheckTest.this::silentToTheEnd);
+
+            collect()
+                    .singleElement()
+                    .hasCardCounters(new CardCheckCounters(0, 0, 0, 1))
+                    .hasCardCheckEnded(CardCheckOutcome.LIMIT_TIME)
+                    .hasErrors();
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts(card.id());
+        }
+
+        @Test
+        void start_malformedReplyAtTheEndOfTheMinute_asksNoMore() {
+            waiting("Senior Java Engineer", 13);
+            model.thenScreens(call -> {
+                clock.advance(Duration.ofSeconds(60));
+                return malformedCards("no tool call");
+            });
+
+            collect().singleElement().hasCardCheckEnded(CardCheckOutcome.MALFORMED_REPLY);
+            assertThat(model.cardCalls()).hasSize(1);
+        }
+
+        @Test
+        void start_modelWithoutPrice_screensTheCardsUpToTheLimit() {
+            chooseTheUnpricedModel();
+            waitingCards(201);
+
+            collect()
+                    .singleElement()
+                    .hasCardModel(UNPRICED)
+                    .hasCardCounters(new CardCheckCounters(200, 0, 0, 0))
+                    .hasCardCheckEnded(CardCheckOutcome.LIMIT_CARDS)
+                    .hasErrors();
+        }
+
+        @Test
+        void start_modelWithoutPricePastTheTime_stopsBeforeTheNextBatch() {
+            chooseTheUnpricedModel();
             waitingCards(41);
             model.thenScreens(CollectServiceCardCheckTest.this::slowDownloading);
 

@@ -2779,6 +2779,7 @@ components:
     AdviceAvailabilityBlocker:
       type: string
       enum:
+      - by_agent
       - key_missing
       - advice_off
       - no_text
@@ -3383,6 +3384,9 @@ components:
         translated:
           type: integer
           format: int32
+        translationsSkipped:
+          type: integer
+          format: int32
         usage:
           type: array
           items:
@@ -3412,6 +3416,7 @@ components:
       - tasks
       - tier
       - translated
+      - translationsSkipped
       - usage
     BuiltInStageBody:
       type: object
@@ -3451,6 +3456,10 @@ components:
         taken:
           type: integer
           format: int32
+        taskWithoutModel:
+          oneOf:
+          - $ref: "#/components/schemas/AiTask"
+          - type: "null"
         unpricedModel:
           type:
           - string
@@ -3466,6 +3475,7 @@ components:
       - startedAt
       - state
       - taken
+      - taskWithoutModel
       - unpricedModel
     BuiltInStartResponse:
       type: object
@@ -3477,7 +3487,9 @@ components:
     BuiltInStatusBlocker:
       type: string
       enum:
+      - by_agent
       - key_missing
+      - task_without_model
       - nothing_waits
       - price_unknown
     BuiltInStatusState:

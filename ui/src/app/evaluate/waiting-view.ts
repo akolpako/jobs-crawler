@@ -352,10 +352,15 @@ export class WaitingView {
     const state = this.pipeline.value()?.evaluate.builtIn.state;
     return state !== undefined && state !== 'idle';
   });
-  /** Without an API key only the agent starts the evaluation; not so while it holds vacancies of the queue. */
+  /**
+   * Without an API key, or with Evaluate left to the agent, only the agent starts the evaluation; not so while it
+   * holds vacancies of the queue.
+   */
   protected readonly onlyAgentStarts = computed(() => {
     const stage = this.stage();
-    return stage?.builtIn.blockedBy === 'key_missing' && stage.leased === 0;
+    if (!stage || stage.leased > 0) return false;
+    const { blockedBy } = stage.builtIn;
+    return blockedBy === 'key_missing' || blockedBy === 'by_agent';
   });
   protected readonly resetting = signal(false);
   protected readonly resetDone = signal(false);

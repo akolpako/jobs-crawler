@@ -10,11 +10,11 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
-import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -33,8 +33,8 @@ import org.jspecify.annotations.Nullable;
  * them. A company needs one when it has no fresh short brief and the rating put one of its vacancies above the red
  * band. The call carries only what is known of the company, and is not made when its estimated price is above what
  * is left of the limit by money. A brief the server does not take goes back to the model to correct, without a search.
- * Without a web search a needed brief is skipped and counted; when the provider refuses the request of a brief, briefs
- * are off for the rest of the run.
+ * Without a web search a needed brief is skipped and counted; once the provider gives no answer to one, briefs are off
+ * for the rest of the run, which goes on and counts those still needed as skipped.
  */
 final class BuiltInBriefs {
 
@@ -42,7 +42,8 @@ final class BuiltInBriefs {
     private final BuiltInSteps steps;
     private final @Nullable ModelTarget target;
     private final boolean wanted;
-    private boolean refused;
+    private boolean off;
+    private boolean stopped;
     private boolean outOfMoney;
 
     /**
@@ -63,7 +64,6 @@ final class BuiltInBriefs {
      * @param tried the companies a brief was tried for, which get no second one; those tried here are added
      * @return the batch with the companies as saved, when a brief found a recent red flag a company did not have;
      *     empty otherwise
-     * @throws ProviderException when the provider gave no answer for another reason than a refused request
      */
     Optional<Batch> write(Batch batch, List<RatingSubmission> ratings, Set<String> tried) {
         LocalDate today = steps.stores().calendar().today();
@@ -86,7 +86,7 @@ final class BuiltInBriefs {
             tried.add(idOf(company));
             Optional<Company> written = brief(company, cityOf(batch, company));
             written.ifPresent(found -> saved.put(idOf(found), found));
-            skipped += written.isPresent() ? 0 : 1;
+            skipped += written.isPresent() || stopped ? 0 : 1;
         }
         int done = saved.size();
         int notDone = skipped;
@@ -107,12 +107,12 @@ final class BuiltInBriefs {
     /** Whether the money left pays for the next brief; one that makes no call costs nothing. */
     private boolean affordable() {
         ModelTarget model = target;
-        return model == null || refused || meter.affordable(model.ref(), CostProfile::brief, 1) > 0;
+        return model == null || off || meter.affordable(model.ref(), CostProfile::brief, 1) > 0;
     }
 
     private Optional<Company> brief(Company company, @Nullable String city) {
         ModelTarget model = target;
-        if (model == null || refused) {
+        if (model == null || off) {
             return Optional.empty();
         }
         List<ModelCorrection> corrections = new ArrayList<>();
@@ -131,7 +131,7 @@ final class BuiltInBriefs {
         };
     }
 
-    /** One call; {@code null} when the provider refused its request, which turns briefs off. */
+    /** One call; {@code null} when the provider gave no answer. */
     private @Nullable BriefReply ask(
             ModelTarget model, Company company, @Nullable String city, List<ModelCorrection> corrections) {
         try {
@@ -147,11 +147,15 @@ final class BuiltInBriefs {
             meter.used(model, reply.usage());
             return reply;
         } catch (ProviderException e) {
-            if (e.failure() != ProviderFailure.REJECTED_REQUEST) {
-                throw e;
+            switch (e.failure()) {
+                case CANCELLED -> stopped = true;
+                case TOO_LARGE -> none(company, String.valueOf(e.getMessage()));
+                case KEY_REJECTED, BILLING, MODEL_UNAVAILABLE, REJECTED_REQUEST, RATE_LIMITED, UNAVAILABLE -> {
+                    off = true;
+                    meter.change(run ->
+                            run.addError(TaskFailure.off(AiTask.COMPANY_BRIEFS, String.valueOf(e.getMessage()))));
+                }
             }
-            refused = true;
-            meter.change(run -> run.addError("Briefs are off for the rest of the run: " + e.getMessage()));
             return null;
         }
     }

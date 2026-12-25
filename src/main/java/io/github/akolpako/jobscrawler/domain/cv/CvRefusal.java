@@ -13,6 +13,7 @@ public enum CvRefusal implements MessageKey {
     CHANGED,
     MISSING,
     ADVICE_OFF,
+    BY_AGENT,
     NO_TEXT,
     ADVICE_RUNNING,
     FIT_STATUS,

@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Stats;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.math.BigDecimal;
@@ -27,8 +28,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -39,7 +43,17 @@ class PipelineControllerTest {
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
     private static final Funnel NO_FUNNEL = new Funnel(List.of());
     private static final BuiltInStatus NOTHING_WAITS = new BuiltInStatus(
-            BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS, null, null);
+            BuiltInStatus.State.IDLE,
+            null,
+            null,
+            0,
+            null,
+            null,
+            0,
+            BuiltInStatus.Blocker.NOTHING_WAITS,
+            null,
+            null,
+            null);
 
     @Autowired
     private MockMvcTester mvc;
@@ -284,6 +298,7 @@ class PipelineControllerTest {
                                         0,
                                         null,
                                         null,
+                                        null,
                                         null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -325,6 +340,7 @@ class PipelineControllerTest {
                                         0,
                                         BuiltInStatus.Blocker.KEY_MISSING,
                                         null,
+                                        null,
                                         null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -336,6 +352,49 @@ class PipelineControllerTest {
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"builtIn": {"state": "idle", "runId": null, "canStart": false,
                                           "blockedBy": "key_missing"}}}""");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"BY_AGENT, , by_agent, null", "TASK_WITHOUT_MODEL, RATING, task_without_model, '\"rating\"'"})
+    void pipeline_evaluationBlocked_namesTheBlockerAndTheTask(
+            BuiltInStatus.Blocker blocker, @Nullable AiTask task, String key, String taskKey) {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(
+                                false, null, false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(
+                                false,
+                                false,
+                                4,
+                                0,
+                                0,
+                                null,
+                                0,
+                                Map.of(),
+                                Map.of(),
+                                new BuiltInStatus(
+                                        BuiltInStatus.State.IDLE,
+                                        null,
+                                        null,
+                                        0,
+                                        null,
+                                        null,
+                                        0,
+                                        blocker,
+                                        null,
+                                        task,
+                                        null)),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(),
+                        0,
+                        NO_FUNNEL));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"evaluate": {"builtIn": {"state": "idle", "canStart": false,
+                                          "blockedBy": "%s", "taskWithoutModel": %s}}}""".formatted(
+                        key, taskKey));
     }
 
     @Test
@@ -364,6 +423,7 @@ class PipelineControllerTest {
                                         0,
                                         BuiltInStatus.Blocker.PRICE_UNKNOWN,
                                         "claude-new-6",
+                                        null,
                                         new EndedBuiltInRun(
                                                 "r9",
                                                 HALF_PAST_MIDNIGHT_16_NOV_ZURICH,

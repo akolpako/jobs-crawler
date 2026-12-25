@@ -68,9 +68,17 @@ public class AnthropicClient implements ProviderClient {
             JsonMapper json,
             Clock clock) {
         this.http = new AnthropicHttp(
-                restClient(builder, settings, properties, properties.read()), json, Thread::sleep, POLL, clock);
+                clients(left -> restClient(builder, settings, properties, left), properties.read()),
+                json,
+                Thread::sleep,
+                POLL,
+                clock);
         this.quick = new AnthropicHttp(
-                restClient(builder, settings, properties, properties.quick()), json, Thread::sleep, POLL, clock);
+                clients(left -> restClient(builder, settings, properties, left), properties.quick()),
+                json,
+                Thread::sleep,
+                POLL,
+                clock);
         this.quickTimeout = properties.quick();
         this.json = json;
         this.clock = clock;
@@ -81,11 +89,17 @@ public class AnthropicClient implements ProviderClient {
      * @param poll    how often a pause asks whether the call was given up
      */
     AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
-        this.http = new AnthropicHttp(builder.build(), json, sleeper, poll, clock);
+        RestClient client = builder.build();
+        this.http = new AnthropicHttp(new AnthropicHttp.Clients(client, _ -> client), json, sleeper, poll, clock);
         this.quick = http;
         this.quickTimeout = AnthropicProperties.QUICK;
         this.json = json;
         this.clock = clock;
+    }
+
+    private static AnthropicHttp.Clients clients(Function<Duration, RestClient> withRead, Duration read) {
+        return new AnthropicHttp.Clients(
+                withRead.apply(read), left -> withRead.apply(left.compareTo(read) < 0 ? left : read));
     }
 
     private static RestClient restClient(
@@ -183,12 +197,12 @@ public class AnthropicClient implements ProviderClient {
     @Override
     public ProviderReply send(ApiKey key, ProviderRequest request) {
         AnthropicConversation conversation = new AnthropicConversation(request, json);
+        Duration timeout = request.timeout();
+        AnthropicHttp.Patience patience = new AnthropicHttp.Patience(
+                request.cancel(), timeout == null ? null : clock.instant().plus(timeout));
         while (true) {
             JsonNode reply = http.post(
-                    key,
-                    "/v1/messages",
-                    body(request, conversation.messages(), conversation.maxTokens()),
-                    request.cancel());
+                    key, "/v1/messages", body(request, conversation.messages(), conversation.maxTokens()), patience);
             Optional<ProviderReply> last = conversation.answered(reply);
             if (last.isPresent()) {
                 return last.get();

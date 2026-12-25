@@ -163,7 +163,8 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             catalog.offers(List.of(UNKNOWN_SONNET));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasFailedWith("No model of the tier balanced is available to the key of Anthropic")
+                    .hasFailedWith(
+                            "Task hard rules, Anthropic: No model of the tier balanced is available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
                     .hasTasks(List.of());
         }
@@ -176,7 +177,8 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             catalog.offers(List.of(HAIKU, SONNET));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasFailedWith("Model claude-opus-5-5 is not available to the key of Anthropic")
+                    .hasFailedWith(
+                            "Task rating, Anthropic: Model claude-opus-5-5 is not available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
                     .hasTasks(List.of());
         }
@@ -186,7 +188,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             catalog.failsWith(ProviderFailure.KEY_REJECTED);
 
             RunAssert.assertThat(startedAndRun())
-                    .hasFailedWith("Anthropic answered with KEY_REJECTED")
+                    .hasFailedWith("Task hard rules, Anthropic: Anthropic answered with KEY_REJECTED")
                     .hasStopReason(StopReason.KEY_REJECTED);
         }
 
@@ -432,7 +434,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0, 4));
             assertThat(run.builtIn())
                     .get()
                     .extracting(BuiltInEvaluation::counters)
@@ -449,7 +451,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 0, 2, 0, 0, 0, 2, 1));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 0, 2, 0, 0, 0, 2, 0, 1));
             assertThat(service.status().lastEnded())
                     .extracting(EndedBuiltInRun::evaluated)
                     .isEqualTo(2);

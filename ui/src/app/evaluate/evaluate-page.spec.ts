@@ -1030,6 +1030,12 @@ describe('EvaluatePage', () => {
       expect(nextStep()?.nextElementSibling?.tagName).toBe('APP-EVAL-LIST');
     });
 
+    it('names the command while Evaluate is left to the agent', async () => {
+      await openWaiting([], withBuiltIn({ blockedBy: 'by_agent' }));
+
+      expect(words()).toBe('Run /jobs evaluate in Claude Code to evaluate them.');
+    });
+
     it.each<[string, Pipeline]>([
       ['a key is set', withBuiltIn({ blockedBy: null, canStart: true })],
       ['the agent holds vacancies of the queue', heldByAgent],
@@ -1337,6 +1343,13 @@ describe('EvaluatePage', () => {
       ),
     ).toEqual(['All 2', 'Agent 1', 'Built-in 1']);
     expect(rows().join(' ')).not.toContain('Running');
+  });
+
+  it('counts the translations a run left out', async () => {
+    await openRuns([], [builtInRunOf({}, { translated: 0, translationsSkipped: 3 })]);
+
+    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(pane).toContain('0, 3 skipped');
   });
 
   it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {

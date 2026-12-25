@@ -322,6 +322,7 @@ public record RunDocument(
             int briefs,
             int briefsSkipped,
             int translated,
+            @Nullable Integer translationsSkipped,
             @Nullable Integer ratedAfterPassing,
             @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
@@ -350,6 +351,7 @@ public record RunDocument(
                     evaluation.counters().briefs(),
                     evaluation.counters().briefsSkipped(),
                     evaluation.counters().translated(),
+                    evaluation.counters().translationsSkipped(),
                     evaluation.counters().ratedAfterPassing(),
                     evaluation.refused().stream().map(RefusedDocument::from).toList(),
                     evaluation.stopRequested(),
@@ -374,6 +376,7 @@ public record RunDocument(
                                 briefs,
                                 briefsSkipped,
                                 translated,
+                                translationsSkipped == null ? 0 : translationsSkipped,
                                 ratedAfterPassing == null ? 0 : ratedAfterPassing),
                         refused == null
                                 ? List.of()

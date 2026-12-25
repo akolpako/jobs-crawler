@@ -188,7 +188,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasStopReason(StopReason.DONE)
                     .hasCounters(RunCounters.evaluation(3, 3, null))
-                    .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0, 1, 1))
+                    .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0, 1, 0, 1))
                     .hasRefused();
             VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
@@ -405,7 +405,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .hasCounters(RunCounters.evaluation(2, 2, 0))
                     .hasModel(AGENT_MODEL);
             RunAssert.assertThat(step(RunStage.FILTER, run.id())).isOk().hasCounters(RunCounters.evaluation(2, 2, 0));
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 4, 0, 0, 0, 4, 2));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 4, 0, 0, 0, 4, 0, 2));
         }
 
         @Test
@@ -561,7 +561,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             assertThat(model.calls()).hasSize(2);
             assertThat(model.calls().get(1).corrections())
                     .containsExactly(new ModelCorrection("answer 1", "Place bern: wrong", "the places [bern]"));
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 1, 1, 0, 0, 0, 1, 1));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 1, 1, 0, 0, 0, 1, 0, 1));
         }
 
         @Test
@@ -851,7 +851,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 1))
+                    .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 0, 1))
                     .hasUsage(
                             new ModelUsage(
                                     anthropic(ModelTableFixture.HAIKU),
@@ -1339,7 +1339,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             RunAssert.assertThat(run)
-                    .hasFailedWith("Anthropic answered with KEY_REJECTED")
+                    .hasFailedWith("Task hard rules, Anthropic: Anthropic answered with KEY_REJECTED")
                     .hasStopReason(StopReason.KEY_REJECTED);
             assertThat(vacancies.get(first).lease()).isNull();
         }

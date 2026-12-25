@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +12,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param webSearches how many web searches the model may make; {@code null} for none
  * @param cancel      whether the caller gave the request up, asked while the client waits to send it again
+ * @param timeout     how long the answer may take with every attempt to get it; {@code null} for the client's own time
+ *                    for each attempt
  */
 public record ProviderRequest(
         String model,
@@ -20,7 +23,8 @@ public record ProviderRequest(
         ReplyTool tool,
         @Nullable Integer webSearches,
         int maxTokens,
-        CallCancel cancel) {
+        CallCancel cancel,
+        @Nullable Duration timeout) {
 
     public ProviderRequest {
         Objects.requireNonNull(cancel, "cancel");
@@ -37,6 +41,10 @@ public record ProviderRequest(
     }
 
     public ProviderRequest withCancel(CallCancel cancel) {
-        return new ProviderRequest(model, effort, system, turns, tool, webSearches, maxTokens, cancel);
+        return new ProviderRequest(model, effort, system, turns, tool, webSearches, maxTokens, cancel, timeout);
+    }
+
+    public ProviderRequest withTimeout(Duration timeout) {
+        return new ProviderRequest(model, effort, system, turns, tool, webSearches, maxTokens, cancel, timeout);
     }
 }

@@ -48,6 +48,7 @@ export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
     briefs: 2,
     briefsSkipped: 0,
     translated: 6,
+    translationsSkipped: 0,
     evaluated: 12,
     refused: [],
     usage: [

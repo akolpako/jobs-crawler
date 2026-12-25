@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.StageWorker;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -105,15 +106,19 @@ public class CvAdviceService implements AdviseCvUseCase {
     private String start(@Nullable Vacancy vacancy, RunTrigger trigger) {
         Cv cv = wiring.stores().records().find().orElseThrow(CvMissingException::new);
         AiSettings settings = settings();
+        AiTask advised = vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT;
+        if (settings.prepare() == StageWorker.AGENT) {
+            throw new IllegalTransitionException(CvRefusal.BY_AGENT.with());
+        }
+        ProviderKind provider = providerOf(settings, advised);
         ModelKey key = wiring.parts()
                 .models()
                 .keys()
-                .find(settings.provider())
-                .orElseThrow(() -> new InvalidValueException(
-                        ModelRefusal.KEY_MISSING.with(settings.provider().display())));
-        refuseBlocked(settings, vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT, cv);
-        CvAdviceRun advice = CvAdviceRun.started(
-                vacancy == null ? null : vacancy.id(), cv.cvId(), settings.provider(), settings.tier());
+                .find(provider)
+                .orElseThrow(() -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
+        refuseBlocked(settings, advised, cv);
+        CvAdviceRun advice =
+                CvAdviceRun.started(vacancy == null ? null : vacancy.id(), cv.cvId(), provider, settings.tier());
         String target = advice.target();
         CvAdviceLock.Held held = lock.tryAcquire(target)
                 .orElseThrow(() -> new CvAdviceRunningException(wiring.journal().runningIds(target)));
@@ -258,7 +263,10 @@ public class CvAdviceService implements AdviseCvUseCase {
     public AdviceAvailability availability(AiTask task, @Nullable Cv cv) {
         AiSettings settings = settings();
         BigDecimal estimate = estimate(settings, task);
-        if (wiring.parts().models().keys().find(settings.provider()).isEmpty()) {
+        if (settings.prepare() == StageWorker.AGENT) {
+            return new AdviceAvailability(Blocker.BY_AGENT, estimate);
+        }
+        if (wiring.parts().models().keys().find(providerOf(settings, task)).isEmpty()) {
             return new AdviceAvailability(Blocker.KEY_MISSING, estimate);
         }
         if (settings.isOff(task)) {
@@ -276,16 +284,20 @@ public class CvAdviceService implements AdviseCvUseCase {
      */
     private @Nullable BigDecimal estimate(AiSettings settings, AiTask task) {
         ModelAccess models = wiring.parts().models();
-        ProviderKind provider = settings.provider();
         AiSettings switchedOn = settings.isOff(task) ? settings.with(task, settings.choice(AiTask.RATING)) : settings;
         return switch (models.tasks().resolve(task, switchedOn, ModelLists.NOT_ASKED)) {
             case TaskModel.Blocked _, TaskModel.Off _ -> null;
             case TaskModel.Ready ready ->
                 models.tables()
-                        .table(provider)
+                        .table(ready.model().provider())
                         .flatMap(table -> table.find(ready.model().model()).map(found -> table.costOf(found, ESTIMATE)))
                         .orElse(null);
         };
+    }
+
+    /** The provider of the task; one that is off has none, and is asked about with the one of the other tasks. */
+    private static ProviderKind providerOf(AiSettings settings, AiTask task) {
+        return settings.choice(task).provider().orElseGet(settings::provider);
     }
 
     private Vacancy vacancyOf(String vacancyId) {

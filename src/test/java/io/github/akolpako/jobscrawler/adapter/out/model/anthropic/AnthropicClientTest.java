@@ -294,6 +294,28 @@ class AnthropicClientTest extends ProviderClientContract {
                             e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
         }
 
+        @Test
+        void send_noAnswerInTheTimeOfTheCall_failsUnavailable() {
+            silent.createContext("/", this::hang);
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
+
+            assertThatThrownBy(() -> impatient().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void send_bodyStallsPastTheTimeOfTheCall_failsUnavailable() {
+            silent.createContext("/", this::sendHeadersAndHang);
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
+
+            assertThatThrownBy(() -> impatient().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
         private AnthropicClient impatient() {
             URI address = URI.create("http://127.0.0.1:" + silent.getAddress().getPort());
             return new AnthropicClient(
@@ -517,7 +539,8 @@ class AnthropicClientTest extends ProviderClientContract {
                     new ReplyTool("save_brief", "Save the brief", JSON.readTree("{\"type\": \"object\"}"), false),
                     3,
                     4000,
-                    CallCancel.NEVER);
+                    CallCancel.NEVER,
+                    null);
         }
     }
 
@@ -603,6 +626,30 @@ class AnthropicClientTest extends ProviderClientContract {
             client.send(KEY, request("submit_filter", true));
 
             assertThat(waits).containsExactly(Duration.ofSeconds(2));
+        }
+
+        @Test
+        void retryAfter_pastTheTimeOfTheCall_isNotWaited() {
+            server.expect(once(), requestTo(MESSAGES))
+                    .andRespond(error(429, "rate-limit-error").header("retry-after", "7"));
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofSeconds(7));
+
+            assertThatThrownBy(() -> client.send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.RATE_LIMITED));
+            assertThat(waits).isEmpty();
+        }
+
+        @Test
+        void retryAfter_withinTheTimeOfTheCall_isWaited() {
+            server.expect(requestTo(MESSAGES))
+                    .andRespond(error(429, "rate-limit-error").header("retry-after", "7"));
+            givenToolCall("submit_filter");
+
+            client.send(KEY, request("submit_filter", true).withTimeout(Duration.ofSeconds(8)));
+
+            assertThat(waits).containsExactly(Duration.ofSeconds(7));
         }
 
         @Test
@@ -783,6 +830,7 @@ class AnthropicClientTest extends ProviderClientContract {
                 usual.tool(),
                 usual.webSearches(),
                 maxTokens,
-                usual.cancel());
+                usual.cancel(),
+                null);
     }
 }

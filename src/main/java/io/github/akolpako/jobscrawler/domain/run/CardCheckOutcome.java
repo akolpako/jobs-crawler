@@ -14,7 +14,10 @@ public enum CardCheckOutcome {
     NO_KEY,
     /** The provider offers no model for the choice of the AI settings. */
     MODEL_UNAVAILABLE,
-    /** The server knows no price of the model, so the limit of cost could not hold; nothing was sent. */
+    /**
+     * The server knew no price of the model and sent nothing. Only older runs ended so: such a model is asked now,
+     * within the limits of cards and time.
+     */
     PRICE_UNKNOWN,
     PROVIDER_ERROR,
     /** The answer was not in the shape asked for, after the correction too. */

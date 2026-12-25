@@ -310,7 +310,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     @Test
     void findById_builtInStoredWithoutRatedAfterPassing_readsZero() {
         Run stored = repository.insert(RunFixture.builtIn()
-                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4))
+                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0, 4))
                 .build());
         mongo.updateFirst(
                 Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
@@ -319,7 +319,32 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
 
         assertThat(repository.findById(stored.id()))
                 .get(RunAssert.RUN)
-                .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0));
+                .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0, 0));
+    }
+
+    @Test
+    void findById_builtInWithSkippedTranslations_readsThem() {
+        BuiltInCounters skipped = new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 1, 3, 4);
+
+        Run stored =
+                repository.insert(RunFixture.builtIn().withStepCounters(skipped).build());
+
+        assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasStepCounters(skipped);
+    }
+
+    @Test
+    void findById_builtInStoredWithoutSkippedTranslations_readsZero() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 1, 3, 4))
+                .build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("builtIn.translationsSkipped"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 1, 0, 4));
     }
 
     @Test

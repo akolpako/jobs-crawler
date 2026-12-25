@@ -150,6 +150,17 @@ class CvFitControllerTest {
     }
 
     @Test
+    void post_agentPrepares_returnsConflict() {
+        given(advice.startFit("vacancy-1")).willThrow(new IllegalTransitionException(CvRefusal.BY_AGENT.with()));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/vacancies/vacancy-1/cv-fit"))
+                .isProblem(
+                        HttpStatus.CONFLICT,
+                        "The preparation is set to the agent: run /jobs prepare in Claude Code, or switch it to the API "
+                                + "in Settings → AI");
+    }
+
+    @Test
     void post_notInPrepare_returnsConflict() {
         given(advice.startFit("vacancy-1"))
                 .willThrow(new IllegalTransitionException(CvRefusal.FIT_STATUS.with("applied")));

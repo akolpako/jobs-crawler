@@ -1,11 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelLists;
-import io.github.akolpako.jobscrawler.application.model.TaskModel;
-import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
-import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus.Blocker;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationActivity;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
@@ -15,22 +11,15 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
-import io.github.akolpako.jobscrawler.domain.model.AiStage;
-import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
-import io.github.akolpako.jobscrawler.domain.model.ModelRef;
-import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -46,6 +35,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     private final ModelAccess models;
     private final BuiltInSteps steps;
+    private final StartCheck startCheck;
     private final WaitingWork waiting;
     private final EvaluateLock lock;
     private final BuiltInJournal journal;
@@ -54,6 +44,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
     public BuiltInEvaluationService(
             ModelAccess models, BuiltInSteps steps, EvaluateLock lock, BuiltInJournal journal, Executor executor) {
         this.models = models;
+        this.startCheck = new StartCheck(models);
         this.steps = steps;
         this.waiting = steps.waiting();
         this.lock = lock;
@@ -64,16 +55,9 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
     @Override
     public String start() {
         AiSettings settings = settings();
-        ModelKey key = models.keys()
-                .find(settings.provider())
-                .orElseThrow(() -> new InvalidValueException(
-                        ModelRefusal.KEY_MISSING.with(settings.provider().display())));
-        unpriced(settings).ifPresent(model -> {
-            throw new InvalidValueException(ModelRefusal.PRICE_UNKNOWN.with(model));
+        startCheck.obstacle(settings, waiting::none).ifPresent(obstacle -> {
+            throw obstacle.refusal();
         });
-        if (waiting.none()) {
-            throw new IllegalTransitionException(BuiltInRefusal.NOTHING_WAITS.with());
-        }
         EvaluateLock.Held held =
                 lock.tryAcquire().orElseThrow(() -> new EvaluationRunningException(journal.runningIds()));
         BuiltInRun run;
@@ -81,7 +65,12 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
             journal.closeInterrupted();
             Run stored = journal.insert(
                     Run.startBuiltIn(settings.provider(), settings.tier(), settings.limits(), journal.now()));
-            run = new BuiltInRun(stored, settings, key.key(), new RunParts(models, steps, journal), held);
+            run = new BuiltInRun(
+                    stored,
+                    settings,
+                    new RunProviders(models, steps.model(), settings),
+                    new RunParts(models, steps, journal),
+                    held);
         } catch (DuplicateRunException e) {
             held.release();
             throw new EvaluationRunningException(journal.runningIds());
@@ -143,10 +132,10 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     skippedCount(),
                     null,
                     null,
+                    null,
                     null);
         }
-        AiSettings settings = settings();
-        Optional<String> unpriced = unpriced(settings);
+        StartObstacle obstacle = startCheck.obstacle(settings(), nothingWaits).orElse(null);
         return new BuiltInStatus(
                 BuiltInStatus.State.IDLE,
                 null,
@@ -155,8 +144,11 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                 null,
                 null,
                 skippedCount(),
-                blocker(settings, unpriced.isPresent(), nothingWaits),
-                unpriced.orElse(null),
+                obstacle == null ? null : obstacle.blocker(),
+                obstacle instanceof StartObstacle.Unpriced unpriced
+                        ? unpriced.model().model()
+                        : null,
+                obstacle instanceof StartObstacle.TaskWithoutModel missing ? missing.task() : null,
                 latest.flatMap(BuiltInEvaluationService::ended).orElse(null));
     }
 
@@ -244,16 +236,6 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                         .stream());
     }
 
-    private @Nullable Blocker blocker(AiSettings settings, boolean unpriced, BooleanSupplier nothingWaits) {
-        if (models.keys().find(settings.provider()).isEmpty()) {
-            return Blocker.KEY_MISSING;
-        }
-        if (unpriced) {
-            return Blocker.PRICE_UNKNOWN;
-        }
-        return nothingWaits.getAsBoolean() ? Blocker.NOTHING_WAITS : null;
-    }
-
     @Override
     public int failInterruptedRuns() {
         return lock.tryAcquire()
@@ -269,21 +251,5 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     private AiSettings settings() {
         return models.current();
-    }
-
-    /**
-     * A model chosen by hand for any task of the run the server has no price of, while the run has a limit by money:
-     * one call without a price leaves the spend of the whole run unknown. A tier picks only priced models.
-     */
-    private Optional<String> unpriced(AiSettings settings) {
-        TaskModels tasks = models.tasks();
-        return Arrays.stream(AiTask.values())
-                .filter(task -> task.stage() == AiStage.EVALUATE)
-                .map(task -> tasks.resolve(task, settings, ModelLists.NOT_ASKED))
-                .filter(TaskModel.Ready.class::isInstance)
-                .map(found -> ((TaskModel.Ready) found).model())
-                .filter(model -> !tasks.keepsTo(settings.limits(), model))
-                .map(ModelRef::model)
-                .findFirst();
     }
 }

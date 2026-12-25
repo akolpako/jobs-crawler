@@ -28,6 +28,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.CardCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -92,8 +93,8 @@ class CardCheckRegressionTest {
         for (int index = 0; index < calls; index++) {
             List<Vacancy> batch =
                     cards.subList(index * CardCall.MAX_CARDS, Math.min(cards.size(), (index + 1) * CardCall.MAX_CARDS));
-            CardReply reply = evaluation.screenCards(
-                    new CardCall(target, guide, MainLanguage.EN, criteria, batch, Map.of(), List.of()));
+            CardReply reply = evaluation.screenCards(new CardCall(
+                    target, guide, MainLanguage.EN, criteria, batch, Map.of(), List.of(), Duration.ofSeconds(60)));
             used = sum(used, reply.usage());
             if (reply instanceof CardReply.Answered answered) {
                 problems.add("batch %d: %d of %d answered, stop %s"

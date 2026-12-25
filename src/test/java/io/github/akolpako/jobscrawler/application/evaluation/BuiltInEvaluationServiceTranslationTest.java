@@ -40,8 +40,10 @@ import org.junit.jupiter.api.Test;
 
 class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
 
-    private static final BuiltInCounters ONE_RATED_UNTRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 0, 1);
-    private static final BuiltInCounters ONE_RATED_TRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 1);
+    private static final BuiltInCounters ONE_RATED_UNTRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+    private static final BuiltInCounters ONE_RATED_TRANSLATION_SKIPPED =
+            new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 0, 1, 1);
+    private static final BuiltInCounters ONE_RATED_TRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 0, 1);
     private static final String TRANSLATED_ID = "vacancy-translated";
 
     private static RatingReply rejectingAll(RatingCall call) {
@@ -127,14 +129,20 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
                     .hasStatus(VacancyStatus.NEW)
                     .hasTranslation(new Translation("de", MainLanguage.EN, "[en] " + VacancyFixture.TEXT, NOW));
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.PASSED);
-            RunAssert.assertThat(run).hasFailedWith("Anthropic answered with RATE_LIMITED");
+            RunAssert.assertThat(run).hasFailedWith("Task rating, Anthropic: Anthropic answered with RATE_LIMITED");
         }
 
         @Test
         void run_translationFailsToo_endsWithTheFailureOfTheRating() {
             model.thenTranslationFails(ProviderFailure.UNAVAILABLE);
 
-            RunAssert.assertThat(startedAndRun()).hasFailedWith("Anthropic answered with RATE_LIMITED");
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasStopReason(StopReason.RATE_LIMITED);
+            assertThat(run.errors())
+                    .containsExactly(
+                            "Task translation is off for the rest of the run: Anthropic answered with UNAVAILABLE",
+                            "Task rating, Anthropic: Anthropic answered with RATE_LIMITED");
         }
     }
 
@@ -194,7 +202,7 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(ONE_RATED_UNTRANSLATED);
+                    .hasStepCounters(ONE_RATED_TRANSLATION_SKIPPED);
             assertThat(run.errors()).singleElement().asString().startsWith("No translation of " + first.id());
             VacancyAssert.assertThat(vacancies.get(first)).hasTranslation(null);
         }
@@ -205,7 +213,7 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStepCounters(ONE_RATED_UNTRANSLATED);
+            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStepCounters(ONE_RATED_TRANSLATION_SKIPPED);
             assertThat(run.errors()).singleElement().asString().startsWith("No translation of " + first.id());
             VacancyAssert.assertThat(vacancies.get(first)).hasTranslation(null);
         }
@@ -221,13 +229,23 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
         }
 
         @Test
-        void run_keyRejected_endsKeyRejectedWithRatingKept() {
+        void run_providerFailsOnTranslation_turnsItOffForRun() {
+            Vacancy second = store(vacancies, journeys.discovered(NOW).fetched());
             model.thenTranslationFails(ProviderFailure.KEY_REJECTED);
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasStopReason(StopReason.KEY_REJECTED);
-            assertThat(vacancies.get(first).evaluation().findRating()).isPresent();
+            assertThat(model.translationCalls()).hasSize(1);
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStopReason(StopReason.DONE)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 2, 2));
+            assertThat(run.errors())
+                    .containsExactly(
+                            "Task translation is off for the rest of the run: Anthropic answered with KEY_REJECTED");
+            assertThat(List.of(vacancies.get(first), vacancies.get(second)))
+                    .extracting(Vacancy::status)
+                    .containsOnly(VacancyStatus.NEW);
         }
     }
 
@@ -241,7 +259,7 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.translationCalls()).hasSize(2);
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 2));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 0, 2));
             assertThat(List.of(vacancies.get(first), vacancies.get(second)))
                     .extracting(Vacancy::translation)
                     .doesNotContainNull();

@@ -20,6 +20,7 @@ public interface AdviseCvUseCase {
      * @return the id of the run of the call
      * @throws CvMissingException         when no CV is uploaded
      * @throws InvalidValueException      when no key is saved, CV advice is off or the CV has no text
+     * @throws IllegalTransitionException when Prepare is left to the agent
      * @throws CvAdviceRunningException   when a call for them goes already
      */
     String startReview();
@@ -37,7 +38,7 @@ public interface AdviseCvUseCase {
      * @throws UnknownVacancyException     when no vacancy has this id
      * @throws CvMissingException          when no CV is uploaded
      * @throws InvalidValueException       when no key is saved, CV advice is off or the CV has no text
-     * @throws IllegalTransitionException  when the vacancy is not in Prepare
+     * @throws IllegalTransitionException  when Prepare is left to the agent, or the vacancy is not in Prepare
      * @throws CvAdviceRunningException    when a call for it goes already
      */
     String startFit(String vacancyId);

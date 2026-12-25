@@ -396,9 +396,7 @@ export class BuiltInPane {
   readonly acted = output<StageAct>();
 
   protected readonly facts = computed(() => builtInFacts(this.t(), this.run(), this.builtIn()));
-  protected readonly steps = computed(() =>
-    builtInSteps(this.t(), this.i18n.formats(), this.builtIn()),
-  );
+  protected readonly steps = computed(() => builtInSteps(this.t(), this.builtIn()));
   protected readonly cost = computed(() => usd(this.builtIn().costUsd));
 
   /** Read again when the run changes what it holds: it ends, or skips one more vacancy. */

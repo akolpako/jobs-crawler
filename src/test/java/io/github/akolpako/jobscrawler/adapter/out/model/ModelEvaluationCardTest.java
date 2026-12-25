@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,8 @@ class ModelEvaluationCardTest {
     private final ModelEvaluation evaluation = new ModelEvaluation(new ProviderClients(List.of(client)), JSON);
 
     private static CardCall call(List<Vacancy> cards) {
-        return new CardCall(TARGET, GUIDE, MainLanguage.DE, Journey.CRITERIA, cards, Map.of(), List.of());
+        return new CardCall(
+                TARGET, GUIDE, MainLanguage.DE, Journey.CRITERIA, cards, Map.of(), List.of(), Duration.ofSeconds(60));
     }
 
     private CardReply answering(@Nullable String toolInput) {

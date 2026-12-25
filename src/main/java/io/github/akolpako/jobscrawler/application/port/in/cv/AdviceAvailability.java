@@ -13,6 +13,8 @@ public record AdviceAvailability(
         @Nullable Blocker blockedBy, @Nullable BigDecimal estimateUsd) {
 
     public enum Blocker {
+        /** The user gave Prepare to the agent. */
+        BY_AGENT,
         KEY_MISSING,
         ADVICE_OFF,
         NO_TEXT

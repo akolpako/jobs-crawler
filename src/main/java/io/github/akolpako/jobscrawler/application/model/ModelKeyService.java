@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -134,8 +135,17 @@ public class ModelKeyService implements ManageModelKeyUseCase {
      * @throws ProviderException when the provider refused the key or could not be asked; the outcome is stored
      */
     public List<OfferedModel> refreshModels(ProviderKind provider, ApiKey key) {
+        return recorded(provider, key, () -> catalog.models(provider, key));
+    }
+
+    /** As {@link #refreshModels}, for a caller with little time: one attempt that ends after a few seconds. */
+    public List<OfferedModel> refreshModelsQuickly(ProviderKind provider, ApiKey key) {
+        return recorded(provider, key, () -> catalog.modelsQuickly(provider, key));
+    }
+
+    private List<OfferedModel> recorded(ProviderKind provider, ApiKey key, Supplier<List<OfferedModel>> asked) {
         try {
-            List<OfferedModel> models = catalog.models(provider, key);
+            List<OfferedModel> models = asked.get();
             unknownModels.log(provider, models);
             record(provider, key, KeyCheckOutcome.ACCEPTED, models);
             return models;

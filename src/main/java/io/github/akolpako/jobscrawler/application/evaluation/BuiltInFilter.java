@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionC
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -103,7 +104,7 @@ final class BuiltInFilter {
      * Filters batch after batch.
      *
      * @return why the run must end; empty when nothing is left to filter
-     * @throws ProviderException when the provider gave no answer; the batch is put back first
+     * @throws TaskFailure when the provider gave no answer; the batch is put back first
      */
     Optional<StopReason> run() {
         while (true) {
@@ -147,6 +148,7 @@ final class BuiltInFilter {
             }
             round.journal().asking(corrections, open.ids());
             FilterReply reply = ask(
+                    AiTask.HARD_RULES,
                     round.asked(),
                     batch,
                     round.journal(),
@@ -192,7 +194,7 @@ final class BuiltInFilter {
      *     when the call was given up while waiting to retry: the batch is put back
      */
     private <R extends ModelReply> @Nullable R ask(
-            ModelTarget asked, Batch batch, BatchCalls journal, Supplier<R> call) {
+            AiTask task, ModelTarget asked, Batch batch, BatchCalls journal, Supplier<R> call) {
         try {
             R reply = call.get();
             journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(asked, reply.usage()));
@@ -210,7 +212,7 @@ final class BuiltInFilter {
             if (e.failure() == ProviderFailure.CANCELLED) {
                 return null;
             }
-            throw e;
+            throw new TaskFailure(task, asked.provider(), e);
         }
     }
 
@@ -279,6 +281,7 @@ final class BuiltInFilter {
             }
             journal.asking(corrections, check.openVacancies());
             RejectionCheckReply reply = ask(
+                    AiTask.REJECTION_CHECK,
                     checking,
                     round.batch(),
                     journal,

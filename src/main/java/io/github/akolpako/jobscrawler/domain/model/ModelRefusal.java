@@ -17,6 +17,7 @@ public enum ModelRefusal implements MessageKey {
     PRICE_UNKNOWN,
     USAGE_DAYS,
     TASK_NOT_OPTIONAL,
+    TASK_WITHOUT_MODEL,
     TASK_CHOICE_INVALID,
     TASK_MODEL_NAME,
     TASK_MODEL_UNAVAILABLE,

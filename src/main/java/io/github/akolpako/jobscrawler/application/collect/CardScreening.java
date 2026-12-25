@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmis
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
@@ -89,7 +90,7 @@ final class CardScreening {
 
     private CardCheckOutcome screen(AiSettings settings) {
         Instant start = now();
-        ProviderKind provider = settings.provider();
+        ProviderKind provider = settings.choice(AiTask.CARD_CHECK).provider().orElseGet(settings::provider);
         ApiKey key = parts.models().keys().find(provider).map(ModelKey::key).orElse(null);
         if (key == null) {
             return CardCheckOutcome.NO_KEY;
@@ -107,7 +108,7 @@ final class CardScreening {
         try {
             lists = ModelLists.of(
                     provider,
-                    parts.models().keyModels().refreshModels(provider, key),
+                    parts.models().keyModels().refreshModelsQuickly(provider, key),
                     parts.model().searchesWeb(provider));
         } catch (ProviderException e) {
             return failed(CardCheckOutcome.PROVIDER_ERROR, e.getMessage());
@@ -147,11 +148,6 @@ final class CardScreening {
             List<Vacancy> cards, TaskModel.Ready ready, ApiKey key, ActiveFilter filter, CardBudget budget) {
         ModelRef model = ready.model();
         TaskModels tasks = parts.models().tasks();
-        if (tasks.known(model).isEmpty()) {
-            return failed(
-                    CardCheckOutcome.PRICE_UNKNOWN,
-                    "no price of the model " + model.model() + " is known, so no card was sent");
-        }
         run.progress().cardModel(model, ready.effort());
         ModelTarget target = tasks.target(ready, key, () -> false);
         return judge(cards, new Batches(target, filter, parts.guides().part(GuidePart.CARD_CHECK), budget));
@@ -184,12 +180,17 @@ final class CardScreening {
         CardReply reply;
         try {
             reply = ask(batch, batches, places, List.of());
-            if (reply instanceof CardReply.Malformed malformed) {
+            if (reply instanceof CardReply.Malformed malformed
+                    && batches.budget().left(now()).isPositive()) {
                 reply = ask(
                         batch, batches, places, List.of(new ModelCorrection(malformed.answer(), malformed.problem())));
             }
         } catch (ProviderException e) {
             run.progress().cardCounts(unanswered(batch));
+            if (e.failure() == ProviderFailure.UNAVAILABLE
+                    && !batches.budget().left(now()).isPositive()) {
+                return CardCheckOutcome.LIMIT_TIME;
+            }
             return failed(CardCheckOutcome.PROVIDER_ERROR, e.getMessage());
         }
         return switch (reply) {
@@ -226,15 +227,18 @@ final class CardScreening {
                         batches.filter().active(),
                         batch,
                         places,
-                        corrections));
+                        corrections,
+                        batches.budget().left(now())));
         ModelRef model = batches.target().ref();
         BigDecimal cost = parts.models()
                 .tables()
                 .table(model.provider())
                 .flatMap(table -> table.costOfCall(model.model(), reply.usage()))
-                .orElse(BigDecimal.ZERO);
+                .orElse(null);
         run.progress().cardUsed(model, reply.usage(), cost);
-        batches.budget().spent(cost);
+        if (cost != null) {
+            batches.budget().spent(cost);
+        }
         return reply;
     }
 

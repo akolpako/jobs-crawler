@@ -208,8 +208,12 @@ function builtInRun(builtIn: BuiltIn, w: StageWords): StageRun {
     return { act: 'stopping', tip: words.stopping(progress(builtIn, w)) };
   }
   switch (builtIn.blockedBy) {
+    case 'by_agent':
+      return { act: 'off', tip: words.byAgent };
     case 'key_missing':
       return { act: 'settings', tip: words.noKey };
+    case 'task_without_model':
+      return { act: 'settings', tip: words.noModel(builtIn.taskWithoutModel) };
     case 'nothing_waits':
       return { act: 'off', tip: words.empty };
     case 'price_unknown':

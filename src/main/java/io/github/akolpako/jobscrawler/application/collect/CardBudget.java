@@ -9,7 +9,8 @@ import java.util.Optional;
 
 /**
  * What the card check of one collect run may spend. The limits are checked before each call: a call already sent
- * finishes, so the step may end a little past the limit of cost or time.
+ * may take the step past the limit of cost, while it gets only the time that is left. The cost of a model without a
+ * known price is not known either, so only the limits of cards and time hold then.
  */
 final class CardBudget {
 
@@ -37,6 +38,11 @@ final class CardBudget {
             return Optional.of(CardCheckOutcome.LIMIT_TIME);
         }
         return Optional.empty();
+    }
+
+    /** The time the next call may take; not positive when none is left. */
+    Duration left(Instant now) {
+        return Duration.between(now, deadline);
     }
 
     /** How many of {@code waiting} cards the next call takes. */

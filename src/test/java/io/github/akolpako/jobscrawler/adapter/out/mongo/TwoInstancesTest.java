@@ -14,9 +14,9 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteria
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoDuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoLimitResets;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelCallJournal;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoPlaceRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoProviderAccessRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRefusalResets;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRequestBudget;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRunRepository;
@@ -316,7 +316,8 @@ class TwoInstancesTest {
     @Test
     void startBuiltIn_otherInstanceRuns_isRefusedWithItsRun() {
         fetched(first.companies.insert(Company.named("Example AG")));
-        new MongoModelKeyRepository(mongo, cipher).save(ModelKeyFixture.create().build());
+        new MongoProviderAccessRepository(mongo, cipher)
+                .save(ModelKeyFixture.create().build());
         QueuedExecutor queued = new QueuedExecutor();
         String running = first.builtIn(queued).start();
 
@@ -503,7 +504,7 @@ class TwoInstancesTest {
         }
 
         ModelAccess modelAccess() {
-            MongoModelKeyRepository keys = new MongoModelKeyRepository(mongo, cipher);
+            MongoProviderAccessRepository keys = new MongoProviderAccessRepository(mongo, cipher);
             MongoModelSettingsRepository modelSettings = new MongoModelSettingsRepository(mongo);
             FakeModelTables tables =
                     new FakeModelTables(ModelTableFixture.create().build());

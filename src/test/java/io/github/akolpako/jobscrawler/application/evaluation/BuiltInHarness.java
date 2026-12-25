@@ -14,10 +14,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCallJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
@@ -73,7 +73,7 @@ abstract class BuiltInHarness {
     final FakeRunRepository runs = new FakeRunRepository();
     final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
     final FakePlaceRepository places = new FakePlaceRepository();
-    final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
     final FakeModelTables tables =
             new FakeModelTables(ModelTableFixture.create().build());

@@ -16,10 +16,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeLogoDownloader;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
@@ -95,7 +95,7 @@ abstract class CollectHarness {
     final FakeVacancySource swissdevjobs = new FakeVacancySource("swissdevjobs");
     final MutableClock clock = new MutableClock(NOW);
     final FakeTownRepository towns = new FakeTownRepository();
-    final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
     final FakeModelTables tables =
             new FakeModelTables(ModelTableFixture.create().build());

@@ -1150,6 +1150,103 @@ paths:
           description: A fault of the server
       tags:
       - model-plan-controller
+  /api/model/providers/{provider}:
+    delete:
+      operationId: providerDelete
+      parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProviderKind"
+      - in: query
+        name: release
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "204":
+          description: No Content
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - provider-controller
+    put:
+      operationId: providerPut
+      parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProviderKind"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelKeyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderOptionBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - provider-controller
+  /api/model/providers/{provider}/check:
+    post:
+      operationId: providerCheck
+      parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProviderKind"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderOptionBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - provider-controller
   /api/model/settings:
     get:
       operationId: modelSettingsGet
@@ -4102,6 +4199,12 @@ components:
       - rated
       - translated
       - vacancies
+    CostUnit:
+      type: string
+      enum:
+      - typical_run
+      - call
+      - source_run
     CriteriaRequest:
       type: object
       properties:
@@ -5082,6 +5185,17 @@ components:
       - finishedAt
       - runId
       - stopReason
+    EstimateBody:
+      type: object
+      properties:
+        followsEffort:
+          type: boolean
+        vacancies:
+          type: integer
+          format: int32
+      required:
+      - followsEffort
+      - vacancies
     EvaluateStageBody:
       type: object
       properties:
@@ -5969,8 +6083,8 @@ components:
           type: string
         name:
           type: string
-        priced:
-          type: boolean
+        pricing:
+          $ref: "#/components/schemas/Pricing"
         webSearch:
           type:
           - boolean
@@ -5981,13 +6095,15 @@ components:
       - efforts
       - id
       - name
-      - priced
+      - pricing
       - webSearch
     ModelOptionsBody:
       type: object
       properties:
         agent:
           $ref: "#/components/schemas/AgentBody"
+        estimate:
+          $ref: "#/components/schemas/EstimateBody"
         presets:
           type: array
           items:
@@ -6005,6 +6121,7 @@ components:
             $ref: "#/components/schemas/TaskOptionBody"
       required:
       - agent
+      - estimate
       - presets
       - pricesAsOf
       - providers
@@ -6752,6 +6869,11 @@ components:
       required:
       - tasks
       - tier
+    Pricing:
+      type: string
+      enum:
+      - known
+      - unknown
     ProblemDetail:
       type: object
       additionalProperties: true
@@ -6829,6 +6951,11 @@ components:
           oneOf:
           - $ref: "#/components/schemas/KeyCheckOutcome"
           - type: "null"
+        checkedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         hint:
           type:
           - string
@@ -6837,6 +6964,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ModelOptionBody"
+        modelsAsOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+        name:
+          type: string
         provider:
           $ref: "#/components/schemas/ProviderKind"
         savedAt:
@@ -6844,18 +6978,29 @@ components:
           - string
           - "null"
           format: date-time
-        set:
-          type: boolean
+        state:
+          $ref: "#/components/schemas/ProviderState"
         webSearch:
           type: boolean
       required:
       - checkOutcome
+      - checkedAt
       - hint
       - models
+      - modelsAsOf
+      - name
       - provider
       - savedAt
-      - set
+      - state
       - webSearch
+    ProviderState:
+      type: string
+      enum:
+      - missing
+      - unreadable
+      - unchecked
+      - accepted
+      - rejected
     RatingBody:
       type: object
       properties:
@@ -8620,6 +8765,10 @@ components:
     TaskOptionBody:
       type: object
       properties:
+        costPer:
+          oneOf:
+          - $ref: "#/components/schemas/CostUnit"
+          - type: "null"
         mayBeOff:
           type: boolean
         needsWebSearch:
@@ -8630,13 +8779,19 @@ components:
             $ref: "#/components/schemas/SentData"
         stage:
           $ref: "#/components/schemas/AiStage"
+        stopsAtUsd:
+          type:
+          - number
+          - "null"
         task:
           $ref: "#/components/schemas/AiTask"
       required:
+      - costPer
       - mayBeOff
       - needsWebSearch
       - sends
       - stage
+      - stopsAtUsd
       - task
     TaskProblem:
       type: string

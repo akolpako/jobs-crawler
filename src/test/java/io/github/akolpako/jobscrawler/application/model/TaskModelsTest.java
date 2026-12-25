@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
@@ -198,7 +199,7 @@ class TaskModelsTest {
     @Nested
     class Target {
 
-        private static final ApiKey KEY = new ApiKey(ModelKeyFixture.KEY);
+        private static final ProviderAccess KEY = ProviderAccess.of(new ApiKey(ModelKeyFixture.KEY));
 
         @Test
         void target_modelThatThinksOnlyToRate_isForcedInEveryOtherCall() {

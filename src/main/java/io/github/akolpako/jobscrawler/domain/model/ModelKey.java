@@ -6,7 +6,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The key of a provider as this machine stores it.
+ * What opens a provider, as this machine stores it.
  *
  * @param check   {@code null} until the server asks the provider about this key
  * @param offered the models of the last check the provider accepted; {@code null} before one, and after a later
@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record ModelKey(
         ProviderKind provider,
-        ApiKey key,
+        ProviderAccess access,
         Instant savedAt,
         @Nullable KeyCheck check,
         @Nullable OfferedModels offered,
@@ -23,13 +23,14 @@ public record ModelKey(
 
     public ModelKey {
         Objects.requireNonNull(provider, "provider");
-        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(access, "access");
         Objects.requireNonNull(savedAt, "savedAt");
     }
 
     /** A new key replaces the stored one of {@code version} and drops what was known about it. */
-    public static ModelKey replacing(ProviderKind provider, ApiKey key, Instant savedAt, @Nullable Long version) {
-        return new ModelKey(provider, key, savedAt, null, null, version);
+    public static ModelKey replacing(
+            ProviderKind provider, ProviderAccess access, Instant savedAt, @Nullable Long version) {
+        return new ModelKey(provider, access, savedAt, null, null, version);
     }
 
     /**
@@ -44,10 +45,17 @@ public record ModelKey(
             case REJECTED -> null;
             case UNREACHABLE -> offered;
         };
-        return new ModelKey(provider, key, savedAt, check, kept, version);
+        return new ModelKey(provider, access, savedAt, check, kept, version);
+    }
+
+    /** The last characters of the key, for a client that must not see the key. */
+    public String hint() {
+        return switch (access) {
+            case ProviderAccess.Key(ApiKey key) -> key.hint();
+        };
     }
 
     public ModelKey withVersion(@Nullable Long changed) {
-        return new ModelKey(provider, key, savedAt, check, offered, changed);
+        return new ModelKey(provider, access, savedAt, check, offered, changed);
     }
 }

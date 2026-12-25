@@ -31,7 +31,7 @@ class RatingPromptTest {
         RatingCall call = new RatingCall(
                 new ModelTarget(
                         ProviderKind.ANTHROPIC,
-                        ModelKeyFixture.create().build().key(),
+                        ModelKeyFixture.create().build().access(),
                         ModelTableFixture.SONNET,
                         false),
                 "Rate.",
@@ -61,7 +61,7 @@ class RatingPromptTest {
         RatingCall call = new RatingCall(
                 new ModelTarget(
                         ProviderKind.ANTHROPIC,
-                        ModelKeyFixture.create().build().key(),
+                        ModelKeyFixture.create().build().access(),
                         ModelTableFixture.SONNET,
                         false),
                 "Rate.",

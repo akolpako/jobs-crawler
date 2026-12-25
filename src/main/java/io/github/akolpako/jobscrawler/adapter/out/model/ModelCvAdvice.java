@@ -102,7 +102,7 @@ class ModelCvAdvice implements CvAdviceModel {
             ModelTarget target, String guide, String cvText, List<ProviderTurn> turns, ReplyTool tool) {
         return clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),

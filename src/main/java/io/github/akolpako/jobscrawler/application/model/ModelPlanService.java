@@ -2,9 +2,9 @@ package io.github.akolpako.jobscrawler.application.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.AiTaskName;
@@ -26,12 +26,15 @@ import java.util.stream.Stream;
 public class ModelPlanService implements ConfigurePlanUseCase {
 
     private final ModelSettingsRepository settings;
-    private final ModelKeyRepository keys;
+    private final ProviderAccessRepository keys;
     private final ModelTables tables;
     private final EvaluationModel providers;
 
     public ModelPlanService(
-            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
+            ModelSettingsRepository settings,
+            ProviderAccessRepository keys,
+            ModelTables tables,
+            EvaluationModel providers) {
         this.settings = settings;
         this.keys = keys;
         this.tables = tables;

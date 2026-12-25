@@ -11,7 +11,9 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -64,7 +66,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
         try {
             journal.closeInterrupted();
             Run stored = journal.insert(
-                    Run.startBuiltIn(settings.provider(), settings.tier(), settings.limits(), journal.now()));
+                    Run.startBuiltIn(mainProvider(settings), settings.tier(), settings.limits(), journal.now()));
             run = new BuiltInRun(
                     stored,
                     settings,
@@ -80,6 +82,11 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
         }
         launch(run);
         return run.runId();
+    }
+
+    // The provider a run is shown with; the one of each task is in the tasks of the run.
+    private static ProviderKind mainProvider(AiSettings settings) {
+        return settings.choice(AiTask.RATING).provider().orElseThrow();
     }
 
     private void launch(BuiltInRun run) {

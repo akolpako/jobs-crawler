@@ -5,9 +5,9 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCvAdviceModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
@@ -47,7 +47,7 @@ abstract class CvAdviceHarness {
     final FakeCvFitRepository fits = new FakeCvFitRepository();
     final FakeVacancyRepository vacancies = new FakeVacancyRepository();
     final FakeRunRepository runs = new FakeRunRepository();
-    final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
     final FakeModelTables tables =
             new FakeModelTables(ModelTableFixture.create().build());

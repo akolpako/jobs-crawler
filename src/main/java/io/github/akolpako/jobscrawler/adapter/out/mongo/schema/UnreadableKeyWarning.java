@@ -1,6 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
-import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoProviderAccessRepository;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -13,9 +13,9 @@ import org.springframework.stereotype.Component;
 @Component
 class UnreadableKeyWarning implements ApplicationRunner {
 
-    private final MongoModelKeyRepository keys;
+    private final MongoProviderAccessRepository keys;
 
-    UnreadableKeyWarning(MongoModelKeyRepository keys) {
+    UnreadableKeyWarning(MongoProviderAccessRepository keys) {
         this.keys = keys;
     }
 

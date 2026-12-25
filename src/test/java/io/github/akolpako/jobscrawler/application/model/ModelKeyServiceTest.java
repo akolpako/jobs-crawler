@@ -4,16 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.ForwardingModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -26,6 +26,7 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
@@ -41,12 +42,14 @@ class ModelKeyServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
     private static final ApiKey NEW_KEY = new ApiKey("sk-test-1111111111111111WxYz");
     private static final ApiKey LATER_KEY = new ApiKey("sk-test-2222222222222222QrSt");
+    private static final ProviderAccess NEW_ACCESS = ProviderAccess.of(NEW_KEY);
+    private static final ProviderAccess LATER_ACCESS = ProviderAccess.of(LATER_KEY);
 
     private static final Instant EARLIER = Instant.parse("2026-12-04T10:00:00Z");
     private static final OfferedModelFixture SONNET =
             OfferedModelFixture.of("claude-sonnet-5-5", "Claude Sonnet 5.5", "sonnet");
 
-    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    private final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     private final FakeModelCatalog catalog = new FakeModelCatalog();
     private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
     private final ModelKeyService service = serviceOf(keys, catalog);
@@ -114,7 +117,7 @@ class ModelKeyServiceTest {
         void accepted_asksQuicklyWithNewKey() {
             service.saveKey(NEW_KEY);
 
-            assertThat(catalog.askedQuickly()).containsExactly(NEW_KEY);
+            assertThat(catalog.askedQuickly()).containsExactly(NEW_ACCESS);
             assertThat(catalog.asked()).isEmpty();
         }
 
@@ -183,7 +186,7 @@ class ModelKeyServiceTest {
 
             racing.saveKey(NEW_KEY);
 
-            assertThat(keys.find(ProviderKind.ANTHROPIC)).map(ModelKey::key).contains(NEW_KEY);
+            assertThat(keys.find(ProviderKind.ANTHROPIC)).map(ModelKey::access).contains(NEW_ACCESS);
         }
 
         @Test
@@ -253,7 +256,7 @@ class ModelKeyServiceTest {
 
             service.checkKey();
 
-            assertThat(catalog.asked()).containsExactly(new ApiKey(ModelKeyFixture.KEY));
+            assertThat(catalog.asked()).containsExactly(ProviderAccess.of(new ApiKey(ModelKeyFixture.KEY)));
         }
 
         @Test
@@ -318,7 +321,7 @@ class ModelKeyServiceTest {
         }
     }
 
-    private ModelKeyService serviceOf(ModelKeyRepository keys, ModelCatalog catalog) {
+    private ModelKeyService serviceOf(ProviderAccessRepository keys, ModelCatalog catalog) {
         return new ModelKeyService(
                 keys,
                 settings,
@@ -337,41 +340,41 @@ class ModelKeyServiceTest {
 
     private static final class KeyDeletedWhileAsked extends ForwardingModelCatalog {
 
-        private final ModelKeyRepository keys;
+        private final ProviderAccessRepository keys;
 
-        KeyDeletedWhileAsked(ModelCatalog catalog, ModelKeyRepository keys) {
+        KeyDeletedWhileAsked(ModelCatalog catalog, ProviderAccessRepository keys) {
             super(catalog);
             this.keys = keys;
         }
 
         @Override
-        public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+        public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
             keys.delete(provider);
-            return super.modelsQuickly(provider, key);
+            return super.modelsQuickly(provider, access);
         }
     }
 
     private static final class KeySavedWhileAsked extends ForwardingModelCatalog {
 
-        private final ModelKeyRepository keys;
+        private final ProviderAccessRepository keys;
 
-        KeySavedWhileAsked(ModelCatalog catalog, ModelKeyRepository keys) {
+        KeySavedWhileAsked(ModelCatalog catalog, ProviderAccessRepository keys) {
             super(catalog);
             this.keys = keys;
         }
 
         @Override
-        public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
-            keys.save(ModelKey.replacing(provider, LATER_KEY, NOW, null));
-            return super.modelsQuickly(provider, key);
+        public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
+            keys.save(ModelKey.replacing(provider, LATER_ACCESS, NOW, null));
+            return super.modelsQuickly(provider, access);
         }
     }
 
-    private static final class KeyReplacedAfterFirstRead extends ForwardingModelKeyRepository {
+    private static final class KeyReplacedAfterFirstRead extends ForwardingProviderAccessRepository {
 
         private boolean replaced;
 
-        KeyReplacedAfterFirstRead(FakeModelKeyRepository keys) {
+        KeyReplacedAfterFirstRead(FakeProviderAccessRepository keys) {
             super(keys);
         }
 
@@ -381,7 +384,7 @@ class ModelKeyServiceTest {
             if (!replaced) {
                 replaced = true;
                 super.save(ModelKey.replacing(
-                        provider, NEW_KEY, NOW, found.orElseThrow().version()));
+                        provider, NEW_ACCESS, NOW, found.orElseThrow().version()));
             }
             return found;
         }

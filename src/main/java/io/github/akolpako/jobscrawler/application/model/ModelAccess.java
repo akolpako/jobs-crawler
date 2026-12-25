@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.application.model;
 
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import java.util.Objects;
 
@@ -12,7 +12,10 @@ import java.util.Objects;
  * @param keyModels asks the provider for the models of the key and stores them with it
  */
 public record ModelAccess(
-        ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, ModelKeyService keyModels) {
+        ModelSettingsRepository settings,
+        ProviderAccessRepository keys,
+        ModelTables tables,
+        ModelKeyService keyModels) {
 
     public ModelAccess {
         Objects.requireNonNull(settings, "settings");

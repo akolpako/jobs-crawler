@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.cv;
 
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelLists;
+import io.github.akolpako.jobscrawler.application.model.TaskEstimates;
 import io.github.akolpako.jobscrawler.application.model.TaskModel;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability.Blocker;
@@ -25,7 +26,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.StageWorker;
-import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -56,12 +57,6 @@ public class CvAdviceService implements AdviseCvUseCase {
     /** The vacancies of Prepare, the only ones recommendations are written for. */
     static final Set<VacancyStatus> PREPARE =
             Set.of(VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, VacancyStatus.PREPARED);
-
-    /**
-     * About what one call uses: in, the guide, a CV of two pages and the findings; out, the model's thinking and the
-     * recommendations after it, paid as output.
-     */
-    static final TokenUsage ESTIMATE = new TokenUsage(10_000, 7_000, 0, 0, 0);
 
     private static final Logger log = LoggerFactory.getLogger(CvAdviceService.class);
 
@@ -127,7 +122,7 @@ public class CvAdviceService implements AdviseCvUseCase {
             wiring.journal().closeInterrupted(target);
             Run stored = wiring.journal()
                     .insert(Run.startCvAdvice(advice, trigger, wiring.journal().now()));
-            task = new CvAdviceTask(stored, settings, new CallInput(cv, vacancy, key.key()), wiring, held);
+            task = new CvAdviceTask(stored, settings, new CallInput(cv, vacancy, key.access()), wiring, held);
         } catch (DuplicateRunException e) {
             held.release();
             throw new CvAdviceRunningException(wiring.journal().runningIds(target));
@@ -290,14 +285,18 @@ public class CvAdviceService implements AdviseCvUseCase {
             case TaskModel.Ready ready ->
                 models.tables()
                         .table(ready.model().provider())
-                        .flatMap(table -> table.find(ready.model().model()).map(found -> table.costOf(found, ESTIMATE)))
+                        .flatMap(table -> table.find(ready.model().model())
+                                .map(found -> table.costOf(found, TaskEstimates.CV_CALL)))
                         .orElse(null);
         };
     }
 
-    /** The provider of the task; one that is off has none, and is asked about with the one of the other tasks. */
+    /** The provider of the task; one that is off has none, and is asked about with the one of the rating. */
     private static ProviderKind providerOf(AiSettings settings, AiTask task) {
-        return settings.choice(task).provider().orElseGet(settings::provider);
+        return settings.choice(task)
+                .provider()
+                .or(() -> settings.choice(AiTask.RATING).provider())
+                .orElse(TaskChoice.PRESET_PROVIDER);
     }
 
     private Vacancy vacancyOf(String vacancyId) {

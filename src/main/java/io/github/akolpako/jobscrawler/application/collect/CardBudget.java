@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.collect;
 
+import io.github.akolpako.jobscrawler.application.model.TaskEstimates;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import java.math.BigDecimal;
@@ -15,7 +16,6 @@ import java.util.Optional;
 final class CardBudget {
 
     static final int MAX_CARDS = 200;
-    static final BigDecimal MAX_COST_USD = new BigDecimal("0.05");
     static final Duration MAX_TIME = Duration.ofSeconds(60);
 
     private final Instant deadline;
@@ -31,7 +31,7 @@ final class CardBudget {
         if (cards >= MAX_CARDS) {
             return Optional.of(CardCheckOutcome.LIMIT_CARDS);
         }
-        if (costUsd.compareTo(MAX_COST_USD) >= 0) {
+        if (costUsd.compareTo(TaskEstimates.CARD_CHECK_STOPS_AT_USD) >= 0) {
             return Optional.of(CardCheckOutcome.LIMIT_COST);
         }
         if (!now.isBefore(deadline)) {

@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModels;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
 import java.util.Arrays;
@@ -57,6 +58,7 @@ public final class ModelKeyFixture {
     }
 
     public ModelKey build() {
-        return new ModelKey(ProviderKind.ANTHROPIC, new ApiKey(key), savedAt, check, offered, version);
+        return new ModelKey(
+                ProviderKind.ANTHROPIC, ProviderAccess.of(new ApiKey(key)), savedAt, check, offered, version);
     }
 }

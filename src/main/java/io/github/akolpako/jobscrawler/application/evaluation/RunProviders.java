@@ -10,8 +10,8 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiStage;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import java.util.Arrays;
@@ -28,7 +28,7 @@ final class RunProviders {
 
     private final ModelAccess models;
     private final EvaluationModel model;
-    private final Map<ProviderKind, ApiKey> keys = new EnumMap<>(ProviderKind.class);
+    private final Map<ProviderKind, ProviderAccess> access = new EnumMap<>(ProviderKind.class);
     private final Map<ProviderKind, Answer> answers = new EnumMap<>(ProviderKind.class);
 
     /** Takes the keys of the providers the tasks of the evaluation are on. */
@@ -39,8 +39,10 @@ final class RunProviders {
                 .filter(task -> task.stage() == AiStage.EVALUATE)
                 .flatMap(task -> settings.choice(task).provider().stream())
                 .distinct()
-                .forEach(provider ->
-                        models.keys().find(provider).map(ModelKey::key).ifPresent(key -> keys.put(provider, key)));
+                .forEach(provider -> models.keys()
+                        .find(provider)
+                        .map(ModelKey::access)
+                        .ifPresent(found -> access.put(provider, found)));
     }
 
     /**
@@ -73,18 +75,19 @@ final class RunProviders {
     }
 
     ModelTarget target(TaskModel.Ready task, CallCancel cancel) {
-        ApiKey key = Objects.requireNonNull(keys.get(task.model().provider()), "a task without a key is not ready");
-        return models.tasks().target(task, key, cancel);
+        ProviderAccess opened =
+                Objects.requireNonNull(access.get(task.model().provider()), "a task without a key is not ready");
+        return models.tasks().target(task, opened, cancel);
     }
 
     private Answer ask(ProviderKind provider) {
-        ApiKey key = keys.get(provider);
-        if (key == null) {
+        ProviderAccess opened = access.get(provider);
+        if (opened == null) {
             return new Answer.NoKey();
         }
         try {
             return new Answer.Listed(ModelLists.of(
-                    provider, models.keyModels().refreshModels(provider, key), model.searchesWeb(provider)));
+                    provider, models.keyModels().refreshModels(provider, opened), model.searchesWeb(provider)));
         } catch (ProviderException e) {
             return new Answer.Failed(e);
         }

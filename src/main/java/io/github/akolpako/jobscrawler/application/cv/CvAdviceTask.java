@@ -10,8 +10,8 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -33,7 +33,7 @@ final class CvAdviceTask implements Runnable {
     private final AiSettings settings;
     private final Cv cv;
     private final @Nullable Vacancy vacancy;
-    private final ApiKey key;
+    private final ProviderAccess access;
     private final CvAdviceWiring wiring;
     private final CvAdviceLock.Held held;
 
@@ -42,7 +42,7 @@ final class CvAdviceTask implements Runnable {
         this.settings = settings;
         this.cv = input.cv();
         this.vacancy = input.vacancy();
-        this.key = input.key();
+        this.access = input.access();
         this.wiring = wiring;
         this.held = held;
     }
@@ -77,8 +77,8 @@ final class CvAdviceTask implements Runnable {
     private StopReason advise() {
         ModelAccess models = wiring.parts().models();
         AiTask task = vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT;
-        ProviderKind provider = settings.choice(task).provider().orElseGet(settings::provider);
-        ModelLists lists = ModelLists.of(provider, models.keyModels().refreshModels(provider, key), true);
+        ProviderKind provider = settings.choice(task).provider().orElseThrow();
+        ModelLists lists = ModelLists.of(provider, models.keyModels().refreshModels(provider, access), true);
         return switch (models.tasks().resolve(task, settings, lists)) {
             case TaskModel.Blocked blocked -> {
                 wiring.journal().change(runId, run -> run.addError(blocked.detail()));
@@ -96,7 +96,7 @@ final class CvAdviceTask implements Runnable {
         AdviceCall call = new AdviceCall(
                 runId,
                 cv,
-                models.tasks().target(ready, key, () -> false),
+                models.tasks().target(ready, access, () -> false),
                 wiring.stores().language(),
                 new RunMeter(runId, wiring.journal(), null, models.tables()));
         Vacancy target = vacancy;

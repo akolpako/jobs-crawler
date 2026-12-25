@@ -6,8 +6,8 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.List;
@@ -67,17 +67,17 @@ final class ScriptedProvider implements ProviderClient {
     }
 
     @Override
-    public List<OfferedModel> models(ApiKey key) {
+    public List<OfferedModel> models(ProviderAccess access) {
         return List.of();
     }
 
     @Override
-    public List<OfferedModel> modelsQuickly(ApiKey key) {
+    public List<OfferedModel> modelsQuickly(ProviderAccess access) {
         return List.of();
     }
 
     @Override
-    public ProviderReply send(ApiKey key, ProviderRequest request) {
+    public ProviderReply send(ProviderAccess access, ProviderRequest request) {
         if (down) {
             throw new ProviderException(ProviderFailure.UNAVAILABLE, "down");
         }

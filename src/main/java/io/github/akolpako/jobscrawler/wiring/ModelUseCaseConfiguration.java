@@ -8,14 +8,15 @@ import io.github.akolpako.jobscrawler.application.model.ModelOptionsService;
 import io.github.akolpako.jobscrawler.application.model.ModelPlanService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.ModelUsageService;
+import io.github.akolpako.jobscrawler.application.model.ProviderService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.model.AgentActivity;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import java.time.Clock;
@@ -45,13 +46,16 @@ class ModelUseCaseConfiguration {
 
     @Bean
     ModelPlanService modelPlanService(
-            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
+            ModelSettingsRepository settings,
+            ProviderAccessRepository keys,
+            ModelTables tables,
+            EvaluationModel providers) {
         return new ModelPlanService(settings, keys, tables, providers);
     }
 
     @Bean
     ModelOptionsService modelOptionsService(
-            ModelKeyRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
+            ProviderAccessRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
         return new ModelOptionsService(keys, tables, providers, activity);
     }
 
@@ -62,7 +66,7 @@ class ModelUseCaseConfiguration {
 
     @Bean
     ModelKeyService modelKeyService(
-            ModelKeyRepository keys,
+            ProviderAccessRepository keys,
             ModelSettingsRepository settings,
             ModelCatalog catalog,
             ModelTables tables,
@@ -71,14 +75,26 @@ class ModelUseCaseConfiguration {
     }
 
     @Bean
+    ProviderService providerService(
+            ModelKeyService keyModels,
+            ModelOptionsService options,
+            ModelSettingsRepository settings,
+            ProviderAccessRepository keys) {
+        return new ProviderService(keyModels, options, settings, keys);
+    }
+
+    @Bean
     ModelChoicesService modelChoicesService(
-            ConfigureModelUseCase settings, ModelKeyRepository keys, ModelTables tables) {
+            ConfigureModelUseCase settings, ProviderAccessRepository keys, ModelTables tables) {
         return new ModelChoicesService(settings, keys, tables);
     }
 
     @Bean
     ModelAccess modelAccess(
-            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, ModelKeyService keyModels) {
+            ModelSettingsRepository settings,
+            ProviderAccessRepository keys,
+            ModelTables tables,
+            ModelKeyService keyModels) {
         return new ModelAccess(settings, keys, tables, keyModels);
     }
 

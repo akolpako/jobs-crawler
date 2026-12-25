@@ -7,6 +7,6 @@ import java.math.BigDecimal;
 /**
  * What a task costs with a model.
  *
- * @param usd dollars of a typical run
+ * @param usd dollars for what {@code costPer} of the task says, the same at every effort
  */
 record TaskCostBody(@KeysOf(AiTask.class) String task, BigDecimal usd) {}

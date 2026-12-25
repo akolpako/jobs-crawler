@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
@@ -24,7 +24,7 @@ class ModelChoicesControllerTest {
     private MockMvcTester mvc;
 
     @Autowired
-    private FakeModelKeyRepository keys;
+    private FakeProviderAccessRepository keys;
 
     @BeforeEach
     void noKey() {

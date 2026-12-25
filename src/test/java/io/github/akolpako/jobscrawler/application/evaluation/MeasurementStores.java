@@ -41,9 +41,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -89,7 +89,7 @@ final class MeasurementStores {
     }
 
     /** The key and the tier whose models a run of the built-in evaluation takes for its tasks. */
-    record Access(ApiKey key, ModelTier tier, TaskModels models) {
+    record Access(ProviderAccess access, ModelTier tier, TaskModels models) {
 
         TaskModel.Ready model(AiTask task) {
             return (TaskModel.Ready) models.resolve(task, AiSettings.preset(tier), ModelLists.NOT_ASKED);
@@ -137,7 +137,7 @@ final class MeasurementStores {
         String runId = Objects.requireNonNull(journal.insert(run).id());
         RunMeter meter = new RunMeter(
                 runId, journal, ModelLimits.DEFAULT, access.models().tables());
-        ModelTarget target = access.models().target(access.model(task), access.key(), meter::stopRequested);
+        ModelTarget target = access.models().target(access.model(task), access.access(), meter::stopRequested);
         StepScope scope = new StepScope(new HashSet<>(), new PassedInRun(), journal.recorder(runId));
         try {
             return step.run(meter, steps(model.evaluation()), target, scope).map(Enum::name);

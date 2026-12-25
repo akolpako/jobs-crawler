@@ -3,6 +3,10 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -10,12 +14,28 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -26,12 +46,20 @@ import tools.jackson.databind.json.JsonMapper;
 public abstract class ProviderClientContract {
 
     /** The key every request is sent with. */
-    protected static final ApiKey KEY = new ApiKey(ModelKeyFixture.KEY);
+    protected static final ProviderAccess KEY = ProviderAccess.of(new ApiKey(ModelKeyFixture.KEY));
+
+    private static final String SECRET_PART = "0000000000000000";
 
     protected static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** The client under test, bound to the stubbed provider and to {@link #waits()}. */
     protected abstract ProviderClient client();
+
+    /** The same client asking every {@code poll} of a pause whether the call was given up. */
+    protected abstract ProviderClient polling(Duration poll);
+
+    /** A client of the provider at {@code address} over a real connection, which asks quickly for {@code quick}. */
+    protected abstract ProviderClient quickAt(URI address, Duration quick);
 
     /** The pauses the client asked for between attempts, in their order. */
     protected abstract List<Duration> waits();
@@ -66,8 +94,11 @@ public abstract class ProviderClientContract {
     /** The provider refuses the next {@code times} requests as it does for {@code failure}. */
     protected abstract void givenFailure(ProviderFailure failure, int times);
 
-    /** The provider answers once without any answer at all, then with a call of {@code tool}. */
-    protected abstract void givenNoAnswerThenToolCall(String tool);
+    /** The provider refuses the next request for its limit of requests and says how many seconds to wait. */
+    protected abstract void givenLimitOfRequests(String retryAfter);
+
+    /** The next {@code times} requests get no answer at all. */
+    protected abstract void givenNoAnswer(int times);
 
     protected static ProviderRequest request(String tool, boolean forced) {
         return new ProviderRequest(
@@ -204,7 +235,8 @@ public abstract class ProviderClientContract {
 
     @Test
     void send_noAnswerOnce_triesAgain() {
-        givenNoAnswerThenToolCall("submit_filter");
+        givenNoAnswer(1);
+        givenToolCall("submit_filter");
 
         ProviderReply reply = client().send(KEY, request("submit_filter", true));
 
@@ -241,5 +273,270 @@ public abstract class ProviderClientContract {
         assertThatThrownBy(() -> client().models(KEY))
                 .isInstanceOfSatisfying(
                         ProviderException.class, e -> assertThat(e.failure()).isEqualTo(ProviderFailure.KEY_REJECTED));
+    }
+
+    @Test
+    void modelsQuickly_noAnswer_failsUnavailableAfterOneAttempt() {
+        givenNoAnswer(1);
+
+        assertThatThrownBy(() -> client().modelsQuickly(KEY))
+                .isInstanceOfSatisfying(
+                        ProviderException.class, e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+    }
+
+    @Nested
+    class Waits {
+
+        private static final Duration POLL = Duration.ofSeconds(1);
+
+        @Test
+        void pause_givenUpMidway_endsCancelledAfterStepOfPoll() {
+            givenFailure(ProviderFailure.UNAVAILABLE, 1);
+            ProviderRequest request = request("submit_filter", true).withCancel(this::givenUpAfterFirstStep);
+
+            assertThatThrownBy(() -> polling(POLL).send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.CANCELLED));
+            assertThat(waits()).containsExactly(POLL);
+        }
+
+        @Test
+        void pause_notGivenUp_sleepsWholeWaitInStepsOfPoll() {
+            givenFailure(ProviderFailure.UNAVAILABLE, 1);
+            givenToolCall("submit_filter");
+
+            polling(POLL).send(KEY, request("submit_filter", true));
+
+            assertThat(waits()).containsExactly(POLL, POLL);
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+                value = ProviderFailure.class,
+                names = {"RATE_LIMITED", "UNAVAILABLE"})
+        void temporaryRefusal_waitsTwoFourEight(ProviderFailure failure) {
+            givenFailure(failure, 4);
+
+            assertThatThrownBy(() -> client().send(KEY, request("submit_filter", true)))
+                    .isInstanceOf(ProviderException.class);
+
+            assertThat(waits()).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8));
+        }
+
+        @Test
+        void retryAfter_isWaitedAsAsked() {
+            givenLimitOfRequests("7");
+            givenToolCall("submit_filter");
+
+            client().send(KEY, request("submit_filter", true));
+
+            assertThat(waits()).containsExactly(Duration.ofSeconds(7));
+        }
+
+        @Test
+        void retryAfter_longerThanMinute_isCappedAtMinute() {
+            givenLimitOfRequests("3600");
+            givenToolCall("submit_filter");
+
+            client().send(KEY, request("submit_filter", true));
+
+            assertThat(waits()).containsExactly(Duration.ofMinutes(1));
+        }
+
+        @Test
+        void retryAfter_pastTheTimeOfTheCall_isNotWaited() {
+            givenLimitOfRequests("7");
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofSeconds(7));
+
+            assertThatThrownBy(() -> client().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.RATE_LIMITED));
+            assertThat(waits()).isEmpty();
+        }
+
+        @Test
+        void retryAfter_withinTheTimeOfTheCall_isWaited() {
+            givenLimitOfRequests("7");
+            givenToolCall("submit_filter");
+
+            client().send(KEY, request("submit_filter", true).withTimeout(Duration.ofSeconds(8)));
+
+            assertThat(waits()).containsExactly(Duration.ofSeconds(7));
+        }
+
+        @Test
+        void noAnswerTwice_failsUnavailable() {
+            givenNoAnswer(2);
+
+            assertThatThrownBy(() -> client().send(KEY, request("submit_filter", true)))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        private boolean givenUpAfterFirstStep() {
+            return !waits().isEmpty();
+        }
+    }
+
+    @Nested
+    @Timeout(20)
+    class SilentProvider {
+
+        private final CountDownLatch over = new CountDownLatch(1);
+        private HttpServer silent;
+
+        @BeforeEach
+        void listen() throws IOException {
+            silent = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            silent.start();
+        }
+
+        @AfterEach
+        void stop() {
+            over.countDown();
+            silent.stop(0);
+        }
+
+        @Test
+        void modelsQuickly_noHeaders_failsUnavailable() {
+            silent.createContext("/", this::hang);
+
+            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void modelsQuickly_bodyStalls_failsUnavailable() {
+            silent.createContext("/", this::sendHeadersAndHang);
+
+            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void send_noAnswerInTheTimeOfTheCall_failsUnavailable() {
+            silent.createContext("/", this::hang);
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
+
+            assertThatThrownBy(() -> impatient().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void send_bodyStallsPastTheTimeOfTheCall_failsUnavailable() {
+            silent.createContext("/", this::sendHeadersAndHang);
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
+
+            assertThatThrownBy(() -> impatient().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        private ProviderClient impatient() {
+            URI address = URI.create("http://127.0.0.1:" + silent.getAddress().getPort());
+            return quickAt(address, Duration.ofMillis(300));
+        }
+
+        private void sendHeadersAndHang(HttpExchange exchange) throws IOException {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write('{');
+            exchange.getResponseBody().flush();
+            hang(exchange);
+        }
+
+        private void hang(HttpExchange exchange) {
+            try {
+                over.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        }
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class KeyStaysSecret {
+
+        private final Logger web = (Logger) LoggerFactory.getLogger("org.springframework.web.client");
+        private final Logger adapter =
+                (Logger) LoggerFactory.getLogger("io.github.akolpako.jobscrawler.adapter.out.model");
+        private Level webBefore;
+        private Level adapterBefore;
+
+        @BeforeEach
+        void debug() {
+            webBefore = web.getLevel();
+            adapterBefore = adapter.getLevel();
+            web.setLevel(Level.DEBUG);
+            adapter.setLevel(Level.DEBUG);
+        }
+
+        @AfterEach
+        void restore() {
+            web.setLevel(webBefore);
+            adapter.setLevel(adapterBefore);
+        }
+
+        @Test
+        void sendAndRetries_logNoPartOfKey(CapturedOutput output) {
+            givenFailure(ProviderFailure.UNAVAILABLE, 1);
+            givenNoAnswer(1);
+            givenToolCall("submit_filter");
+            givenModelsOverTwoPages();
+
+            client().send(KEY, request("submit_filter", true));
+            client().models(KEY);
+
+            assertThat(output).contains("trying again").doesNotContain(SECRET_PART);
+        }
+
+        @Test
+        void sendAndRetries_logNoBody(CapturedOutput output) {
+            givenFailure(ProviderFailure.UNAVAILABLE, 1);
+            givenToolCall("submit_filter");
+
+            client().send(KEY, request("submit_filter", true));
+
+            assertThat(output).contains("trying again").doesNotContain("Judge the batch.", "verdicts");
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ProviderFailure.class, mode = EnumSource.Mode.EXCLUDE, names = "CANCELLED")
+        void failure_namesNoPartOfKey(ProviderFailure failure, CapturedOutput output) {
+            givenFailure(
+                    failure, failure == ProviderFailure.RATE_LIMITED || failure == ProviderFailure.UNAVAILABLE ? 4 : 1);
+
+            assertThatThrownBy(() -> client().send(KEY, request("submit_filter", true)))
+                    .isInstanceOf(ProviderException.class)
+                    .satisfies(e -> assertThat(stackOf(e)).doesNotContain(SECRET_PART));
+            assertThat(output).doesNotContain(SECRET_PART);
+        }
+
+        @Test
+        void noAnswer_namesNoPartOfKey() {
+            givenNoAnswer(2);
+
+            assertThatThrownBy(() -> client().send(KEY, request("submit_filter", true)))
+                    .isInstanceOf(ProviderException.class)
+                    .satisfies(e -> assertThat(stackOf(e)).doesNotContain(SECRET_PART));
+        }
+    }
+
+    private static String stackOf(Throwable e) {
+        StringWriter text = new StringWriter();
+        e.printStackTrace(new PrintWriter(text));
+        return text.toString();
     }
 }

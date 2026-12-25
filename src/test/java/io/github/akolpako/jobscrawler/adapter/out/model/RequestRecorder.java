@@ -5,9 +5,9 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.Arrays;
@@ -206,17 +206,17 @@ public final class RequestRecorder {
         }
 
         @Override
-        public List<OfferedModel> models(ApiKey key) {
+        public List<OfferedModel> models(ProviderAccess access) {
             return List.of();
         }
 
         @Override
-        public List<OfferedModel> modelsQuickly(ApiKey key) {
+        public List<OfferedModel> modelsQuickly(ProviderAccess access) {
             return List.of();
         }
 
         @Override
-        public ProviderReply send(ApiKey key, ProviderRequest request) {
+        public ProviderReply send(ProviderAccess access, ProviderRequest request) {
             requests.add(line(request));
             return new ProviderReply(answer(request), "", "tool_use", USAGE, "{}");
         }

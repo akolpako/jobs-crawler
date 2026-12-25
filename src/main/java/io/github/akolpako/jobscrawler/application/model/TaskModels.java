@@ -5,12 +5,12 @@ import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
@@ -96,12 +96,12 @@ public record TaskModels(ModelTables tables) {
      *
      * @param cancel whether the caller gave the call up while it waits to be sent again
      */
-    public ModelTarget target(TaskModel.Ready task, ApiKey key, CallCancel cancel) {
+    public ModelTarget target(TaskModel.Ready task, ProviderAccess access, CallCancel cancel) {
         ModelRef model = task.model();
         Optional<KnownModel> known = known(model);
         return new ModelTarget(
                 model.provider(),
-                key,
+                access,
                 model.model(),
                 task.effort(),
                 known.map(KnownModel::forcedToolChoice).orElse(true),

@@ -26,7 +26,7 @@ class ModelCvAdviceTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final ModelTarget TARGET = new ModelTarget(
             ProviderKind.ANTHROPIC,
-            ModelKeyFixture.create().build().key(),
+            ModelKeyFixture.create().build().access(),
             ModelTableFixture.SONNET,
             Effort.LOW,
             true,

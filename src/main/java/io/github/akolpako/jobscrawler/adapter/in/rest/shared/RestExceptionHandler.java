@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningExce
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
+import io.github.akolpako.jobscrawler.application.port.in.model.ProviderInUseException;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.InvalidPartException;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
@@ -128,6 +129,14 @@ class RestExceptionHandler {
     ProblemDetail evaluationRunning(EvaluationRunningException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
         problem.setProperty("runIds", e.runIds());
+        return problem;
+    }
+
+    /** The answer lists the tasks that would be left without a model. */
+    @ExceptionHandler(ProviderInUseException.class)
+    ProblemDetail providerInUse(ProviderInUseException e) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
+        problem.setProperty("tasks", e.tasks().stream().map(ApiKeys::of).toList());
         return problem;
     }
 

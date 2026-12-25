@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
@@ -77,7 +78,7 @@ class CardCheckRegressionTest {
                 new ModelEvaluation(new ProviderClients(List.of(LiveAnthropic.client(JSON))), JSON);
         ModelTarget target = new ModelTarget(
                 ProviderKind.ANTHROPIC,
-                new ApiKey(Objects.requireNonNull(System.getenv(KEY), KEY)),
+                ProviderAccess.of(new ApiKey(Objects.requireNonNull(System.getenv(KEY), KEY))),
                 ModelTableFixture.HAIKU,
                 true);
         String guide = new EvaluationGuides().part(GuidePart.CARD_CHECK);

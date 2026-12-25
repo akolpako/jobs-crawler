@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.List;
 
@@ -18,18 +18,18 @@ public interface ProviderClient {
     ProviderCapabilities capabilities();
 
     /**
-     * Every model the provider offers the key, retired ones left out, through all pages of its list.
+     * Every model the provider offers for this access, retired ones left out, through all pages of its list.
      *
-     * @throws ProviderException when the provider refuses the key or cannot be reached
+     * @throws ProviderException when the provider refuses the access or cannot be reached
      */
-    List<OfferedModel> models(ApiKey key);
+    List<OfferedModel> models(ProviderAccess access);
 
     /**
      * The list of {@link #models} for a caller who waits for it: without a retry and given up after a short time.
      *
      * @throws ProviderException as {@link #models} does
      */
-    List<OfferedModel> modelsQuickly(ApiKey key);
+    List<OfferedModel> modelsQuickly(ProviderAccess access);
 
     /**
      * Sends one request and follows it until the model ends its turn: a paused turn is sent back as it is, an answer
@@ -39,5 +39,5 @@ public interface ProviderClient {
      * @return the last answer, with the usage of every call it took
      * @throws ProviderException when the provider gave no answer
      */
-    ProviderReply send(ApiKey key, ProviderRequest request);
+    ProviderReply send(ProviderAccess access, ProviderRequest request);
 }

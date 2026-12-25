@@ -7,11 +7,12 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepositoryContract;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.UnreadableKey;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,12 +41,12 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
 @MongoSliceTest
-class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
+class MongoProviderAccessRepositoryTest extends ProviderAccessRepositoryContract {
 
     private static final String SECRET_PART = "0000000000000000";
 
     @Autowired
-    private MongoModelKeyRepository repository;
+    private MongoProviderAccessRepository repository;
 
     @Autowired
     private StoredDocuments documents;
@@ -57,7 +58,7 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
     private Path secrets;
 
     @Override
-    protected ModelKeyRepository repository() {
+    protected ProviderAccessRepository repository() {
         return repository;
     }
 
@@ -134,7 +135,7 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
                 ModelKeyFixture.create().withKey("sk-test-1111111111111111WxYz").build();
 
         private Path file;
-        private MongoModelKeyRepository server;
+        private MongoProviderAccessRepository server;
 
         @BeforeEach
         void loseMasterKeyOfStoredKey() throws IOException {
@@ -150,6 +151,12 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
 
             assertThat(output.getAll()).doesNotContain("The stored key", SECRET_PART);
             assertThat(file).doesNotExist();
+        }
+
+        @Test
+        void findUnreadable_storedKey_tellsWhichOneIsLost() {
+            assertThat(server.findUnreadable(ProviderKind.ANTHROPIC))
+                    .contains(new UnreadableKey(ProviderKind.ANTHROPIC, "AbCd", ModelKeyFixture.SAVED_AT));
         }
 
         @Test
@@ -172,7 +179,7 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
 
         @Test
         void save_newKeyWithAnotherMasterKey_takesThePlaceOfTheStoredOne() {
-            MongoModelKeyRepository other = ModelKeyServers.withMasterKey(mongo, secrets.resolve("other.key"));
+            MongoProviderAccessRepository other = ModelKeyServers.withMasterKey(mongo, secrets.resolve("other.key"));
 
             ModelKey saved = other.save(NEW_KEY);
 

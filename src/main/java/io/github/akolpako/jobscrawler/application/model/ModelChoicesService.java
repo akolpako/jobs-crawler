@@ -4,8 +4,8 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ChoosableModel;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelChoices;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelChoicesQuery;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
@@ -26,10 +26,10 @@ import org.jspecify.annotations.Nullable;
 public class ModelChoicesService implements ModelChoicesQuery {
 
     private final ConfigureModelUseCase settings;
-    private final ModelKeyRepository keys;
+    private final ProviderAccessRepository keys;
     private final ModelTables tables;
 
-    public ModelChoicesService(ConfigureModelUseCase settings, ModelKeyRepository keys, ModelTables tables) {
+    public ModelChoicesService(ConfigureModelUseCase settings, ProviderAccessRepository keys, ModelTables tables) {
         this.settings = settings;
         this.keys = keys;
         this.tables = tables;

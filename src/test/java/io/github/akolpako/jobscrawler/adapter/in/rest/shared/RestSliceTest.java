@@ -1,9 +1,9 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
 import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInE
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ManageProvidersUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
@@ -104,6 +105,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ModelOptionsQuery.class,
             ModelUsageQuery.class,
             ManageModelKeyUseCase.class,
+            ManageProvidersUseCase.class,
             ManageCriteriaUseCase.class,
             QueryModelCallsUseCase.class,
             RunBuiltInEvaluationUseCase.class,
@@ -129,12 +131,12 @@ public @interface RestSliceTest {
     class ModelChoices {
 
         @Bean
-        FakeModelKeyRepository keys() {
-            return new FakeModelKeyRepository();
+        FakeProviderAccessRepository keys() {
+            return new FakeProviderAccessRepository();
         }
 
         @Bean
-        ModelChoicesService choices(FakeModelKeyRepository keys) {
+        ModelChoicesService choices(FakeProviderAccessRepository keys) {
             return new ModelChoicesService(
                     new ModelSettingsService(
                             new FakeModelSettingsRepository(),

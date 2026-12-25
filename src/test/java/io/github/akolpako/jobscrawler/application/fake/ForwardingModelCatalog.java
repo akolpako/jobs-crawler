@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.List;
 
@@ -15,12 +15,12 @@ public abstract class ForwardingModelCatalog implements ModelCatalog {
     }
 
     @Override
-    public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
-        return delegate.models(provider, key);
+    public List<OfferedModel> models(ProviderKind provider, ProviderAccess access) {
+        return delegate.models(provider, access);
     }
 
     @Override
-    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
-        return delegate.modelsQuickly(provider, key);
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
+        return delegate.modelsQuickly(provider, access);
     }
 }

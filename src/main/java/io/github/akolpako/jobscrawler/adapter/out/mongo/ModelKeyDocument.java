@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModels;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
@@ -54,7 +55,7 @@ public record ModelKeyDocument(
         return new ModelKeyDocument(
                 idOf(key.provider()),
                 sealedKey,
-                key.key().hint(),
+                key.hint(),
                 key.savedAt(),
                 check == null ? null : check.at(),
                 check == null ? null : Keys.of(check.outcome()),
@@ -72,7 +73,12 @@ public record ModelKeyDocument(
     public ModelKey toDomain(String key) {
         try {
             return new ModelKey(
-                    Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), offered(), version);
+                    Keys.parse(ProviderKind.class, id),
+                    ProviderAccess.of(new ApiKey(key)),
+                    savedAt,
+                    check(),
+                    offered(),
+                    version);
         } catch (InvalidValueException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }

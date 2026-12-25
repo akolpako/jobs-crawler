@@ -6,13 +6,17 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
 import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.adapter.out.model.http.HttpClients;
+import io.github.akolpako.jobscrawler.adapter.out.model.http.Patience;
+import io.github.akolpako.jobscrawler.adapter.out.model.http.Pauses;
+import io.github.akolpako.jobscrawler.adapter.out.model.http.ProviderHttp;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelLifecycle;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -29,7 +33,6 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -38,10 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/**
- * The Messages API of Anthropic. Its own {@link RestClient}, cloned from the shared builder with longer timeouts and
- * without any interceptor that could log a request: the key travels in a header.
- */
+/** The Messages API of Anthropic. */
 @Component
 @EnableConfigurationProperties(AnthropicProperties.class)
 public class AnthropicClient implements ProviderClient {
@@ -49,13 +49,10 @@ public class AnthropicClient implements ProviderClient {
     static final int MAX_BATCH_TEXT = 30_000;
     static final String WEB_SEARCH = "web_search_20250305";
 
-    /** How often a pause before another attempt asks whether the run gave the call up. */
-    static final Duration POLL = Duration.ofSeconds(1);
-
     private static final int PAGE = 1000;
 
-    private final AnthropicHttp http;
-    private final AnthropicHttp quick;
+    private final ProviderHttp http;
+    private final ProviderHttp quick;
     private final Duration quickTimeout;
     private final JsonMapper json;
     private final Clock clock;
@@ -67,18 +64,13 @@ public class AnthropicClient implements ProviderClient {
             AnthropicProperties properties,
             JsonMapper json,
             Clock clock) {
-        this.http = new AnthropicHttp(
-                clients(left -> restClient(builder, settings, properties, left), properties.read()),
-                json,
-                Thread::sleep,
-                POLL,
-                clock);
-        this.quick = new AnthropicHttp(
-                clients(left -> restClient(builder, settings, properties, left), properties.quick()),
-                json,
-                Thread::sleep,
-                POLL,
-                clock);
+        AnthropicDialect dialect = new AnthropicDialect();
+        HttpClients usual =
+                HttpClients.to(properties.address(), builder, settings, properties.connect(), properties.read());
+        HttpClients brief =
+                HttpClients.to(properties.address(), builder, settings, properties.connect(), properties.quick());
+        this.http = new ProviderHttp(dialect, usual, json, new Pauses(Thread::sleep), clock);
+        this.quick = new ProviderHttp(dialect, brief, json, new Pauses(Thread::sleep), clock);
         this.quickTimeout = properties.quick();
         this.json = json;
         this.clock = clock;
@@ -90,25 +82,12 @@ public class AnthropicClient implements ProviderClient {
      */
     AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
         RestClient client = builder.build();
-        this.http = new AnthropicHttp(new AnthropicHttp.Clients(client, _ -> client), json, sleeper, poll, clock);
+        this.http = new ProviderHttp(
+                new AnthropicDialect(), HttpClients.always(client), json, new Pauses(sleeper, poll), clock);
         this.quick = http;
         this.quickTimeout = AnthropicProperties.QUICK;
         this.json = json;
         this.clock = clock;
-    }
-
-    private static AnthropicHttp.Clients clients(Function<Duration, RestClient> withRead, Duration read) {
-        return new AnthropicHttp.Clients(
-                withRead.apply(read), left -> withRead.apply(left.compareTo(read) < 0 ? left : read));
-    }
-
-    private static RestClient restClient(
-            RestClient.Builder builder, HttpClientSettings settings, AnthropicProperties properties, Duration read) {
-        return builder.clone()
-                .requestFactory(
-                        ClientHttpRequestFactoryBuilder.jdk().build(settings.withTimeouts(properties.connect(), read)))
-                .baseUrl(properties.address().toString())
-                .build();
     }
 
     @Override
@@ -122,20 +101,20 @@ public class AnthropicClient implements ProviderClient {
     }
 
     @Override
-    public List<OfferedModel> models(ApiKey key) {
-        return allPages(path -> http.get(key, path));
+    public List<OfferedModel> models(ProviderAccess access) {
+        return allPages(path -> http.get(access, path));
     }
 
     // Every page has the timeout to itself, and none is asked once the whole list has taken that long.
     @Override
-    public List<OfferedModel> modelsQuickly(ApiKey key) {
+    public List<OfferedModel> modelsQuickly(ProviderAccess access) {
         Instant deadline = clock.instant().plus(quickTimeout);
         return allPages(path -> {
             if (!clock.instant().isBefore(deadline)) {
                 throw new ProviderException(
                         ProviderFailure.UNAVAILABLE, "Anthropic took too long to give the list of models");
             }
-            return quick.getOnce(key, path);
+            return quick.getOnce(access, path);
         });
     }
 
@@ -195,14 +174,14 @@ public class AnthropicClient implements ProviderClient {
     }
 
     @Override
-    public ProviderReply send(ApiKey key, ProviderRequest request) {
+    public ProviderReply send(ProviderAccess access, ProviderRequest request) {
         AnthropicConversation conversation = new AnthropicConversation(request, json);
         Duration timeout = request.timeout();
-        AnthropicHttp.Patience patience = new AnthropicHttp.Patience(
+        Patience patience = new Patience(
                 request.cancel(), timeout == null ? null : clock.instant().plus(timeout));
         while (true) {
             JsonNode reply = http.post(
-                    key, "/v1/messages", body(request, conversation.messages(), conversation.maxTokens()), patience);
+                    access, "/v1/messages", body(request, conversation.messages(), conversation.maxTokens()), patience);
             Optional<ProviderReply> last = conversation.answered(reply);
             if (last.isPresent()) {
                 return last.get();
@@ -249,6 +228,10 @@ public class AnthropicClient implements ProviderClient {
 
     static @Nullable String string(JsonNode node) {
         return node.isString() ? node.stringValue() : null;
+    }
+
+    static String text(JsonNode node, String fallback) {
+        return node.isString() ? node.stringValue() : fallback;
     }
 
     private static @Nullable Instant instant(@Nullable String value) {

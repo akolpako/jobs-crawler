@@ -12,7 +12,7 @@ import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-public abstract class ModelKeyRepositoryContract {
+public abstract class ProviderAccessRepositoryContract {
 
     private static final ModelKey CHECKED = ModelKeyFixture.create()
             .withCheck(Instant.parse("2026-12-05T09:01:00Z"), KeyCheckOutcome.ACCEPTED)
@@ -25,7 +25,7 @@ public abstract class ModelKeyRepositoryContract {
                             .withoutLineAndDate())
             .build();
 
-    protected abstract ModelKeyRepository repository();
+    protected abstract ProviderAccessRepository repository();
 
     @Test
     void find_nothingSaved_isEmpty() {
@@ -83,5 +83,17 @@ public abstract class ModelKeyRepositoryContract {
         repository().delete(ProviderKind.ANTHROPIC);
 
         assertThat(repository().find(ProviderKind.ANTHROPIC)).isEmpty();
+    }
+
+    @Test
+    void findUnreadable_nothingSaved_isEmpty() {
+        assertThat(repository().findUnreadable(ProviderKind.ANTHROPIC)).isEmpty();
+    }
+
+    @Test
+    void findUnreadable_readableKey_isEmpty() {
+        repository().save(CHECKED);
+
+        assertThat(repository().findUnreadable(ProviderKind.ANTHROPIC)).isEmpty();
     }
 }

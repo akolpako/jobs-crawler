@@ -5,12 +5,16 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ModelOption;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptions;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
 import io.github.akolpako.jobscrawler.application.port.in.model.PresetOption;
+import io.github.akolpako.jobscrawler.application.port.in.model.Pricing;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderOption;
+import io.github.akolpako.jobscrawler.application.port.in.model.ProviderState;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.model.AgentActivity;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
+import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
@@ -19,7 +23,6 @@ import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModels;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
-import io.github.akolpako.jobscrawler.domain.model.StepCosts;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -31,14 +34,13 @@ import java.util.Optional;
 /** Counts what the form of the plan offers from the tables and the models of the last accepted checks. */
 public class ModelOptionsService implements ModelOptionsQuery {
 
-    private final ModelKeyRepository keys;
+    private final ProviderAccessRepository keys;
     private final ModelTables tables;
     private final EvaluationModel providers;
-
     private final AgentActivity activity;
 
     public ModelOptionsService(
-            ModelKeyRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
+            ProviderAccessRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
         this.activity = activity;
         this.keys = keys;
         this.tables = tables;
@@ -48,8 +50,10 @@ public class ModelOptionsService implements ModelOptionsQuery {
     @Override
     public ModelOptions options() {
         return new ModelOptions(
+                Arrays.stream(AiTask.values()).map(TaskEstimates::option).toList(),
                 Arrays.stream(ProviderKind.values()).map(this::provider).toList(),
                 Arrays.stream(ModelTier.values()).map(this::preset).toList(),
+                tables.table(TaskChoice.PRESET_PROVIDER).orElseThrow().profile().vacancies(),
                 tables.providers().stream()
                         .flatMap(provider -> tables.table(provider).stream())
                         .map(ModelTable::pricesAsOf)
@@ -58,18 +62,49 @@ public class ModelOptionsService implements ModelOptionsQuery {
                 activity.lastUse().orElse(null));
     }
 
-    private ProviderOption provider(ProviderKind provider) {
+    /** The provider as the options show it now. */
+    ProviderOption provider(ProviderKind provider) {
+        boolean webSearch = providers.searchesWeb(provider);
         ModelKey key = keys.find(provider).orElse(null);
-        OfferedModels offered = key == null ? null : key.offered();
-        List<ModelOption> models = offered == null
-                ? tables.table(provider).stream()
-                        .flatMap(table -> table.models().stream().map(model -> known(table, model)))
-                        .toList()
-                : offered.models().stream()
-                        .map(model -> offered(provider, model))
-                        .toList();
+        if (key == null) {
+            return keys.findUnreadable(provider)
+                    .map(lost -> new ProviderOption(
+                            provider,
+                            ProviderState.UNREADABLE,
+                            new KeySummary(provider, lost.hint(), lost.savedAt(), null),
+                            null,
+                            webSearch,
+                            knownModels(provider)))
+                    .orElseGet(() -> new ProviderOption(
+                            provider, ProviderState.MISSING, null, null, webSearch, knownModels(provider)));
+        }
+        OfferedModels offered = key.offered();
         return new ProviderOption(
-                provider, key == null ? null : KeySummary.of(key), providers.searchesWeb(provider), models);
+                provider,
+                stateOf(key),
+                KeySummary.of(key),
+                offered == null ? null : offered.checkedAt(),
+                webSearch,
+                offered == null
+                        ? knownModels(provider)
+                        : offered.models().stream()
+                                .map(model -> offered(provider, model))
+                                .toList());
+    }
+
+    // The models of an accepted key outlive a check that found the provider out of reach, and so does the state.
+    private static ProviderState stateOf(ModelKey key) {
+        KeyCheck check = key.check();
+        if (check != null && check.outcome() == KeyCheckOutcome.REJECTED) {
+            return ProviderState.REJECTED;
+        }
+        return key.offered() == null ? ProviderState.UNCHECKED : ProviderState.ACCEPTED;
+    }
+
+    private List<ModelOption> knownModels(ProviderKind provider) {
+        return tables.table(provider).stream()
+                .flatMap(table -> table.models().stream().map(model -> known(table, model)))
+                .toList();
     }
 
     private ModelOption offered(ProviderKind provider, OfferedModel model) {
@@ -81,30 +116,21 @@ public class ModelOptionsService implements ModelOptionsQuery {
                         known.efforts(),
                         known.defaultEffort(),
                         model.webSearch(),
-                        true,
+                        known.pricing(),
                         known.costs()))
                 .orElseGet(() -> new ModelOption(
-                        model.id(), model.name(), model.efforts(), null, model.webSearch(), false, Map.of()));
+                        model.id(), model.name(), model.efforts(), null, model.webSearch(), Pricing.UNKNOWN, Map.of()));
     }
 
     private static ModelOption known(ModelTable table, KnownModel model) {
-        StepCosts costs = table.costs(model);
         return new ModelOption(
                 model.id(),
                 model.name(),
                 model.efforts(),
                 model.defaultEffort(),
                 null,
-                true,
-                Map.of(
-                        AiTask.HARD_RULES,
-                        costs.filter(),
-                        AiTask.RATING,
-                        costs.rating(),
-                        AiTask.COMPANY_BRIEFS,
-                        costs.briefs(),
-                        AiTask.TRANSLATION,
-                        costs.translation()));
+                Pricing.KNOWN,
+                TaskEstimates.costs(table, model));
     }
 
     private PresetOption preset(ModelTier tier) {

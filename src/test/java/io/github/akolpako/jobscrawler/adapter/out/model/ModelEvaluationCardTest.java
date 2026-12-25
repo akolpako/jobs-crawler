@@ -40,7 +40,7 @@ class ModelEvaluationCardTest {
             .build();
     private static final ModelTarget TARGET = new ModelTarget(
             ProviderKind.ANTHROPIC,
-            ModelKeyFixture.create().build().key(),
+            ModelKeyFixture.create().build().access(),
             ModelTableFixture.HAIKU,
             Effort.LOW,
             true,

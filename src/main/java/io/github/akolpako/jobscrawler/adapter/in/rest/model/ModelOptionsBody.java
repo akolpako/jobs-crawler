@@ -1,9 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptions;
-import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -15,14 +13,16 @@ record ModelOptionsBody(
         List<TaskOptionBody> tasks,
         List<ProviderOptionBody> providers,
         List<PresetOptionBody> presets,
+        EstimateBody estimate,
         LocalDate pricesAsOf,
         AgentBody agent) {
 
     static ModelOptionsBody from(ModelOptions options) {
         return new ModelOptionsBody(
-                Arrays.stream(AiTask.values()).map(TaskOptionBody::from).toList(),
+                options.tasks().stream().map(TaskOptionBody::from).toList(),
                 options.providers().stream().map(ProviderOptionBody::from).toList(),
                 options.presets().stream().map(PresetOptionBody::from).toList(),
+                new EstimateBody(options.typicalVacancies(), false),
                 options.pricesAsOf(),
                 new AgentBody(options.lastAgentCall()));
     }

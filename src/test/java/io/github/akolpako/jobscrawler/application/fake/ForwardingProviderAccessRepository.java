@@ -1,21 +1,27 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.UnreadableKey;
 import java.util.Optional;
 
-public abstract class ForwardingModelKeyRepository implements ModelKeyRepository {
+public abstract class ForwardingProviderAccessRepository implements ProviderAccessRepository {
 
-    private final ModelKeyRepository delegate;
+    private final ProviderAccessRepository delegate;
 
-    protected ForwardingModelKeyRepository(ModelKeyRepository delegate) {
+    protected ForwardingProviderAccessRepository(ProviderAccessRepository delegate) {
         this.delegate = delegate;
     }
 
     @Override
     public Optional<ModelKey> find(ProviderKind provider) {
         return delegate.find(provider);
+    }
+
+    @Override
+    public Optional<UnreadableKey> findUnreadable(ProviderKind provider) {
+        return delegate.findUnreadable(provider);
     }
 
     @Override

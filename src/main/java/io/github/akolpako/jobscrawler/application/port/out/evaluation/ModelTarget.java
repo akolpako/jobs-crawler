@@ -1,15 +1,15 @@
 package io.github.akolpako.jobscrawler.application.port.out.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Which model a call goes to and with which key.
+ * Which model a call goes to and what opens its provider.
  *
  * @param effort     {@code null} when the request names none
  * @param forcedToolChoice whether the model can be made to call the tool of its answer; one that thinks before it
@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record ModelTarget(
         ProviderKind provider,
-        ApiKey key,
+        ProviderAccess access,
         String model,
         @Nullable Effort effort,
         boolean forcedToolChoice,
@@ -28,28 +28,29 @@ public record ModelTarget(
 
     public ModelTarget {
         Objects.requireNonNull(provider, "provider");
-        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(access, "access");
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(cancel, "cancel");
     }
 
     /** A model without a level of effort that rates the way it answers every other call. */
-    public ModelTarget(ProviderKind provider, ApiKey key, String model, boolean forcedToolChoice, CallCancel cancel) {
-        this(provider, key, model, null, forcedToolChoice, forcedToolChoice, cancel);
+    public ModelTarget(
+            ProviderKind provider, ProviderAccess access, String model, boolean forcedToolChoice, CallCancel cancel) {
+        this(provider, access, model, null, forcedToolChoice, forcedToolChoice, cancel);
     }
 
     /** A call nobody gives up. */
-    public ModelTarget(ProviderKind provider, ApiKey key, String model, boolean forcedToolChoice) {
-        this(provider, key, model, forcedToolChoice, CallCancel.NEVER);
+    public ModelTarget(ProviderKind provider, ProviderAccess access, String model, boolean forcedToolChoice) {
+        this(provider, access, model, forcedToolChoice, CallCancel.NEVER);
     }
 
-    /** The model without the key. */
+    /** The model without the access. */
     public ModelRef ref() {
         return new ModelRef(provider, model);
     }
 
     public ModelTarget withCancel(CallCancel cancel) {
-        return new ModelTarget(provider, key, model, effort, forcedToolChoice, ratingForcedToolChoice, cancel);
+        return new ModelTarget(provider, access, model, effort, forcedToolChoice, ratingForcedToolChoice, cancel);
     }
 
     /** Whether the model thinks before it rates, though it answers every other call at once. */

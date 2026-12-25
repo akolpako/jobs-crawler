@@ -25,6 +25,6 @@ public record KeySummary(
     }
 
     public static KeySummary of(ModelKey key) {
-        return new KeySummary(key.provider(), key.key().hint(), key.savedAt(), key.check());
+        return new KeySummary(key.provider(), key.hint(), key.savedAt(), key.check());
     }
 }

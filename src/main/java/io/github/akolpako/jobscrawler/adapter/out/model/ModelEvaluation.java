@@ -113,7 +113,7 @@ class ModelEvaluation implements EvaluationModel {
         ModelTarget target = call.target();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),
@@ -174,7 +174,7 @@ class ModelEvaluation implements EvaluationModel {
         boolean searches = call.corrections().isEmpty();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),
@@ -218,7 +218,7 @@ class ModelEvaluation implements EvaluationModel {
         ModelTarget target = call.target();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),
@@ -293,7 +293,7 @@ class ModelEvaluation implements EvaluationModel {
         ModelTarget target = call.target();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),
@@ -318,7 +318,7 @@ class ModelEvaluation implements EvaluationModel {
         ModelTarget target = call.target();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),
@@ -360,7 +360,7 @@ class ModelEvaluation implements EvaluationModel {
         ModelTarget target = call.target();
         ProviderReply reply = clients.client(target.provider())
                 .send(
-                        target.key(),
+                        target.access(),
                         new ProviderRequest(
                                 target.model(),
                                 target.effort(),

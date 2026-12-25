@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -60,7 +61,10 @@ public record AiSettings(
         return choice(task) instanceof TaskChoice.Off;
     }
 
-    /** The provider whose key and models the tasks need; the server knows one so far. */
+    /**
+     * The provider of the settings for the pages that know one for all tasks: that of the first task with a model. A
+     * task's own provider is in its {@link #choice}.
+     */
     public ProviderKind provider() {
         return chosen().flatMap(choice -> choice.provider().stream())
                 .findFirst()
@@ -71,6 +75,22 @@ public record AiSettings(
     public @Nullable ModelTier tier() {
         var choices = chosen().distinct().toList();
         return choices.size() == 1 && choices.getFirst() instanceof TaskChoice.Preset preset ? preset.tier() : null;
+    }
+
+    /** The tasks that work with the provider, a preset among them; also those whose stage the agent has now. */
+    public List<AiTask> tasksOf(ProviderKind provider) {
+        return tasks.entrySet().stream()
+                .filter(task ->
+                        task.getValue().provider().filter(provider::equals).isPresent())
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    /** The same settings with no task on the provider: one that may be off is off, the others have no model. */
+    public AiSettings without(ProviderKind provider) {
+        Map<AiTask, TaskChoice> kept = new EnumMap<>(tasks);
+        tasksOf(provider).forEach(kept::remove);
+        return withTasks(kept);
     }
 
     public AiSettings withTasks(Map<AiTask, TaskChoice> changed) {

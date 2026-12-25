@@ -21,7 +21,10 @@ class CardPromptTest {
     void cards_vacancyCities_carryTheRecognisedPlaces() {
         CardCall call = new CardCall(
                 new ModelTarget(
-                        ProviderKind.ANTHROPIC, ModelKeyFixture.create().build().key(), ModelTableFixture.HAIKU, true),
+                        ProviderKind.ANTHROPIC,
+                        ModelKeyFixture.create().build().access(),
+                        ModelTableFixture.HAIKU,
+                        true),
                 "Judge the cards.",
                 MainLanguage.EN,
                 Journey.CRITERIA,

@@ -260,7 +260,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .ignoringFields("cancel")
                     .isEqualTo(new ModelTarget(
                             ProviderKind.ANTHROPIC,
-                            ModelKeyFixture.create().build().key(),
+                            ModelKeyFixture.create().build().access(),
                             ModelTableFixture.HAIKU,
                             Effort.MEDIUM,
                             true,

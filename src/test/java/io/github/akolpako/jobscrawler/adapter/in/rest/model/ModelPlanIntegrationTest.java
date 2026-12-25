@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +26,7 @@ class ModelPlanIntegrationTest {
 
     private static final String PLAN = "/api/model/plan";
     private static final String SETTINGS = "/api/model/settings";
+    private static final String PROVIDER = "/api/model/providers/anthropic";
     private static final String PLAN_JSON = """
             {"tasks": [
               {"task": "card_check", "choice": "preset", "tier": "economy", "provider": null, "model": null, "effort": null},
@@ -44,7 +45,7 @@ class ModelPlanIntegrationTest {
     private MockMvcTester mvc;
 
     @Autowired
-    private ModelKeyRepository keys;
+    private ProviderAccessRepository keys;
 
     @BeforeEach
     void keyIsSaved() {
@@ -108,12 +109,16 @@ class ModelPlanIntegrationTest {
     void getOptions_keyWithoutCheck_givesTasksModelsEffortsAndPresets() {
         assertThat(mvc.get().uri("/api/model/options")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"tasks": [
-                   {"task": "card_check", "stage": "collect", "mayBeOff": true, "needsWebSearch": false},
-                   {"task": "hard_rules", "stage": "evaluate", "mayBeOff": false, "needsWebSearch": false},
-                   {"task": "rejection_check", "mayBeOff": true}, {"task": "company_briefs", "needsWebSearch": true},
+                   {"task": "card_check", "stage": "collect", "mayBeOff": true, "needsWebSearch": false,
+                    "costPer": "source_run", "stopsAtUsd": 0.05},
+                   {"task": "hard_rules", "stage": "evaluate", "mayBeOff": false, "needsWebSearch": false,
+                    "costPer": "typical_run", "stopsAtUsd": null},
+                   {"task": "rejection_check", "mayBeOff": true, "costPer": null}, {"task": "company_briefs", "needsWebSearch": true},
                    {"task": "rating", "mayBeOff": false}, {"task": "translation", "mayBeOff": true},
-                   {"task": "cv_review", "stage": "prepare"}, {"task": "cv_fit", "stage": "prepare"}],
-                 "providers": [{"provider": "anthropic", "set": true, "webSearch": true}]}""");
+                   {"task": "cv_review", "stage": "prepare", "costPer": "call"}, {"task": "cv_fit", "stage": "prepare"}],
+                 "providers": [{"provider": "anthropic", "name": "Anthropic", "state": "unchecked", "hint": "AbCd",
+                                "modelsAsOf": null, "webSearch": true}],
+                 "estimate": {"vacancies": 100, "followsEffort": false}}""");
     }
 
     @Test
@@ -142,5 +147,21 @@ class ModelPlanIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
+    }
+
+    @Test
+    void deleteProvider_planOnIt_isRefusedUntilItsTasksAreReleased() {
+        put(PLAN, PLAN_JSON);
+
+        assertThat(mvc.delete().uri(PROVIDER)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(mvc.delete().uri(PROVIDER + "?release=true")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(mvc.get().uri(PLAN)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"tasks": [
+                   {"task": "card_check", "choice": "off"}, {"task": "hard_rules", "choice": "unset"},
+                   {"task": "rejection_check", "choice": "off"}, {"task": "company_briefs", "choice": "off"},
+                   {"task": "rating", "choice": "unset"}, {"task": "translation", "choice": "off"},
+                   {"task": "cv_review", "choice": "off"}, {"task": "cv_fit", "choice": "off"}],
+                 "evaluate": "agent", "version": 1}""");
     }
 }

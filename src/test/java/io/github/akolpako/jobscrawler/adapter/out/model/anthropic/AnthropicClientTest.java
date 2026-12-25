@@ -14,10 +14,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderClient;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderClientContract;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
@@ -25,6 +21,7 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderTurn;
 import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
 import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.adapter.out.model.http.ProviderHttp;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
@@ -35,8 +32,6 @@ import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Clock;
@@ -47,17 +42,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -74,7 +65,6 @@ class AnthropicClientTest extends ProviderClientContract {
     private static final String API = "https://api.anthropic.com";
     private static final String MESSAGES = API + "/v1/messages";
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC);
-    private static final String SECRET_PART = "0000000000000000";
     private static final Map<ProviderFailure, Failing> FAILURES = Map.of(
             ProviderFailure.KEY_REJECTED, new Failing(401, "authentication-error"),
             ProviderFailure.BILLING, new Failing(402, "billing-error"),
@@ -88,12 +78,26 @@ class AnthropicClientTest extends ProviderClientContract {
     private final RestClient.Builder builder = RestClient.builder().baseUrl(API);
     private final MockRestServiceServer server =
             MockRestServiceServer.bindTo(builder).build();
-    private final AnthropicClient client =
-            new AnthropicClient(builder, JSON, waits::add, AnthropicHttp.MAX_RETRY_AFTER, CLOCK);
+    private final AnthropicClient client = polling(ProviderHttp.MAX_RETRY_AFTER);
 
     @Override
     protected ProviderClient client() {
         return client;
+    }
+
+    @Override
+    protected AnthropicClient polling(Duration poll) {
+        return new AnthropicClient(builder, JSON, waits::add, poll, CLOCK);
+    }
+
+    @Override
+    protected ProviderClient quickAt(URI address, Duration quick) {
+        return new AnthropicClient(
+                RestClient.builder(),
+                HttpClientSettings.defaults(),
+                new AnthropicProperties(address, null, null, quick),
+                JSON,
+                CLOCK);
     }
 
     @Override
@@ -166,9 +170,14 @@ class AnthropicClientTest extends ProviderClientContract {
     }
 
     @Override
-    protected void givenNoAnswerThenToolCall(String tool) {
-        server.expect(requestTo(MESSAGES)).andRespond(withException(new SocketTimeoutException("Read timed out")));
-        server.expect(requestTo(MESSAGES)).andRespond(toolCall(tool));
+    protected void givenLimitOfRequests(String retryAfter) {
+        server.expect(once(), requestTo(MESSAGES))
+                .andRespond(error(429, "rate-limit-error").header("retry-after", retryAfter));
+    }
+
+    @Override
+    protected void givenNoAnswer(int times) {
+        server.expect(times(times), anything()).andRespond(withException(new SocketTimeoutException("Read timed out")));
     }
 
     @AfterEach
@@ -224,20 +233,10 @@ class AnthropicClientTest extends ProviderClientContract {
     class Quickly {
 
         @Test
-        void modelsQuickly_noAnswer_failsUnavailableAfterOneAttempt() {
-            server.expect(once(), anything()).andRespond(withException(new SocketTimeoutException("Read timed out")));
-
-            assertThatThrownBy(() -> client.modelsQuickly(KEY))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
-        }
-
-        @Test
         void modelsQuickly_firstPageTookTimeout_asksNoMorePages() {
             MutableClock clock = new MutableClock(CLOCK.instant());
             AnthropicClient slowly =
-                    new AnthropicClient(builder, JSON, waits::add, AnthropicHttp.MAX_RETRY_AFTER, clock);
+                    new AnthropicClient(builder, JSON, waits::add, ProviderHttp.MAX_RETRY_AFTER, clock);
             server.expect(once(), requestTo(API + "/v1/models?limit=1000"))
                     .andRespond(after(clock, AnthropicProperties.QUICK, json("models-page-1.json")));
 
@@ -252,95 +251,6 @@ class AnthropicClientTest extends ProviderClientContract {
                 clock.advance(taken);
                 return answer.createResponse(request);
             };
-        }
-    }
-
-    @Nested
-    @Timeout(20)
-    class SilentProvider {
-
-        private final CountDownLatch over = new CountDownLatch(1);
-        private HttpServer silent;
-
-        @BeforeEach
-        void listen() throws IOException {
-            silent = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            silent.start();
-        }
-
-        @AfterEach
-        void stop() {
-            over.countDown();
-            silent.stop(0);
-        }
-
-        @Test
-        void modelsQuickly_noHeaders_failsUnavailable() {
-            silent.createContext("/", this::hang);
-
-            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
-        }
-
-        @Test
-        void modelsQuickly_bodyStalls_failsUnavailable() {
-            silent.createContext("/", this::sendHeadersAndHang);
-
-            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
-        }
-
-        @Test
-        void send_noAnswerInTheTimeOfTheCall_failsUnavailable() {
-            silent.createContext("/", this::hang);
-            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
-
-            assertThatThrownBy(() -> impatient().send(KEY, request))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
-        }
-
-        @Test
-        void send_bodyStallsPastTheTimeOfTheCall_failsUnavailable() {
-            silent.createContext("/", this::sendHeadersAndHang);
-            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
-
-            assertThatThrownBy(() -> impatient().send(KEY, request))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
-        }
-
-        private AnthropicClient impatient() {
-            URI address = URI.create("http://127.0.0.1:" + silent.getAddress().getPort());
-            return new AnthropicClient(
-                    RestClient.builder(),
-                    HttpClientSettings.defaults(),
-                    new AnthropicProperties(address, null, null, Duration.ofMillis(300)),
-                    JSON,
-                    CLOCK);
-        }
-
-        private void sendHeadersAndHang(HttpExchange exchange) throws IOException {
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, 0);
-            exchange.getResponseBody().write('{');
-            exchange.getResponseBody().flush();
-            hang(exchange);
-        }
-
-        private void hang(HttpExchange exchange) {
-            try {
-                over.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            exchange.close();
         }
     }
 
@@ -547,66 +457,6 @@ class AnthropicClientTest extends ProviderClientContract {
     @Nested
     class Retries {
 
-        private boolean givenUpAfterFirstStep() {
-            return !waits.isEmpty();
-        }
-
-        @Test
-        void pause_givenUpMidway_endsCancelledAfterStepOfPoll() {
-            AnthropicClient polling = new AnthropicClient(builder, JSON, waits::add, AnthropicClient.POLL, CLOCK);
-            server.expect(once(), requestTo(MESSAGES)).andRespond(error(529, "overloaded-error"));
-            ProviderRequest request = request("submit_filter", true).withCancel(this::givenUpAfterFirstStep);
-
-            assertThatThrownBy(() -> polling.send(KEY, request))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.CANCELLED));
-            assertThat(waits).containsExactly(AnthropicClient.POLL);
-        }
-
-        @Test
-        void pause_notGivenUp_sleepsWholeWaitInStepsOfPoll() {
-            AnthropicClient polling = new AnthropicClient(builder, JSON, waits::add, AnthropicClient.POLL, CLOCK);
-            server.expect(requestTo(MESSAGES)).andRespond(error(529, "overloaded-error"));
-            givenToolCall("submit_filter");
-
-            polling.send(KEY, request("submit_filter", true));
-
-            assertThat(waits).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(1));
-        }
-
-        @Test
-        void retryAfter_isWaitedAsAsked() {
-            server.expect(requestTo(MESSAGES))
-                    .andRespond(error(429, "rate-limit-error").header("retry-after", "7"));
-            givenToolCall("submit_filter");
-
-            client.send(KEY, request("submit_filter", true));
-
-            assertThat(waits).containsExactly(Duration.ofSeconds(7));
-        }
-
-        @Test
-        void retryAfter_longerThanMinute_isCappedAtMinute() {
-            server.expect(requestTo(MESSAGES))
-                    .andRespond(error(429, "rate-limit-error").header("retry-after", "3600"));
-            givenToolCall("submit_filter");
-
-            client.send(KEY, request("submit_filter", true));
-
-            assertThat(waits).containsExactly(Duration.ofMinutes(1));
-        }
-
-        @Test
-        void overloaded_waitsTwoFourEight() {
-            givenFailure(ProviderFailure.UNAVAILABLE, 4);
-
-            assertThatThrownBy(() -> client.send(KEY, request("submit_filter", true)))
-                    .isInstanceOf(ProviderException.class);
-
-            assertThat(waits).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8));
-        }
-
         @Test
         void apiErrorWithShouldRetryFalse_failsAtOnce() {
             server.expect(once(), requestTo(MESSAGES))
@@ -626,41 +476,6 @@ class AnthropicClientTest extends ProviderClientContract {
             client.send(KEY, request("submit_filter", true));
 
             assertThat(waits).containsExactly(Duration.ofSeconds(2));
-        }
-
-        @Test
-        void retryAfter_pastTheTimeOfTheCall_isNotWaited() {
-            server.expect(once(), requestTo(MESSAGES))
-                    .andRespond(error(429, "rate-limit-error").header("retry-after", "7"));
-            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofSeconds(7));
-
-            assertThatThrownBy(() -> client.send(KEY, request))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.RATE_LIMITED));
-            assertThat(waits).isEmpty();
-        }
-
-        @Test
-        void retryAfter_withinTheTimeOfTheCall_isWaited() {
-            server.expect(requestTo(MESSAGES))
-                    .andRespond(error(429, "rate-limit-error").header("retry-after", "7"));
-            givenToolCall("submit_filter");
-
-            client.send(KEY, request("submit_filter", true).withTimeout(Duration.ofSeconds(8)));
-
-            assertThat(waits).containsExactly(Duration.ofSeconds(7));
-        }
-
-        @Test
-        void noAnswerTwice_failsUnavailable() {
-            server.expect(times(2), requestTo(MESSAGES))
-                    .andRespond(withException(new SocketTimeoutException("Read timed out")));
-
-            assertThatThrownBy(() -> client.send(KEY, request("submit_filter", true)))
-                    .isInstanceOfSatisfying(
-                            ProviderException.class,
-                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
         }
 
         @Test
@@ -726,72 +541,6 @@ class AnthropicClientTest extends ProviderClientContract {
 
             assertThat(output).doesNotContain("asked again", "asked for the call");
         }
-    }
-
-    @Nested
-    @ExtendWith(OutputCaptureExtension.class)
-    class KeyStaysSecret {
-
-        private final Logger web = (Logger) LoggerFactory.getLogger("org.springframework.web.client");
-        private final Logger adapter =
-                (Logger) LoggerFactory.getLogger("io.github.akolpako.jobscrawler.adapter.out.model");
-        private Level webBefore;
-        private Level adapterBefore;
-
-        @BeforeEach
-        void debug() {
-            webBefore = web.getLevel();
-            adapterBefore = adapter.getLevel();
-            web.setLevel(Level.DEBUG);
-            adapter.setLevel(Level.DEBUG);
-        }
-
-        @AfterEach
-        void restore() {
-            web.setLevel(webBefore);
-            adapter.setLevel(adapterBefore);
-        }
-
-        @Test
-        void sendAndRetries_logNoPartOfKey(CapturedOutput output) {
-            server.expect(requestTo(MESSAGES)).andRespond(error(529, "overloaded-error"));
-            server.expect(requestTo(MESSAGES)).andRespond(withException(new SocketTimeoutException("Read timed out")));
-            givenToolCall("submit_filter");
-            givenModelsOverTwoPages();
-
-            client.send(KEY, request("submit_filter", true));
-            client.models(KEY);
-
-            assertThat(output).contains("trying again").doesNotContain(SECRET_PART);
-        }
-
-        @ParameterizedTest
-        @EnumSource(value = ProviderFailure.class, mode = EnumSource.Mode.EXCLUDE, names = "CANCELLED")
-        void failure_namesNoPartOfKey(ProviderFailure failure, CapturedOutput output) {
-            givenFailure(
-                    failure, failure == ProviderFailure.RATE_LIMITED || failure == ProviderFailure.UNAVAILABLE ? 4 : 1);
-
-            assertThatThrownBy(() -> client.send(KEY, request("submit_filter", true)))
-                    .isInstanceOf(ProviderException.class)
-                    .hasStackTraceContaining("Anthropic answered")
-                    .satisfies(e -> assertThat(stackOf(e)).doesNotContain(SECRET_PART));
-            assertThat(output).doesNotContain(SECRET_PART);
-        }
-
-        @Test
-        void noAnswer_namesNoPartOfKey() {
-            server.expect(times(2), requestTo(MESSAGES))
-                    .andRespond(withException(new IOException("Connection refused")));
-
-            assertThatThrownBy(() -> client.send(KEY, request("submit_filter", true)))
-                    .satisfies(e -> assertThat(stackOf(e)).doesNotContain(SECRET_PART));
-        }
-    }
-
-    private static String stackOf(Throwable e) {
-        java.io.StringWriter text = new java.io.StringWriter();
-        e.printStackTrace(new java.io.PrintWriter(text));
-        return text.toString();
     }
 
     private static ResponseCreator toolCall(String tool) {

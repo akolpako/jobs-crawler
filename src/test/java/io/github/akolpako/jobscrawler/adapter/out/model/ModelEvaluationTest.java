@@ -47,9 +47,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceCandidateFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
@@ -85,7 +85,7 @@ class ModelEvaluationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TokenUsage USAGE = RecordingClient.USAGE;
     private static final String GUIDE = "Judge the hard rules.";
-    private static final ApiKey KEY = ModelKeyFixture.create().build().key();
+    private static final ProviderAccess KEY = ModelKeyFixture.create().build().access();
     private static final Vacancy VACANCY =
             VacancyFixture.create().withId("v1").fetched().build();
     private static final Vacancy EXAMPLE =

@@ -17,9 +17,9 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCvReposi
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoDuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoLimitResets;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelCallJournal;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoPlaceRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoProviderAccessRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRefusalResets;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRequestBudget;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRuleProposalRepository;
@@ -78,7 +78,7 @@ import org.springframework.context.annotation.Import;
     MongoLimitResets.class,
     MongoRefusalResets.class,
     MongoModelCallJournal.class,
-    MongoModelKeyRepository.class,
+    MongoProviderAccessRepository.class,
     MongoModelSettingsRepository.class,
     MongoPlaceRepository.class,
     MongoRequestBudget.class,

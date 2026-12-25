@@ -457,4 +457,15 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .isEqualTo(2);
         }
     }
+
+    @Test
+    void run_keyDeletedAfterItsStart_finishesWithTheKeyItTook() {
+        String runId = service.start();
+        keys.delete(ProviderKind.ANTHROPIC);
+
+        executor.runAll();
+
+        RunAssert.assertThat(runs.get(runId)).isOk();
+        assertThat(keys.find(ProviderKind.ANTHROPIC)).isEmpty();
+    }
 }

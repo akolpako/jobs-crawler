@@ -22,6 +22,7 @@ public enum ModelRefusal implements MessageKey {
     TASK_MODEL_NAME,
     TASK_MODEL_UNAVAILABLE,
     PROVIDER_MISSING,
+    PROVIDER_IN_USE,
     NO_WEB_SEARCH,
     EFFORT_UNSUPPORTED;
 

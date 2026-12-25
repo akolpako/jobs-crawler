@@ -1,22 +1,28 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.UnreadableKey;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-public final class FakeModelKeyRepository implements ModelKeyRepository {
+public final class FakeProviderAccessRepository implements ProviderAccessRepository {
 
     private final Map<ProviderKind, ModelKey> keys = new EnumMap<>(ProviderKind.class);
 
     @Override
     public synchronized Optional<ModelKey> find(ProviderKind provider) {
         return Optional.ofNullable(keys.get(provider));
+    }
+
+    @Override
+    public Optional<UnreadableKey> findUnreadable(ProviderKind provider) {
+        return Optional.empty();
     }
 
     @Override

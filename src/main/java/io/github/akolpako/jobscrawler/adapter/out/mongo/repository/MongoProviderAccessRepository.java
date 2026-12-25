@@ -4,11 +4,14 @@ import com.mongodb.client.model.Filters;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.UnreadableSecretException;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
+import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.UnreadableKey;
 import java.util.Optional;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -33,14 +36,14 @@ import org.springframework.stereotype.Repository;
  * even the encrypted key.
  */
 @Repository
-public class MongoModelKeyRepository implements ModelKeyRepository {
+public class MongoProviderAccessRepository implements ProviderAccessRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(MongoModelKeyRepository.class);
+    private static final Logger log = LoggerFactory.getLogger(MongoProviderAccessRepository.class);
 
     private final MongoOperations mongo;
     private final SecretCipher cipher;
 
-    public MongoModelKeyRepository(MongoOperations mongo, SecretCipher cipher) {
+    public MongoProviderAccessRepository(MongoOperations mongo, SecretCipher cipher) {
         this.mongo = mongo;
         this.cipher = cipher;
     }
@@ -52,6 +55,15 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
             return Optional.empty();
         }
         return decrypted(provider, stored, Level.DEBUG).map(stored::toDomain);
+    }
+
+    @Override
+    public Optional<UnreadableKey> findUnreadable(ProviderKind provider) {
+        ModelKeyDocument stored = stored(ModelKeyDocument.idOf(provider));
+        if (stored == null || decrypted(provider, stored, Level.DEBUG).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(new UnreadableKey(provider, stored.hint(), stored.savedAt()));
     }
 
     /** Writes a {@code WARN} for each stored key that cannot be read; changes nothing. */
@@ -84,8 +96,10 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
 
     private ModelKeyDocument sealed(ModelKey key, long version) {
         String id = ModelKeyDocument.idOf(key.provider());
-        return ModelKeyDocument.from(
-                key, cipher.seal(ModelKeyDocument.COLLECTION, id, key.key().value()), version);
+        String secret = switch (key.access()) {
+            case ProviderAccess.Key(ApiKey apiKey) -> apiKey.value();
+        };
+        return ModelKeyDocument.from(key, cipher.seal(ModelKeyDocument.COLLECTION, id, secret), version);
     }
 
     @Override

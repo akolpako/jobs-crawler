@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.List;
 import java.util.Map;
@@ -22,13 +22,13 @@ class ProviderClients implements ModelCatalog {
     }
 
     @Override
-    public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
-        return client(provider).models(key);
+    public List<OfferedModel> models(ProviderKind provider, ProviderAccess access) {
+        return client(provider).models(access);
     }
 
     @Override
-    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
-        return client(provider).modelsQuickly(key);
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
+        return client(provider).modelsQuickly(access);
     }
 
     ProviderClient client(ProviderKind provider) {

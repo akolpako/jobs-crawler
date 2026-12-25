@@ -121,7 +121,7 @@ final class AnthropicConversation {
         StringBuilder text = new StringBuilder();
         for (JsonNode block : content) {
             if ("text".equals(AnthropicClient.string(block.path("type")))) {
-                text.append(AnthropicHttp.text(block.path("text"), ""));
+                text.append(AnthropicClient.text(block.path("text"), ""));
             }
         }
         return text.toString();

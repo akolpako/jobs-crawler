@@ -9,9 +9,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -39,7 +39,7 @@ class ModelPlanServiceTest {
     private static final String GONE = "claude-opus-4-1";
 
     private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
-    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    private final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     private final ModelPlanService service = new ModelPlanService(
             settings, keys, new FakeModelTables(ModelTableFixture.create().build()), new FakeEvaluationModel());
 

@@ -6,9 +6,9 @@ import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.SO
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.in.model.ChoosableModel;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelChoices;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -28,7 +28,7 @@ class ModelChoicesServiceTest {
 
     private static final Instant CHECKED = Instant.parse("2026-12-05T09:05:00Z");
 
-    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    private final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     private final ModelChoicesService service = new ModelChoicesService(
             new ModelSettingsService(
                     new FakeModelSettingsRepository(),

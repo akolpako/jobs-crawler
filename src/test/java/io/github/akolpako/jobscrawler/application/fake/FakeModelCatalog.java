@@ -3,8 +3,8 @@ package io.github.akolpako.jobscrawler.application.fake;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,8 +18,8 @@ public final class FakeModelCatalog implements ModelCatalog {
 
     private List<OfferedModel> offered = List.of();
     private @Nullable ProviderFailure failure;
-    private final List<ApiKey> asked = new ArrayList<>();
-    private final List<ApiKey> askedQuickly = new ArrayList<>();
+    private final List<ProviderAccess> asked = new ArrayList<>();
+    private final List<ProviderAccess> askedQuickly = new ArrayList<>();
 
     public FakeModelCatalog offers(List<OfferedModel> models) {
         this.offered = List.copyOf(models);
@@ -32,23 +32,23 @@ public final class FakeModelCatalog implements ModelCatalog {
         return this;
     }
 
-    public List<ApiKey> asked() {
+    public List<ProviderAccess> asked() {
         return List.copyOf(asked);
     }
 
-    public List<ApiKey> askedQuickly() {
+    public List<ProviderAccess> askedQuickly() {
         return List.copyOf(askedQuickly);
     }
 
     @Override
-    public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
-        asked.add(key);
+    public List<OfferedModel> models(ProviderKind provider, ProviderAccess access) {
+        asked.add(access);
         return answer();
     }
 
     @Override
-    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
-        askedQuickly.add(key);
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
+        askedQuickly.add(access);
         return answer();
     }
 

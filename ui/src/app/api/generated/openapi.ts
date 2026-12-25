@@ -500,6 +500,38 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/model/providers/{provider}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put: operations["providerPut"];
+        readonly post?: never;
+        readonly delete: operations["providerDelete"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/model/providers/{provider}/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post: operations["providerCheck"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/model/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -1637,6 +1669,8 @@ export interface components {
             /** Format: int32 */
             readonly vacancies: number;
         };
+        /** @enum {string} */
+        readonly CostUnit: "typical_run" | "call" | "source_run";
         readonly CriteriaRequest: {
             readonly hardRules?: readonly components["schemas"]["HardRuleRequest"][] | null;
             readonly minus?: readonly components["schemas"]["CriteriaRuleRequest"][] | null;
@@ -1941,6 +1975,11 @@ export interface components {
             readonly runId: string;
             readonly stopReason: components["schemas"]["StopReason"];
         };
+        readonly EstimateBody: {
+            readonly followsEffort: boolean;
+            /** Format: int32 */
+            readonly vacancies: number;
+        };
         readonly EvaluateStageBody: {
             readonly builtIn: components["schemas"]["BuiltInStageBody"];
             /** Format: int32 */
@@ -2243,11 +2282,12 @@ export interface components {
             readonly efforts: readonly components["schemas"]["Effort"][];
             readonly id: string;
             readonly name: string;
-            readonly priced: boolean;
+            readonly pricing: components["schemas"]["Pricing"];
             readonly webSearch: boolean | null;
         };
         readonly ModelOptionsBody: {
             readonly agent: components["schemas"]["AgentBody"];
+            readonly estimate: components["schemas"]["EstimateBody"];
             readonly presets: readonly components["schemas"]["PresetOptionBody"][];
             /** Format: date */
             readonly pricesAsOf: string;
@@ -2503,6 +2543,8 @@ export interface components {
             readonly tasks: readonly components["schemas"]["PresetModelBody"][];
             readonly tier: components["schemas"]["ModelTier"];
         };
+        /** @enum {string} */
+        readonly Pricing: "known" | "unknown";
         readonly ProblemDetail: {
             readonly detail?: string;
             /** Format: uri */
@@ -2533,14 +2575,21 @@ export interface components {
         readonly ProviderKind: "anthropic";
         readonly ProviderOptionBody: {
             readonly checkOutcome: components["schemas"]["KeyCheckOutcome"] | null;
+            /** Format: date-time */
+            readonly checkedAt: string | null;
             readonly hint: string | null;
             readonly models: readonly components["schemas"]["ModelOptionBody"][];
+            /** Format: date-time */
+            readonly modelsAsOf: string | null;
+            readonly name: string;
             readonly provider: components["schemas"]["ProviderKind"];
             /** Format: date-time */
             readonly savedAt: string | null;
-            readonly set: boolean;
+            readonly state: components["schemas"]["ProviderState"];
             readonly webSearch: boolean;
         };
+        /** @enum {string} */
+        readonly ProviderState: "missing" | "unreadable" | "unchecked" | "accepted" | "rejected";
         readonly RatingBody: {
             readonly group: string;
             readonly minus: readonly number[];
@@ -3149,10 +3198,12 @@ export interface components {
             readonly usd: number;
         };
         readonly TaskOptionBody: {
+            readonly costPer: components["schemas"]["CostUnit"] | null;
             readonly mayBeOff: boolean;
             readonly needsWebSearch: boolean;
             readonly sends: readonly components["schemas"]["SentData"][];
             readonly stage: components["schemas"]["AiStage"];
+            readonly stopsAtUsd: number | null;
             readonly task: components["schemas"]["AiTask"];
         };
         /** @enum {string} */
@@ -4911,6 +4962,130 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ModelPlanBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly providerPut: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly provider: components["schemas"]["ProviderKind"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ModelKeyRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProviderOptionBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly providerDelete: {
+        readonly parameters: {
+            readonly query?: {
+                readonly release?: boolean;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly provider: components["schemas"]["ProviderKind"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description No Content */
+            readonly 204: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly providerCheck: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly provider: components["schemas"]["ProviderKind"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProviderOptionBody"];
                 };
             };
             /** @description Refused by the server */

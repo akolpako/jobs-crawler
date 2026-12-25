@@ -46,6 +46,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -95,13 +96,13 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
     private static final OfferedModel NEW_SONNET = offered("claude-sonnet-5-7", "Claude Sonnet 5.7", "sonnet");
 
     @Override
-    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
-        return models(provider, key);
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
+        return models(provider, access);
     }
 
     @Override
-    public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
-        String value = key.value();
+    public List<OfferedModel> models(ProviderKind provider, ProviderAccess access) {
+        String value = keyOf(access);
         if (value.endsWith("rejected")) {
             throw new ProviderException(ProviderFailure.KEY_REJECTED, "401 authentication_error (e2e)");
         }
@@ -217,9 +218,15 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
     }
 
     private static void busy(ModelTarget target) {
-        if (target.key().value().endsWith("busy")) {
+        if (keyOf(target.access()).endsWith("busy")) {
             throw new ProviderException(ProviderFailure.RATE_LIMITED, "429 rate_limit_error (e2e)");
         }
+    }
+
+    private static String keyOf(ProviderAccess access) {
+        return switch (access) {
+            case ProviderAccess.Key(ApiKey key) -> key.value();
+        };
     }
 
     private static String firstLine(String text) {

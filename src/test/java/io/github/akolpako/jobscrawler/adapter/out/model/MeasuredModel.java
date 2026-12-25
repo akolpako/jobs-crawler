@@ -2,8 +2,8 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.anthropic.LiveAnthropic;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.time.Duration;
@@ -88,22 +88,22 @@ public final class MeasuredModel {
         }
 
         @Override
-        public List<OfferedModel> models(ApiKey key) {
-            return delegate.models(key);
+        public List<OfferedModel> models(ProviderAccess access) {
+            return delegate.models(access);
         }
 
         @Override
-        public List<OfferedModel> modelsQuickly(ApiKey key) {
-            return delegate.modelsQuickly(key);
+        public List<OfferedModel> modelsQuickly(ProviderAccess access) {
+            return delegate.modelsQuickly(access);
         }
 
         @Override
-        public ProviderReply send(ApiKey key, ProviderRequest request) {
+        public ProviderReply send(ProviderAccess access, ProviderRequest request) {
             purse.open(request.model());
             long start = System.nanoTime();
             boolean answered = false;
             try {
-                ProviderReply reply = delegate.send(key, request);
+                ProviderReply reply = delegate.send(access, request);
                 answered = true;
                 purse.paid(request.model(), reply.usage(), since(start));
                 exchanges.add(new Exchange(

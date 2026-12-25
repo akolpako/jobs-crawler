@@ -4,8 +4,8 @@ import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -17,7 +17,9 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,21 +30,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Keeps the key of the provider the AI settings name. A new key is written once, after the provider answered about it
- * and together with that answer; no write waits on the provider, and of two writes the later one wins.
+ * Keeps the keys of the providers; the calls without a provider are about the one the AI settings name. A new key is
+ * written once, after the provider answered about it and together with that answer; no write waits on the provider, and
+ * of two writes the later one wins.
  */
 public class ModelKeyService implements ManageModelKeyUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(ModelKeyService.class);
 
-    private final ModelKeyRepository keys;
+    private final ProviderAccessRepository keys;
     private final ModelSettingsRepository settings;
     private final ModelCatalog catalog;
     private final UnknownModelsLine unknownModels;
     private final Clock clock;
 
     public ModelKeyService(
-            ModelKeyRepository keys,
+            ProviderAccessRepository keys,
             ModelSettingsRepository settings,
             ModelCatalog catalog,
             UnknownModelsLine unknownModels,
@@ -66,22 +69,31 @@ public class ModelKeyService implements ManageModelKeyUseCase {
 
     @Override
     public KeySummary saveKey(ApiKey key) {
-        ProviderKind provider = provider();
-        Answer answer = askAboutNewKey(provider, key);
+        return save(provider(), ProviderAccess.of(key));
+    }
+
+    /**
+     * Stores the access unless the provider refuses it, as {@link #saveKey} does.
+     *
+     * @throws InvalidValueException when the provider refused the key; what was stored before stays
+     */
+    public KeySummary save(ProviderKind provider, ProviderAccess access) {
+        Answer answer = askAboutNewKey(provider, access);
         Instant now = clock.instant();
         KeyCheck check = new KeyCheck(now, answer.outcome());
-        keepPlan();
+        keepPlan(provider);
         return KeySummary.of(OptimisticRetry.call(() -> keys.save(ModelKey.replacing(
                         provider,
-                        key,
+                        access,
                         now,
                         keys.find(provider).map(ModelKey::version).orElse(null))
                 .checked(check, answer.models()))));
     }
 
-    // The server works with this plan while none is saved; from the first key on it is one the user has.
-    private void keepPlan() {
-        if (settings.find().isPresent()) {
+    // The server works with this plan while none is saved; from the first key on it is one the user has. Its models are
+    // those of one provider, so the key of another does not bring it.
+    private void keepPlan(ProviderKind provider) {
+        if (provider != TaskChoice.PRESET_PROVIDER || settings.find().isPresent()) {
             return;
         }
         try {
@@ -92,9 +104,9 @@ public class ModelKeyService implements ManageModelKeyUseCase {
     }
 
     // Someone waits at the form, so the provider is asked quickly; only its refusal keeps the key out of the store.
-    private Answer askAboutNewKey(ProviderKind provider, ApiKey key) {
+    private Answer askAboutNewKey(ProviderKind provider, ProviderAccess access) {
         try {
-            List<OfferedModel> models = catalog.modelsQuickly(provider, key);
+            List<OfferedModel> models = catalog.modelsQuickly(provider, access);
             unknownModels.log(provider, models);
             return new Answer(KeyCheckOutcome.ACCEPTED, models);
         } catch (ProviderException e) {
@@ -112,14 +124,20 @@ public class ModelKeyService implements ManageModelKeyUseCase {
 
     @Override
     public KeySummary checkKey() {
-        ProviderKind provider = provider();
-        ApiKey key = keys.find(provider)
-                .map(ModelKey::key)
-                .orElseThrow(() -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
+        return check(provider());
+    }
+
+    /**
+     * Asks the provider about its stored key, as {@link #checkKey} does.
+     *
+     * @throws InvalidValueException when there is no key or the provider refused it
+     * @throws ProviderUnreachableException when the provider could not be asked
+     */
+    public KeySummary check(ProviderKind provider) {
+        ProviderAccess access = keys.find(provider).map(ModelKey::access).orElseThrow(() -> missing(provider));
         try {
-            refreshModels(provider, key);
-            return key().orElseThrow(
-                            () -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
+            refreshModels(provider, access);
+            return keys.find(provider).map(KeySummary::of).orElseThrow(() -> missing(provider));
         } catch (ProviderException e) {
             if (e.failure() == ProviderFailure.KEY_REJECTED) {
                 throw rejected(provider, e);
@@ -128,31 +146,36 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         }
     }
 
+    private static InvalidValueException missing(ProviderKind provider) {
+        return new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display()));
+    }
+
     /**
      * Asks the provider for the models of the key, as a check of the key does, and stores the outcome with them.
      *
      * @return the models the provider offers the key
      * @throws ProviderException when the provider refused the key or could not be asked; the outcome is stored
      */
-    public List<OfferedModel> refreshModels(ProviderKind provider, ApiKey key) {
-        return recorded(provider, key, () -> catalog.models(provider, key));
+    public List<OfferedModel> refreshModels(ProviderKind provider, ProviderAccess access) {
+        return recorded(provider, access, () -> catalog.models(provider, access));
     }
 
     /** As {@link #refreshModels}, for a caller with little time: one attempt that ends after a few seconds. */
-    public List<OfferedModel> refreshModelsQuickly(ProviderKind provider, ApiKey key) {
-        return recorded(provider, key, () -> catalog.modelsQuickly(provider, key));
+    public List<OfferedModel> refreshModelsQuickly(ProviderKind provider, ProviderAccess access) {
+        return recorded(provider, access, () -> catalog.modelsQuickly(provider, access));
     }
 
-    private List<OfferedModel> recorded(ProviderKind provider, ApiKey key, Supplier<List<OfferedModel>> asked) {
+    private List<OfferedModel> recorded(
+            ProviderKind provider, ProviderAccess access, Supplier<List<OfferedModel>> asked) {
         try {
             List<OfferedModel> models = asked.get();
             unknownModels.log(provider, models);
-            record(provider, key, KeyCheckOutcome.ACCEPTED, models);
+            record(provider, access, KeyCheckOutcome.ACCEPTED, models);
             return models;
         } catch (ProviderException e) {
             record(
                     provider,
-                    key,
+                    access,
                     e.failure() == ProviderFailure.KEY_REJECTED
                             ? KeyCheckOutcome.REJECTED
                             : KeyCheckOutcome.UNREACHABLE,
@@ -161,17 +184,14 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         }
     }
 
-    // A key saved while the provider was asked is not the one it answered about; the answer is dropped.
-    private KeySummary record(ProviderKind provider, ApiKey key, KeyCheckOutcome outcome, List<OfferedModel> models) {
+    // The answer is dropped when it is not about the stored key any more: another one was saved, or it was deleted.
+    // A run that holds the deleted key goes on with it.
+    private void record(
+            ProviderKind provider, ProviderAccess access, KeyCheckOutcome outcome, List<OfferedModel> models) {
         KeyCheck check = new KeyCheck(clock.instant(), outcome);
-        return KeySummary.of(OptimisticRetry.call(() -> {
-            ModelKey stored = keys.find(provider)
-                    .orElseThrow(() -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
-            if (!stored.key().equals(key)) {
-                return stored;
-            }
-            return keys.save(stored.checked(check, models));
-        }));
+        OptimisticRetry.run(() -> keys.find(provider)
+                .filter(stored -> stored.access().equals(access))
+                .ifPresent(stored -> keys.save(stored.checked(check, models))));
     }
 
     @Override

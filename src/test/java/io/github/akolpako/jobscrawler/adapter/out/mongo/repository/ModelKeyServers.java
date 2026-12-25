@@ -11,7 +11,8 @@ public final class ModelKeyServers {
 
     private ModelKeyServers() {}
 
-    public static MongoModelKeyRepository withMasterKey(MongoOperations mongo, Path file) {
-        return new MongoModelKeyRepository(mongo, new SecretCipher(new MasterKeyFile(new SecretProperties(file))));
+    public static MongoProviderAccessRepository withMasterKey(MongoOperations mongo, Path file) {
+        return new MongoProviderAccessRepository(
+                mongo, new SecretCipher(new MasterKeyFile(new SecretProperties(file))));
     }
 }

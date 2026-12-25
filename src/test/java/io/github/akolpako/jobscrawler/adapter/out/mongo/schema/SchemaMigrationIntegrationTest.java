@@ -17,7 +17,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteriaRepository;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoProviderAccessRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
@@ -80,7 +80,7 @@ class SchemaMigrationIntegrationTest {
     private MongoApplicationRepository applications;
 
     @Autowired
-    private MongoModelKeyRepository modelKeys;
+    private MongoProviderAccessRepository modelKeys;
 
     private String legacyVacancyId;
 

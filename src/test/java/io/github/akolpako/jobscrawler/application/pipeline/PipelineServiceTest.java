@@ -31,10 +31,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCallJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
@@ -148,7 +148,7 @@ class PipelineServiceTest {
                     clock),
             new CityPlacesService(places),
             clock));
-    private final FakeModelKeyRepository modelKeys = new FakeModelKeyRepository();
+    private final FakeProviderAccessRepository modelKeys = new FakeProviderAccessRepository();
     private final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
     private final FakeModelTables modelTables =
             new FakeModelTables(ModelTableFixture.create().build());

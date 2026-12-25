@@ -20,9 +20,9 @@ import io.github.akolpako.jobscrawler.domain.evaluation.CardVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
@@ -90,9 +90,10 @@ final class CardScreening {
 
     private CardCheckOutcome screen(AiSettings settings) {
         Instant start = now();
-        ProviderKind provider = settings.choice(AiTask.CARD_CHECK).provider().orElseGet(settings::provider);
-        ApiKey key = parts.models().keys().find(provider).map(ModelKey::key).orElse(null);
-        if (key == null) {
+        ProviderKind provider = settings.choice(AiTask.CARD_CHECK).provider().orElseThrow();
+        ProviderAccess access =
+                parts.models().keys().find(provider).map(ModelKey::access).orElse(null);
+        if (access == null) {
             return CardCheckOutcome.NO_KEY;
         }
         ActiveFilter filter = ActiveFilter.read(stores.criteria()).orElse(null);
@@ -108,7 +109,7 @@ final class CardScreening {
         try {
             lists = ModelLists.of(
                     provider,
-                    parts.models().keyModels().refreshModelsQuickly(provider, key),
+                    parts.models().keyModels().refreshModelsQuickly(provider, access),
                     parts.model().searchesWeb(provider));
         } catch (ProviderException e) {
             return failed(CardCheckOutcome.PROVIDER_ERROR, e.getMessage());
@@ -116,7 +117,7 @@ final class CardScreening {
         return switch (parts.models().tasks().resolve(AiTask.CARD_CHECK, settings, lists)) {
             case TaskModel.Blocked blocked -> failed(CardCheckOutcome.MODEL_UNAVAILABLE, lowerCased(blocked.detail()));
             case TaskModel.Off _ -> CardCheckOutcome.DONE;
-            case TaskModel.Ready ready -> judge(cards, ready, key, filter, new CardBudget(start));
+            case TaskModel.Ready ready -> judge(cards, ready, access, filter, new CardBudget(start));
         };
     }
 
@@ -145,11 +146,11 @@ final class CardScreening {
     }
 
     private CardCheckOutcome judge(
-            List<Vacancy> cards, TaskModel.Ready ready, ApiKey key, ActiveFilter filter, CardBudget budget) {
+            List<Vacancy> cards, TaskModel.Ready ready, ProviderAccess access, ActiveFilter filter, CardBudget budget) {
         ModelRef model = ready.model();
         TaskModels tasks = parts.models().tasks();
         run.progress().cardModel(model, ready.effort());
-        ModelTarget target = tasks.target(ready, key, () -> false);
+        ModelTarget target = tasks.target(ready, access, () -> false);
         return judge(cards, new Batches(target, filter, parts.guides().part(GuidePart.CARD_CHECK), budget));
     }
 

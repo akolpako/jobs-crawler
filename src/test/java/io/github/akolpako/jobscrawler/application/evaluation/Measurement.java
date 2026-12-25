@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -86,7 +87,7 @@ final class Measurement {
                 .orElse(List.of(UNUSABLE_KEY));
     }
 
-    private static Order order(ApiKey key, Plan plan) {
+    private static Order order(ProviderAccess key, Plan plan) {
         ModelTableResources tables =
                 new ModelTableResources(JsonMapper.builder().build());
         ModelTable table = tables.table(ProviderKind.ANTHROPIC).orElseThrow();
@@ -117,9 +118,10 @@ final class Measurement {
     }
 
     /** Without a cause: the error of a file names its path. */
-    private static Optional<ApiKey> key(String file) {
+    private static Optional<ProviderAccess> key(String file) {
         try {
-            return Optional.of(new ApiKey(Files.readString(Path.of(file)).strip()));
+            return Optional.of(
+                    ProviderAccess.of(new ApiKey(Files.readString(Path.of(file)).strip())));
         } catch (IOException | RuntimeException e) {
             return Optional.empty();
         }

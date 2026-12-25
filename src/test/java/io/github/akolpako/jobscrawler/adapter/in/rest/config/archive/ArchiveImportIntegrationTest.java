@@ -10,8 +10,8 @@ import io.github.akolpako.jobscrawler.application.port.out.company.CompanyReposi
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
@@ -33,6 +33,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
+import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.Place;
@@ -112,7 +115,7 @@ class ArchiveImportIntegrationTest {
     private ModelSettingsRepository modelSettings;
 
     @Autowired
-    private ModelKeyRepository modelKeys;
+    private ProviderAccessRepository modelKeys;
 
     private Vacancy vacancy;
     private Run running;
@@ -394,8 +397,8 @@ class ArchiveImportIntegrationTest {
         assertThat(modelSettings.find()).contains(stored);
         assertThat(modelKeys.find(ProviderKind.ANTHROPIC))
                 .get()
-                .extracting(key -> key.key().value())
-                .isEqualTo(ModelKeyFixture.KEY);
+                .extracting(ModelKey::access)
+                .isEqualTo(ProviderAccess.of(new ApiKey(ModelKeyFixture.KEY)));
     }
 
     @Test

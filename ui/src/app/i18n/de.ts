@@ -936,8 +936,8 @@ export const de: Catalog = {
     vacancyText: {
       group: 'Sprache des Textes',
       original: 'Original',
-      hint: 'Vom Agenten übersetzt.',
-      hintMarked: 'Vom Agenten übersetzt. Zitate sind im Original markiert.',
+      hint: 'Maschinelle Übersetzung.',
+      hintMarked: 'Maschinelle Übersetzung. Zitate sind im Original markiert.',
       empty: 'Noch nicht geladen. Die nächste Sammlung lädt den Text.',
       minus: (label) => `(Minus: ${label})`,
     },

@@ -952,8 +952,8 @@ export const en = {
     vacancyText: {
       group: 'Language of the text',
       original: 'Original',
-      hint: 'Translated by the agent.',
-      hintMarked: 'Translated by the agent. Quotes are marked in the original.',
+      hint: 'Machine translation.',
+      hintMarked: 'Machine translation. Quotes are marked in the original.',
       empty: 'Not loaded yet. The next collection loads the text.',
       minus: (label: string) => `(minus: ${label})`,
     },

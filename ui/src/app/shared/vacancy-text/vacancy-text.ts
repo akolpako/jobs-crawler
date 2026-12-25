@@ -132,7 +132,7 @@ export function textBlocks(
   );
 }
 
-/** The agent's translation of the text into `targetLanguage`; `text` is `null` when the original is in that language. */
+/** A machine translation of the text into `targetLanguage`; `text` is `null` when the original is in that language. */
 export interface TextTranslation {
   readonly sourceLanguage: string;
   readonly targetLanguage: string;
@@ -338,7 +338,7 @@ export class VacancyText {
   readonly minuses = input<readonly MinusMark[]>([]);
   /** What stands in place of a text not downloaded yet; `null` for the usual sentence. */
   readonly emptyText = input<string | null>(null);
-  /** The agent's translation; none when `null`, or when the original is in the language of the translation. */
+  /** The translation; none when `null`, or when the original is in the language of the translation. */
   readonly translation = input<TextTranslation | null>(null);
 
   protected readonly language = inject(TextLanguage);

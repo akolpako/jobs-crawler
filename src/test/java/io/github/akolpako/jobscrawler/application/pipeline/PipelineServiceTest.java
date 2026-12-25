@@ -47,7 +47,6 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
@@ -80,6 +79,7 @@ import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
@@ -87,7 +87,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
@@ -95,8 +94,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.RuleProposalFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -162,8 +159,7 @@ class PipelineServiceTest {
                     modelTables,
                     new ModelKeyService(
                             modelKeys,
-                            new ModelSettingsService(
-                                    modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            modelSettings,
                             new FakeModelCatalog(),
                             new UnknownModelsLine(modelTables),
                             clock)),
@@ -750,7 +746,7 @@ class PipelineServiceTest {
             store(vacancies, journeys.discovered(WEEK_AGO).fetched());
             modelKeys.save(ModelKeyFixture.create().build());
             modelSettings.save(
-                    ModelSettingsFixture.create().withLimits(100, "2.00").build());
+                    AiSettingsFixture.create().withLimits(100, "2.00").build());
             String runId = builtIn.start();
 
             Pipeline pipeline = service.pipeline();
@@ -811,7 +807,7 @@ class PipelineServiceTest {
         void pipeline_manualModelWithoutPrice_namesIt() {
             store(vacancies, journeys.discovered(WEEK_AGO).fetched());
             modelKeys.save(ModelKeyFixture.create().build());
-            modelSettings.save(ModelSettingsFixture.create()
+            modelSettings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, "claude-new-6")
                     .build());
 

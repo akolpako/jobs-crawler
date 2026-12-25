@@ -53,7 +53,7 @@ class OpenApiDocumentTest {
         Map<String, Object> paths = json().read("$.paths");
 
         assertThat(paths)
-                .hasSize(72)
+                .hasSize(74)
                 .allSatisfy((path, item) -> assertThat(path).startsWith("/api/"));
     }
 
@@ -68,7 +68,7 @@ class OpenApiDocumentTest {
     void operationIds_withoutCounterSuffix() {
         List<String> ids = json().read("$.paths.*.*.operationId");
 
-        assertThat(ids).hasSize(89).doesNotHaveDuplicates().noneMatch(id -> id.matches(".*_\\d+$"));
+        assertThat(ids).hasSize(92).doesNotHaveDuplicates().noneMatch(id -> id.matches(".*_\\d+$"));
     }
 
     @Test
@@ -156,8 +156,8 @@ class OpenApiDocumentTest {
         List<String> serverErrors =
                 json.read("$.paths.*.*.responses.5XX.content['application/problem+json'].schema['$ref']");
 
-        assertThat(clientErrors).hasSize(89).containsOnly(PROBLEM);
-        assertThat(serverErrors).hasSize(89).containsOnly(PROBLEM);
+        assertThat(clientErrors).hasSize(92).containsOnly(PROBLEM);
+        assertThat(serverErrors).hasSize(92).containsOnly(PROBLEM);
     }
 
     @Test

@@ -13,7 +13,7 @@ import java.util.List;
 public final class SchemaSteps {
 
     /** The schema version of this server: the number of its last step, and the one archives are written with. */
-    public static final int LATEST = 16;
+    public static final int LATEST = 17;
 
     private SchemaSteps() {}
 
@@ -49,6 +49,8 @@ public final class SchemaSteps {
                         spellings::returnWrongCountries),
                 new SchemaStep(
                         15, "the towns of Russia downloaded without their Russian names", legacy::outdateRussianTowns),
-                new SchemaStep(16, "none: a spelling of a place may be stored as getting no place", () -> 0));
+                new SchemaStep(16, "none: a spelling of a place may be stored as getting no place", () -> 0),
+                new SchemaStep(
+                        17, "AI settings with one tier or two models for all tasks", legacy::giveTasksTheirModels));
     }
 }

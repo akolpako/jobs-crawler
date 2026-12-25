@@ -8,11 +8,11 @@ import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -30,16 +30,16 @@ final class CvAdviceTask implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(CvAdviceTask.class);
 
     private final String runId;
-    private final CvAdviceRun advice;
+    private final AiSettings settings;
     private final Cv cv;
     private final @Nullable Vacancy vacancy;
     private final ApiKey key;
     private final CvAdviceWiring wiring;
     private final CvAdviceLock.Held held;
 
-    CvAdviceTask(Run run, CallInput input, CvAdviceWiring wiring, CvAdviceLock.Held held) {
+    CvAdviceTask(Run run, AiSettings settings, CallInput input, CvAdviceWiring wiring, CvAdviceLock.Held held) {
         this.runId = Objects.requireNonNull(run.id(), "stored run has no id");
-        this.advice = run.cvAdvice().orElseThrow();
+        this.settings = settings;
         this.cv = input.cv();
         this.vacancy = input.vacancy();
         this.key = input.key();
@@ -76,25 +76,27 @@ final class CvAdviceTask implements Runnable {
 
     private StopReason advise() {
         ModelAccess models = wiring.parts().models();
-        ProviderKind provider = advice.provider();
+        ProviderKind provider = settings.provider();
         ModelLists lists = ModelLists.of(provider, models.keyModels().refreshModels(provider, key), true);
         AiTask task = vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT;
-        return switch (models.tasks().resolve(task, provider, advice.choice(), lists)) {
+        return switch (models.tasks().resolve(task, settings, lists)) {
             case TaskModel.Blocked blocked -> {
                 wiring.journal().change(runId, run -> run.addError(blocked.detail()));
                 yield StopReason.MODEL_UNAVAILABLE;
             }
+            case TaskModel.Off off -> throw new IllegalStateException("The task " + off.task() + " is off");
             case TaskModel.Ready ready -> advise(models, ready);
         };
     }
 
     private StopReason advise(ModelAccess models, TaskModel.Ready ready) {
         ModelRef model = ready.model();
-        wiring.journal().change(runId, run -> run.chooseModel(model.model(), ready.insteadOf() != null));
+        wiring.journal()
+                .change(runId, run -> run.chooseModel(model.model(), ready.effort(), ready.insteadOf() != null));
         AdviceCall call = new AdviceCall(
                 runId,
                 cv,
-                models.tasks().target(model, key, () -> false),
+                models.tasks().target(ready, key, () -> false),
                 wiring.stores().language(),
                 new RunMeter(runId, wiring.journal(), null, models.tables()));
         Vacancy target = vacancy;

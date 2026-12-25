@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.model;
 
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -27,6 +28,14 @@ public record ModelLists(Map<ProviderKind, Offer> offers) {
     boolean offers(ModelRef model) {
         Offer offer = offers.get(model.provider());
         return offer == null || offer.find(model.model()).isPresent();
+    }
+
+    /** The levels the provider names for the model; empty when it was not asked or names none. */
+    List<Effort> efforts(ModelRef model) {
+        Offer offer = offers.get(model.provider());
+        return offer == null
+                ? List.of()
+                : offer.find(model.model()).map(OfferedModel::efforts).orElseGet(List::of);
     }
 
     /** Whether nothing says that the model cannot search the web. */

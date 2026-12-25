@@ -36,9 +36,9 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
@@ -479,7 +479,7 @@ class BuiltInEvaluationServiceRejectionCheckTest extends BuiltInHarness {
 
         @Test
         void run_costLimitReachedByFilter_makesNoCheck() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            settings.save(AiSettingsFixture.create().withLimits(100, "0.01").build());
             model.then(call -> new FilterReply.Answered(
                     List.of(reject(first, "level", QUOTE), pass(second)), List.of(), EXPENSIVE, "answer"));
 

@@ -67,6 +67,7 @@ public final class FakeModelCallJournal implements ModelCallJournal {
                 call.duration(),
                 call.provider(),
                 call.model(),
+                call.effort(),
                 call.usage(),
                 call.costUsd(),
                 call.stopReason(),

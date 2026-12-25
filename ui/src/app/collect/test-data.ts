@@ -58,6 +58,7 @@ export function cardCheck(overrides: Partial<CardCheck> = {}): CardCheck {
   return {
     provider: 'anthropic',
     model: 'claude-haiku-4-5',
+    effort: null,
     usage: [
       {
         provider: 'anthropic',

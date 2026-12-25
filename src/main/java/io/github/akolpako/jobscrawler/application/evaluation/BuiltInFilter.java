@@ -74,16 +74,17 @@ final class BuiltInFilter {
     private final RunMeter meter;
     private final BuiltInSteps steps;
     private final ModelTarget target;
-    private final ModelTarget checking;
+    private final @Nullable ModelTarget checking;
     private final StageBatches batches;
     private final PassedInRun passedInRun;
     private final ModelCallRecorder calls;
 
     /**
      * @param target   the model of the hard rules
-     * @param checking the model its rejections are put to once more
+     * @param checking the model its rejections are put to once more; {@code null} to store them as the filter gave them
      */
-    BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, ModelTarget checking, StepScope scope) {
+    BuiltInFilter(
+            RunMeter meter, BuiltInSteps steps, ModelTarget target, @Nullable ModelTarget checking, StepScope scope) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
@@ -136,7 +137,7 @@ final class BuiltInFilter {
         Round round = new Round(
                 batch,
                 target.withCancel(cancel),
-                checking.withCancel(cancel),
+                checking == null ? null : checking.withCancel(cancel),
                 deadline,
                 calls.batch(EvaluationStage.FILTER, batch.id(), target));
         while (true) {
@@ -247,8 +248,10 @@ final class BuiltInFilter {
             OpenVacancies<FilterSubmission> open,
             OpenPlaces places) {
         List<String> unstored = check.vacancyIds();
+        ModelTarget checking = round.checking();
         try {
-            Optional<PutBack> putBack = open.gone() ? Optional.empty() : check(round, check);
+            Optional<PutBack> putBack =
+                    checking == null || open.gone() ? Optional.empty() : check(round, checking, check);
             if (putBack.isEmpty()) {
                 open.store(check.verdicts());
                 unstored = List.of();
@@ -266,8 +269,8 @@ final class BuiltInFilter {
      *
      * @return empty when the check is over; otherwise the batch was given back meanwhile
      */
-    private Optional<PutBack> check(Round round, RejectionCheck check) {
-        BatchCalls journal = round.journal().rejectionCheck(round.checking());
+    private Optional<PutBack> check(Round round, ModelTarget checking, RejectionCheck check) {
+        BatchCalls journal = round.journal().rejectionCheck(checking);
         List<ModelCorrection> corrections = new ArrayList<>();
         for (int call = 1; call <= CHECKS && !check.settled(); call++) {
             Optional<PutBack> stopped = stopped(round);
@@ -276,12 +279,12 @@ final class BuiltInFilter {
             }
             journal.asking(corrections, check.openVacancies());
             RejectionCheckReply reply = ask(
-                    round.checking(),
+                    checking,
                     round.batch(),
                     journal,
                     () -> steps.model()
                             .checkRejections(new RejectionCheckCall(
-                                    round.checking(),
+                                    checking,
                                     steps.guides().part(GuidePart.FILTER_CHECK),
                                     round.batch(),
                                     check.claims(),
@@ -374,7 +377,8 @@ final class BuiltInFilter {
     }
 
     /** What every call on one batch shares. */
-    private record Round(Batch batch, ModelTarget asked, ModelTarget checking, Instant deadline, BatchCalls journal) {}
+    private record Round(
+            Batch batch, ModelTarget asked, @Nullable ModelTarget checking, Instant deadline, BatchCalls journal) {}
 
     /**
      * The batch is no longer the run's, though vacancies of it are open.

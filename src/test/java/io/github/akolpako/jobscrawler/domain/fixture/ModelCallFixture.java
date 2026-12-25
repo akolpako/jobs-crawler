@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -110,6 +111,7 @@ public final class ModelCallFixture {
                 Duration.ofSeconds(3),
                 ProviderKind.ANTHROPIC,
                 ModelTableFixture.HAIKU,
+                Effort.MEDIUM,
                 usage,
                 costUsd,
                 stopReason,

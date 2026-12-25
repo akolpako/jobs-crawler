@@ -116,6 +116,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 ratingSystem(call),
                                 turns(RatingPrompt.batch(call, json), call.corrections()),
                                 new ReplyTool(
@@ -127,7 +128,9 @@ class ModelEvaluation implements EvaluationModel {
                                                 call.batch().criteria().criteria()),
                                         target.ratingForcedToolChoice()),
                                 null,
-                                target.thinksOnlyToRate() ? THINKING_RATING_MAX_TOKENS : RATING_MAX_TOKENS,
+                                AnswerLimit.tokens(
+                                        target.thinksOnlyToRate() ? THINKING_RATING_MAX_TOKENS : RATING_MAX_TOKENS,
+                                        target.effort()),
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
@@ -173,6 +176,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(new SystemBlock(call.guide(), true)),
                                 turns(BriefPrompt.company(call, json), call.corrections()),
                                 new ReplyTool(
@@ -181,7 +185,7 @@ class ModelEvaluation implements EvaluationModel {
                                         briefSchema,
                                         !searches && target.forcedToolChoice()),
                                 searches ? BRIEF_SEARCHES : null,
-                                BRIEF_MAX_TOKENS,
+                                AnswerLimit.tokens(BRIEF_MAX_TOKENS, target.effort()),
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
@@ -215,6 +219,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(new SystemBlock(call.guide(), true)),
                                 List.of(new ProviderTurn(ProviderTurn.Role.USER, TranslationPrompt.text(call))),
                                 new ReplyTool(
@@ -223,7 +228,7 @@ class ModelEvaluation implements EvaluationModel {
                                         translationSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                TRANSLATION_MAX_TOKENS,
+                                AnswerLimit.tokens(TRANSLATION_MAX_TOKENS, target.effort()),
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
@@ -288,6 +293,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(
                                         new SystemBlock(call.guide(), false),
                                         new SystemBlock(FilterPrompt.criteria(call, json), true)),
@@ -298,7 +304,7 @@ class ModelEvaluation implements EvaluationModel {
                                         FilterSchema.of(filterSchema, call.batch()),
                                         target.forcedToolChoice()),
                                 null,
-                                FILTER_MAX_TOKENS,
+                                AnswerLimit.tokens(FILTER_MAX_TOKENS, target.effort()),
                                 target.cancel()));
         return read(reply, call.batch().criteria().criteria());
     }
@@ -311,6 +317,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(
                                         new SystemBlock(call.guide(), false),
                                         new SystemBlock(FilterCheckPrompt.notes(call, json), true)),
@@ -321,7 +328,7 @@ class ModelEvaluation implements EvaluationModel {
                                         filterCheckSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                FILTER_CHECK_MAX_TOKENS,
+                                AnswerLimit.tokens(FILTER_CHECK_MAX_TOKENS, target.effort()),
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
@@ -351,6 +358,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(
                                         new SystemBlock(call.guide(), false),
                                         new SystemBlock(CardPrompt.criteria(call, json), true)),
@@ -361,7 +369,7 @@ class ModelEvaluation implements EvaluationModel {
                                         cardSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                CARD_MAX_TOKENS,
+                                AnswerLimit.tokens(CARD_MAX_TOKENS, target.effort()),
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {

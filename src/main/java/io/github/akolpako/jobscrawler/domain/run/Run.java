@@ -1,8 +1,9 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
@@ -241,7 +242,7 @@ public final class Run {
      * Starts a run of the built-in evaluation, started by the user. It has no id until it is saved, and no models
      * until it {@link #chooseModels chooses} them.
      */
-    public static Run startBuiltIn(ProviderKind provider, ModelChoice choice, ModelLimits limits, Instant now) {
+    public static Run startBuiltIn(ProviderKind provider, @Nullable ModelTier tier, ModelLimits limits, Instant now) {
         return new Run(
                 null,
                 RunStage.EVALUATE,
@@ -259,7 +260,7 @@ public final class Run {
                 null,
                 null,
                 null,
-                BuiltInEvaluation.started(provider, choice, limits),
+                BuiltInEvaluation.started(provider, tier, limits),
                 null,
                 null,
                 null);
@@ -481,9 +482,9 @@ public final class Run {
     }
 
     /** Records the model the card check chose; it stays until its end. */
-    public void chooseCardModel(ModelRef model) {
+    public void chooseCardModel(ModelRef model, @Nullable Effort effort) {
         requireRunning();
-        cardCheck = requireCardCheck().withModel(model);
+        cardCheck = requireCardCheck().withModel(model, effort);
     }
 
     /** Adds what became of more cards of the check. */
@@ -514,9 +515,9 @@ public final class Run {
     }
 
     /** Records the model a call for CV advice chose; it stays until its end. */
-    public void chooseModel(String model, boolean fallback) {
+    public void chooseModel(String model, @Nullable Effort effort, boolean fallback) {
         requireRunning();
-        cvAdvice = requireCvAdvice().withModel(model, fallback);
+        cvAdvice = requireCvAdvice().withModel(model, effort, fallback);
     }
 
     public boolean isRunning() {

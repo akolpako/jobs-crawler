@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -50,7 +49,7 @@ public final class RunFixture {
     private @Nullable RunRefusal refusal;
     private @Nullable String model;
     private @Nullable String builtInRunId;
-    private ModelChoice choice = new ModelChoice.Auto(ModelTier.BALANCED);
+    private @Nullable ModelTier tier = ModelTier.BALANCED;
     private ModelLimits limits = ModelLimits.DEFAULT;
     private List<RunTask> tasks = List.of();
     private final List<ModelUsage> usage = new ArrayList<>();
@@ -115,8 +114,9 @@ public final class RunFixture {
         return this;
     }
 
-    public RunFixture withChoice(ModelChoice choice) {
-        this.choice = choice;
+    /** Started with settings that do not give every task the model of one tier. */
+    public RunFixture withoutTier() {
+        this.tier = null;
         return this;
     }
 
@@ -379,7 +379,7 @@ public final class RunFixture {
         run.startCardCheck();
         String chosenModel = cardModel;
         if (chosenModel != null) {
-            run.chooseCardModel(ModelRefFixture.anthropic(chosenModel));
+            run.chooseCardModel(ModelRefFixture.anthropic(chosenModel), ModelTableFixture.effortOf(chosenModel));
         }
         usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
         run.cardChecked(cardCounters);
@@ -396,12 +396,12 @@ public final class RunFixture {
 
     private Run buildCvAdvice() {
         Run run = Run.startCvAdvice(
-                CvAdviceRun.started(vacancyId, cvId, ProviderKind.ANTHROPIC, choice),
+                CvAdviceRun.started(vacancyId, cvId, ProviderKind.ANTHROPIC, tier),
                 trigger == null ? RunTrigger.MANUAL : trigger,
                 startedAt);
         String named = model;
         if (named != null) {
-            run.chooseModel(named, false);
+            run.chooseModel(named, ModelTableFixture.effortOf(named), false);
         }
         usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
         StopReason reason = stopReason;
@@ -412,7 +412,7 @@ public final class RunFixture {
     }
 
     private Run buildBuiltIn() {
-        Run run = Run.startBuiltIn(ProviderKind.ANTHROPIC, choice, limits, startedAt);
+        Run run = Run.startBuiltIn(ProviderKind.ANTHROPIC, tier, limits, startedAt);
         RunCounters counted = counters;
         if (counted != null) {
             run.count(counted);

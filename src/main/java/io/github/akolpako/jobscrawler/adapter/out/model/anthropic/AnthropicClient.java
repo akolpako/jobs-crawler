@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelLifecycle;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -20,7 +21,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -164,7 +167,17 @@ public class AnthropicClient implements ProviderClient {
                 string(model.path("line")),
                 "deprecated".equals(lifecycle) ? ModelLifecycle.DEPRECATED : ModelLifecycle.ACTIVE,
                 instant(string(model.path("created_at"))),
-                search.isBoolean() ? search.booleanValue() : null);
+                search.isBoolean() ? search.booleanValue() : null,
+                efforts(model.path("capabilities").path("effort")));
+    }
+
+    /** The levels the provider says the model takes; a level it adds later is left out. */
+    private static List<Effort> efforts(JsonNode levels) {
+        return Arrays.stream(Effort.values())
+                .filter(effort -> levels.path(effort.name().toLowerCase(Locale.ROOT))
+                        .path("supported")
+                        .asBoolean(false))
+                .toList();
     }
 
     @Override
@@ -186,6 +199,10 @@ public class AnthropicClient implements ProviderClient {
     private ObjectNode body(ProviderRequest request, ArrayNode messages, int maxTokens) {
         ObjectNode body = json.createObjectNode();
         body.put("model", request.model()).put("max_tokens", maxTokens);
+        Effort effort = request.effort();
+        if (effort != null) {
+            body.putObject("output_config").put("effort", effort.name().toLowerCase(Locale.ROOT));
+        }
         if (!request.system().isEmpty()) {
             ArrayNode system = body.putArray("system");
             for (SystemBlock block : request.system()) {

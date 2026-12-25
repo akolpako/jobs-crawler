@@ -15,7 +15,6 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceModel;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
@@ -29,12 +28,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,13 +78,7 @@ abstract class CvAdviceHarness {
                                 settings,
                                 keys,
                                 tablesOf,
-                                new ModelKeyService(
-                                        keys,
-                                        new ModelSettingsService(
-                                                settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                                        catalog,
-                                        new UnknownModelsLine(tablesOf),
-                                        clock)),
+                                new ModelKeyService(keys, settings, catalog, new UnknownModelsLine(tablesOf), clock)),
                         modelOf,
                         new CvGuides(),
                         new CvChecks(SECTIONS)),

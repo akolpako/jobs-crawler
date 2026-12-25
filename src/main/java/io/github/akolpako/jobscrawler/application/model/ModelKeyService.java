@@ -1,14 +1,16 @@
 package io.github.akolpako.jobscrawler.application.model;
 
-import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
@@ -33,14 +35,14 @@ public class ModelKeyService implements ManageModelKeyUseCase {
     private static final Logger log = LoggerFactory.getLogger(ModelKeyService.class);
 
     private final ModelKeyRepository keys;
-    private final ConfigureModelUseCase settings;
+    private final ModelSettingsRepository settings;
     private final ModelCatalog catalog;
     private final UnknownModelsLine unknownModels;
     private final Clock clock;
 
     public ModelKeyService(
             ModelKeyRepository keys,
-            ConfigureModelUseCase settings,
+            ModelSettingsRepository settings,
             ModelCatalog catalog,
             UnknownModelsLine unknownModels,
             Clock clock) {
@@ -53,7 +55,7 @@ public class ModelKeyService implements ManageModelKeyUseCase {
 
     @Override
     public ProviderKind provider() {
-        return settings.settings().provider();
+        return settings.find().orElse(AiSettings.UNSAVED).provider();
     }
 
     @Override
@@ -67,12 +69,25 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         Answer answer = askAboutNewKey(provider, key);
         Instant now = clock.instant();
         KeyCheck check = new KeyCheck(now, answer.outcome());
+        keepPlan();
         return KeySummary.of(OptimisticRetry.call(() -> keys.save(ModelKey.replacing(
                         provider,
                         key,
                         now,
                         keys.find(provider).map(ModelKey::version).orElse(null))
                 .checked(check, answer.models()))));
+    }
+
+    // The server works with this plan while none is saved; from the first key on it is one the user has.
+    private void keepPlan() {
+        if (settings.find().isPresent()) {
+            return;
+        }
+        try {
+            settings.save(AiSettings.UNSAVED);
+        } catch (ConcurrentUpdateException e) {
+            log.debug("The plan was saved meanwhile", e);
+        }
     }
 
     // Someone waits at the form, so the provider is asked quickly; only its refusal keeps the key out of the store.

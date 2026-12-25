@@ -4,8 +4,10 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepositoryContract;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.StageWorker;
+import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,33 +27,40 @@ class MongoModelSettingsRepositoryTest extends ModelSettingsRepositoryContract {
     }
 
     @Test
-    void save_auto_storesFlatFieldsWithoutModels() {
-        repository.save(ModelSettingsFixture.create()
+    void save_preset_storesTheTierOfEachTask() {
+        repository.save(AiSettingsFixture.create()
                 .withTier(ModelTier.ECONOMY)
                 .withLimits(20, "0.5")
                 .build());
 
         documents
                 .assertThat("model_settings", "model")
-                .hasField("provider", "anthropic")
-                .hasField("mode", "auto")
-                .hasField("tier", "economy")
+                .hasField("tasks.rating", new Document("choice", "preset").append("tier", "economy"))
+                .hasField("tasks.company_briefs", new Document("choice", "off"))
+                .hasField("evaluate", "api")
+                .hasField("prepare", "api")
                 .hasField("limits.vacanciesPerStage", 20)
                 .hasField("limits.costUsd", Decimal128.parse("0.50"))
-                .hasNoFields("smallModel", "largeModel");
+                .hasNoFields("provider", "mode", "tier", "smallModel", "largeModel", "briefs", "translate", "cvAdvice");
     }
 
     @Test
-    void save_manual_storesModelsWithoutTier() {
-        repository.save(ModelSettingsFixture.create()
-                .withModels("claude-haiku-5-5", "claude-sonnet-5-5")
+    void save_differentPerTask_storesTheModelAndTheEffortOfEach() {
+        repository.save(AiSettingsFixture.differentPerTask()
+                .withWorkers(StageWorker.AGENT, StageWorker.API)
                 .build());
 
         documents
                 .assertThat("model_settings", "model")
-                .hasField("mode", "manual")
-                .hasField("smallModel", "claude-haiku-5-5")
-                .hasField("largeModel", "claude-sonnet-5-5")
-                .hasNoFields("tier");
+                .hasField("tasks.card_check", new Document("choice", "preset").append("tier", "economy"))
+                .hasField("tasks.hard_rules", fixed("claude-haiku-5-5").append("effort", "low"))
+                .hasField("tasks.translation", fixed("claude-haiku-4-5-20251001"))
+                .hasField("tasks.cv_review", fixed("claude-opus-5-5").append("effort", "xhigh"))
+                .hasField("evaluate", "agent")
+                .hasField("prepare", "api");
+    }
+
+    private static Document fixed(String model) {
+        return new Document("choice", "fixed").append("provider", "anthropic").append("model", model);
     }
 }

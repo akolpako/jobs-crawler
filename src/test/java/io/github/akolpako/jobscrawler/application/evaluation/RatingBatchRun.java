@@ -55,7 +55,7 @@ final class RatingBatchRun {
                                 scope,
                                 new RatingFollowUps(
                                         new BuiltInBriefs(meter, steps, null, false),
-                                        new BuiltInTranslations(meter, steps, target, false)))
+                                        new BuiltInTranslations(meter, steps, null)))
                         .run());
         List<RatingOutcome> outcomes = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {

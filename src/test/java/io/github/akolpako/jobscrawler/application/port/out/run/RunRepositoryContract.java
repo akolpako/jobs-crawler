@@ -14,7 +14,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
@@ -67,7 +66,7 @@ public abstract class RunRepositoryContract {
     void update_builtInRunEnded_isFoundWithAllFields() {
         Run run = repository()
                 .insert(RunFixture.builtIn()
-                        .withChoice(new ModelChoice.Manual("claude-haiku-5-5", "claude-sonnet-5-5"))
+                        .withoutTier()
                         .withLimits(20, "1.50")
                         .startedAt(STARTED_AT)
                         .build());

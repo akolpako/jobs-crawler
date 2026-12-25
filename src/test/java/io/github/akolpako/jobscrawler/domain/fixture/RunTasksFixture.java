@@ -20,6 +20,7 @@ public final class RunTasksFixture {
             AiTask.HARD_RULES, AiTask.REJECTION_CHECK, AiTask.RATING, AiTask.COMPANY_BRIEFS, AiTask.TRANSLATION);
 
     private final Map<AiTask, RunTask> tasks = new EnumMap<>(AiTask.class);
+    private boolean efforts = true;
 
     private RunTasksFixture() {
         withFilter(ModelTableFixture.HAIKU);
@@ -41,17 +42,17 @@ public final class RunTasksFixture {
     }
 
     public RunTasksFixture with(AiTask task, String model) {
-        return with(new RunTask.Chosen(task, anthropic(model), null));
+        return with(new RunTask.Chosen(task, anthropic(model), ModelTableFixture.effortOf(model), null));
     }
 
     /** A model that stands in for {@code insteadOf}, the first of the tier's list. */
     public RunTasksFixture with(AiTask task, String model, String insteadOf) {
-        return with(new RunTask.Chosen(task, anthropic(model), insteadOf));
+        return with(new RunTask.Chosen(task, anthropic(model), ModelTableFixture.effortOf(model), insteadOf));
     }
 
     /** A model that stands in for another one, which records of older versions do not name. */
     public RunTasksFixture withFallback(AiTask task, String model) {
-        return with(new RunTask.Chosen(task, anthropic(model), null, true));
+        return with(new RunTask.Chosen(task, anthropic(model), ModelTableFixture.effortOf(model), null, true));
     }
 
     public RunTasksFixture withProblem(AiTask task, TaskProblem problem) {
@@ -63,7 +64,25 @@ public final class RunTasksFixture {
         return this;
     }
 
+    /** As a record tells it that was stored before runs named the effort. */
+    public RunTasksFixture withoutEfforts() {
+        efforts = false;
+        return this;
+    }
+
     public List<RunTask> build() {
-        return ORDER.stream().filter(tasks::containsKey).map(tasks::get).toList();
+        return ORDER.stream()
+                .filter(tasks::containsKey)
+                .map(tasks::get)
+                .map(task -> efforts ? task : withoutEffort(task))
+                .toList();
+    }
+
+    private static RunTask withoutEffort(RunTask task) {
+        return switch (task) {
+            case RunTask.Chosen chosen ->
+                new RunTask.Chosen(chosen.task(), chosen.model(), null, chosen.insteadOf(), chosen.fallback());
+            case RunTask.Blocked blocked -> blocked;
+        };
     }
 }

@@ -134,14 +134,14 @@ class ArchitectureTest {
             .resideInAPackage(APPLICATION)
             .and()
             .doNotHaveFullyQualifiedName(TaskModels.class.getName())
+            .and()
+            .doNotHaveSimpleName("PairSettings")
             .should()
             .callMethod(ModelTable.class, "tier", ModelTier.class)
             .orShould()
             .callMethod(ModelChoice.Manual.class, "smallModel")
             .orShould()
             .callMethod(ModelChoice.Manual.class, "largeModel")
-            .orShould()
-            .callMethod(ModelTier.class, "stepUp")
             .because("the model of a task comes from TaskModels; see docs/architecture.md");
 
     @ArchTest

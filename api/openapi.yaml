@@ -1073,6 +1073,83 @@ paths:
           description: A fault of the server
       tags:
       - model-key-controller
+  /api/model/options:
+    get:
+      operationId: modelOptionsGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelOptionsBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-options-controller
+  /api/model/plan:
+    get:
+      operationId: modelPlanGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelPlanBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-plan-controller
+    put:
+      operationId: modelPlanPut
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelPlanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelPlanBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-plan-controller
   /api/model/settings:
     get:
       operationId: modelSettingsGet
@@ -2718,6 +2795,12 @@ components:
       - running
       - done
       - failed
+    AiStage:
+      type: string
+      enum:
+      - collect
+      - evaluate
+      - prepare
     AiTask:
       type: string
       enum:
@@ -3510,6 +3593,10 @@ components:
         deferred:
           type: integer
           format: int32
+        effort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
         judged:
           type: integer
           format: int32
@@ -3538,6 +3625,7 @@ components:
       required:
       - costUsd
       - deferred
+      - effort
       - judged
       - model
       - outcome
@@ -3580,6 +3668,13 @@ components:
       - add
       - remove
       - update
+    ChoiceKind:
+      type: string
+      enum:
+      - unset
+      - "off"
+      - preset
+      - fixed
     ChoosableModelBody:
       type: object
       properties:
@@ -4140,6 +4235,10 @@ components:
           - "null"
         cvId:
           type: string
+        effort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
         kind:
           $ref: "#/components/schemas/CvAdviceRunKind"
         mode:
@@ -4171,6 +4270,7 @@ components:
       required:
       - costUsd
       - cvId
+      - effort
       - kind
       - mode
       - model
@@ -4910,6 +5010,16 @@ components:
       - role
       - sources
       - status
+    Effort:
+      type: string
+      enum:
+      - none
+      - minimal
+      - low
+      - medium
+      - high
+      - xhigh
+      - max
     EmployerRatingBody:
       type: object
       properties:
@@ -5818,6 +5928,112 @@ components:
       enum:
       - auto
       - manual
+    ModelOptionBody:
+      type: object
+      properties:
+        costs:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskCostBody"
+        defaultEffort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
+        efforts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Effort"
+        id:
+          type: string
+        name:
+          type: string
+        priced:
+          type: boolean
+        webSearch:
+          type:
+          - boolean
+          - "null"
+      required:
+      - costs
+      - defaultEffort
+      - efforts
+      - id
+      - name
+      - priced
+      - webSearch
+    ModelOptionsBody:
+      type: object
+      properties:
+        presets:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresetOptionBody"
+        pricesAsOf:
+          type: string
+          format: date
+        providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderOptionBody"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskOptionBody"
+      required:
+      - presets
+      - pricesAsOf
+      - providers
+      - tasks
+    ModelPlanBody:
+      type: object
+      properties:
+        evaluate:
+          $ref: "#/components/schemas/StageWorker"
+        limits:
+          $ref: "#/components/schemas/ModelLimitsBody"
+        prepare:
+          $ref: "#/components/schemas/StageWorker"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskChoiceBody"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - evaluate
+      - limits
+      - prepare
+      - tasks
+      - version
+    ModelPlanRequest:
+      type: object
+      properties:
+        evaluate:
+          oneOf:
+          - $ref: "#/components/schemas/StageWorker"
+          - type: "null"
+        limits:
+          oneOf:
+          - $ref: "#/components/schemas/ModelLimitsRequest"
+          - type: "null"
+        prepare:
+          oneOf:
+          - $ref: "#/components/schemas/StageWorker"
+          - type: "null"
+        tasks:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/TaskChoiceRequest"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
     ModelSettingsBody:
       type: object
       properties:
@@ -6484,6 +6700,33 @@ components:
       - running
       - waitingForAgent
       - waitingForUser
+    PresetModelBody:
+      type: object
+      properties:
+        insteadOf:
+          type:
+          - string
+          - "null"
+        model:
+          type: string
+        task:
+          $ref: "#/components/schemas/AiTask"
+      required:
+      - insteadOf
+      - model
+      - task
+    PresetOptionBody:
+      type: object
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresetModelBody"
+        tier:
+          $ref: "#/components/schemas/ModelTier"
+      required:
+      - tasks
+      - tier
     ProblemDetail:
       type: object
       additionalProperties: true
@@ -6554,6 +6797,40 @@ components:
       type: string
       enum:
       - anthropic
+    ProviderOptionBody:
+      type: object
+      properties:
+        checkOutcome:
+          oneOf:
+          - $ref: "#/components/schemas/KeyCheckOutcome"
+          - type: "null"
+        hint:
+          type:
+          - string
+          - "null"
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelOptionBody"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        savedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        set:
+          type: boolean
+        webSearch:
+          type: boolean
+      required:
+      - checkOutcome
+      - hint
+      - models
+      - provider
+      - savedAt
+      - set
+      - webSearch
     RatingBody:
       type: object
       properties:
@@ -7535,6 +7812,10 @@ components:
     RunTaskBody:
       type: object
       properties:
+        effort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
         fallback:
           type: boolean
         insteadOf:
@@ -7556,6 +7837,7 @@ components:
         task:
           $ref: "#/components/schemas/AiTask"
       required:
+      - effort
       - fallback
       - insteadOf
       - model
@@ -7633,6 +7915,19 @@ components:
           type:
           - string
           - "null"
+    SentData:
+      type: string
+      enum:
+      - cards
+      - hard_rules
+      - notes
+      - vacancy_texts
+      - criteria
+      - rejected_vacancies
+      - companies
+      - briefs
+      - cv_text
+      - cv_findings
     SettingsBody:
       type: object
       properties:
@@ -8045,6 +8340,11 @@ components:
       - example
       - spelling
       - vacancies
+    StageWorker:
+      type: string
+      enum:
+      - api
+      - agent
     StatsFunnelBody:
       type: object
       properties:
@@ -8225,11 +8525,101 @@ components:
       - model_unavailable
       - interrupted
       - fault
+    TaskChoiceBody:
+      type: object
+      properties:
+        choice:
+          $ref: "#/components/schemas/ChoiceKind"
+        effort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
+        model:
+          type:
+          - string
+          - "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
+        task:
+          $ref: "#/components/schemas/AiTask"
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+      required:
+      - choice
+      - effort
+      - model
+      - provider
+      - task
+      - tier
+    TaskChoiceRequest:
+      type: object
+      properties:
+        choice:
+          oneOf:
+          - $ref: "#/components/schemas/ChoiceKind"
+          - type: "null"
+        effort:
+          oneOf:
+          - $ref: "#/components/schemas/Effort"
+          - type: "null"
+        model:
+          type:
+          - string
+          - "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
+        task:
+          oneOf:
+          - $ref: "#/components/schemas/AiTask"
+          - type: "null"
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+    TaskCostBody:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/AiTask"
+        usd:
+          type: number
+      required:
+      - task
+      - usd
+    TaskOptionBody:
+      type: object
+      properties:
+        mayBeOff:
+          type: boolean
+        needsWebSearch:
+          type: boolean
+        sends:
+          type: array
+          items:
+            $ref: "#/components/schemas/SentData"
+        stage:
+          $ref: "#/components/schemas/AiStage"
+        task:
+          $ref: "#/components/schemas/AiTask"
+      required:
+      - mayBeOff
+      - needsWebSearch
+      - sends
+      - stage
+      - task
     TaskProblem:
       type: string
       enum:
+      - no_choice
       - model_unavailable
       - no_web_search
+      - price_unknown
     TextChunkKind:
       type: string
       enum:

@@ -1,7 +1,8 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -15,8 +16,10 @@ import org.jspecify.annotations.Nullable;
  * used, what that cost and why it ended.
  *
  * @param vacancyId     exactly for {@link Kind#VACANCY}
- * @param choice        the choice of the AI settings at the start
- * @param model         the large model of the choice; {@code null} until the call chose it, and when it found none
+ * @param tier          the tier every task was on at the start; {@code null} when the user chose for some of them
+ * @param model         {@code null} until the call chose it, and when it found none
+ * @param effort        {@code null} without a model, when the server knows no levels of it, and in records written
+ *                      before runs kept it
  * @param modelFallback whether the tier gave another model than the first of its list
  * @param usage         by model, in the order of first use
  * @param stopReason    {@code null} while the call goes
@@ -26,8 +29,9 @@ public record CvAdviceRun(
         @Nullable String vacancyId,
         String cvId,
         ProviderKind provider,
-        ModelChoice choice,
+        @Nullable ModelTier tier,
         @Nullable String model,
+        @Nullable Effort effort,
         boolean modelFallback,
         List<ModelUsage> usage,
         @Nullable StopReason stopReason) {
@@ -44,7 +48,6 @@ public record CvAdviceRun(
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(cvId, "cvId");
         Objects.requireNonNull(provider, "provider");
-        Objects.requireNonNull(choice, "choice");
         usage = List.copyOf(usage);
         if ((kind == Kind.VACANCY) != (vacancyId != null)) {
             throw new IllegalArgumentException(
@@ -53,13 +56,14 @@ public record CvAdviceRun(
     }
 
     public static CvAdviceRun started(
-            @Nullable String vacancyId, String cvId, ProviderKind provider, ModelChoice choice) {
+            @Nullable String vacancyId, String cvId, ProviderKind provider, @Nullable ModelTier tier) {
         return new CvAdviceRun(
                 vacancyId == null ? Kind.GENERAL : Kind.VACANCY,
                 vacancyId,
                 cvId,
                 provider,
-                choice,
+                tier,
+                null,
                 null,
                 false,
                 List.of(),
@@ -82,20 +86,30 @@ public record CvAdviceRun(
     }
 
     /** @throws IllegalStateException when the model is chosen already */
-    CvAdviceRun withModel(String chosen, boolean fallback) {
+    CvAdviceRun withModel(String chosen, @Nullable Effort level, boolean fallback) {
         if (model != null) {
             throw new IllegalStateException("The model of a call is chosen once");
         }
         return new CvAdviceRun(
-                kind, vacancyId, cvId, provider, choice, Objects.requireNonNull(chosen), fallback, usage, stopReason);
+                kind,
+                vacancyId,
+                cvId,
+                provider,
+                tier,
+                Objects.requireNonNull(chosen),
+                level,
+                fallback,
+                usage,
+                stopReason);
     }
 
     CvAdviceRun used(ModelRef used, TokenUsage tokens, @Nullable BigDecimal cost) {
         List<ModelUsage> changed = ModelUsage.add(usage, used, tokens, cost);
-        return new CvAdviceRun(kind, vacancyId, cvId, provider, choice, model, modelFallback, changed, stopReason);
+        return new CvAdviceRun(
+                kind, vacancyId, cvId, provider, tier, model, effort, modelFallback, changed, stopReason);
     }
 
     CvAdviceRun ended(StopReason reason) {
-        return new CvAdviceRun(kind, vacancyId, cvId, provider, choice, model, modelFallback, usage, reason);
+        return new CvAdviceRun(kind, vacancyId, cvId, provider, tier, model, effort, modelFallback, usage, reason);
     }
 }

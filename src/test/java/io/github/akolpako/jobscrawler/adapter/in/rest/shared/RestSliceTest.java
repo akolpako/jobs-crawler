@@ -28,7 +28,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCrite
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.QueryModelCallsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
@@ -98,6 +100,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ReviewUseCase.class,
             ManageRuleProposalsUseCase.class,
             ConfigureModelUseCase.class,
+            ConfigurePlanUseCase.class,
+            ModelOptionsQuery.class,
             ModelUsageQuery.class,
             ManageModelKeyUseCase.class,
             ManageCriteriaUseCase.class,
@@ -133,7 +137,9 @@ public @interface RestSliceTest {
         ModelChoicesService choices(FakeModelKeyRepository keys) {
             return new ModelChoicesService(
                     new ModelSettingsService(
-                            new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            new FakeModelSettingsRepository(),
+                            new PreferenceTables(Set.of(ProviderKind.ANTHROPIC)),
+                            new FakeModelTables(ModelTableFixture.create().build())),
                     keys,
                     new FakeModelTables(ModelTableFixture.create().build()));
         }

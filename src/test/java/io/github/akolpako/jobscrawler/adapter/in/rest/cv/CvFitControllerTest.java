@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.domain.cv.CvKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.KeywordSource;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.util.List;
@@ -60,7 +61,7 @@ class CvFitControllerTest {
 
     @BeforeEach
     void noCallPossible() {
-        given(advice.availability(null))
+        given(advice.availability(AiTask.CV_FIT, null))
                 .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.KEY_MISSING, null));
     }
 

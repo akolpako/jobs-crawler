@@ -31,7 +31,9 @@ class ModelChoicesServiceTest {
     private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
     private final ModelChoicesService service = new ModelChoicesService(
             new ModelSettingsService(
-                    new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                    new FakeModelSettingsRepository(),
+                    new PreferenceTables(Set.of(ProviderKind.ANTHROPIC)),
+                    new FakeModelTables(ModelTableFixture.create().build())),
             keys,
             new FakeModelTables(ModelTableFixture.create().build()));
 

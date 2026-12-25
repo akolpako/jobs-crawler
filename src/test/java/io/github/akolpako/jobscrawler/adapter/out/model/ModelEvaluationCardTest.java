@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -40,6 +41,7 @@ class ModelEvaluationCardTest {
             ProviderKind.ANTHROPIC,
             ModelKeyFixture.create().build().key(),
             ModelTableFixture.HAIKU,
+            Effort.LOW,
             true,
             false,
             CallCancel.NEVER);

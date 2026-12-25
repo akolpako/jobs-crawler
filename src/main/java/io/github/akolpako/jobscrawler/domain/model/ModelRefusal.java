@@ -15,7 +15,14 @@ public enum ModelRefusal implements MessageKey {
     KEY_REJECTED,
     PROVIDER_UNREACHABLE,
     PRICE_UNKNOWN,
-    USAGE_DAYS;
+    USAGE_DAYS,
+    TASK_NOT_OPTIONAL,
+    TASK_CHOICE_INVALID,
+    TASK_MODEL_NAME,
+    TASK_MODEL_UNAVAILABLE,
+    PROVIDER_MISSING,
+    NO_WEB_SEARCH,
+    EFFORT_UNSUPPORTED;
 
     @Override
     public String key() {

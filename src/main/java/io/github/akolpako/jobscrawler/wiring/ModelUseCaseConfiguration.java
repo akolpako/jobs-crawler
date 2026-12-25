@@ -3,10 +3,13 @@ package io.github.akolpako.jobscrawler.wiring;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelOptionsService;
+import io.github.akolpako.jobscrawler.application.model.ModelPlanService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.ModelUsageService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
@@ -33,14 +36,26 @@ class ModelUseCaseConfiguration {
     }
 
     @Bean
-    ModelSettingsService modelSettingsService(ModelSettingsRepository settings, PreferenceTables tables) {
-        return new ModelSettingsService(settings, tables);
+    ModelSettingsService modelSettingsService(
+            ModelSettingsRepository settings, PreferenceTables tiers, ModelTables tables) {
+        return new ModelSettingsService(settings, tiers, tables);
+    }
+
+    @Bean
+    ModelPlanService modelPlanService(
+            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
+        return new ModelPlanService(settings, keys, tables, providers);
+    }
+
+    @Bean
+    ModelOptionsService modelOptionsService(ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
+        return new ModelOptionsService(keys, tables, providers);
     }
 
     @Bean
     ModelKeyService modelKeyService(
             ModelKeyRepository keys,
-            ConfigureModelUseCase settings,
+            ModelSettingsRepository settings,
             ModelCatalog catalog,
             ModelTables tables,
             Clock clock) {

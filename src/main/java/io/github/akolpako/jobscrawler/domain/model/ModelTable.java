@@ -53,9 +53,9 @@ public record ModelTable(
         return find(model).map(known -> costOf(known, used));
     }
 
-    /** The ids of one tier; empty lists for a tier the table does not fill. */
+    /** The ids of one tier; none for a tier the table does not fill. */
     public TierModels tier(ModelTier tier) {
-        return tiers.getOrDefault(tier, new TierModels(List.of(), List.of()));
+        return tiers.getOrDefault(tier, TierModels.NONE);
     }
 
     /**

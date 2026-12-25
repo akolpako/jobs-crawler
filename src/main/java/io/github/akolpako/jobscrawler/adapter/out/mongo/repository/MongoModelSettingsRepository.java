@@ -4,7 +4,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -20,13 +20,13 @@ public class MongoModelSettingsRepository implements ModelSettingsRepository {
     }
 
     @Override
-    public Optional<ModelSettings> find() {
+    public Optional<AiSettings> find() {
         return Optional.ofNullable(mongo.findById(ModelSettingsDocument.ID, ModelSettingsDocument.class))
                 .map(ModelSettingsDocument::toDomain);
     }
 
     @Override
-    public ModelSettings save(ModelSettings settings) {
+    public AiSettings save(AiSettings settings) {
         try {
             return Versioned.replace(
                             mongo, ModelSettingsDocument.from(settings), StoreRefusal.MODEL_SETTINGS_CHANGED.with())

@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The translations of the vacancies a rating batch rated, one call each, saved as the agent saves
@@ -27,16 +28,14 @@ final class BuiltInTranslations {
 
     private final RunMeter meter;
     private final BuiltInSteps steps;
-    private final ModelTarget target;
-    private final boolean wanted;
+    private final @Nullable ModelTarget target;
     private final AtomicBoolean outOfMoney = new AtomicBoolean();
 
-    /** @param wanted whether the user wants the texts translated; without, no call is made */
-    BuiltInTranslations(RunMeter meter, BuiltInSteps steps, ModelTarget target, boolean wanted) {
+    /** @param target {@code null} when no text is to be translated: then no call is made */
+    BuiltInTranslations(RunMeter meter, BuiltInSteps steps, @Nullable ModelTarget target) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
-        this.wanted = wanted;
     }
 
     /**
@@ -47,7 +46,8 @@ final class BuiltInTranslations {
      * @throws ProviderException when the provider gave no answer for another reason than a text too large
      */
     void translate(List<Vacancy> accepted) {
-        if (!wanted) {
+        ModelTarget model = target;
+        if (model == null) {
             return;
         }
         MainLanguage language = steps.language();
@@ -60,11 +60,11 @@ final class BuiltInTranslations {
             if (meter.beforeCall().isPresent()) {
                 break;
             }
-            if (meter.affordable(target.ref(), CostProfile::translation, 1) == 0) {
+            if (meter.affordable(model.ref(), CostProfile::translation, 1) == 0) {
                 outOfMoney.set(true);
                 break;
             }
-            translated += translated(StageBatches.idOf(vacancy), text, language) ? 1 : 0;
+            translated += translated(model, StageBatches.idOf(vacancy), text, language) ? 1 : 0;
         }
         int done = translated;
         if (done > 0) {
@@ -77,11 +77,11 @@ final class BuiltInTranslations {
         return outOfMoney.get();
     }
 
-    private boolean translated(String vacancyId, String text, MainLanguage language) {
+    private boolean translated(ModelTarget model, String vacancyId, String text, MainLanguage language) {
         TranslationReply reply;
         try {
             reply = steps.model()
-                    .translate(new TranslationCall(target, steps.guides().part(GuidePart.TRANSLATION), language, text));
+                    .translate(new TranslationCall(model, steps.guides().part(GuidePart.TRANSLATION), language, text));
         } catch (ProviderException e) {
             if (e.failure() != ProviderFailure.TOO_LARGE) {
                 throw e;
@@ -89,7 +89,7 @@ final class BuiltInTranslations {
             noted(vacancyId, String.valueOf(e.getMessage()));
             return false;
         }
-        meter.used(target, reply.usage());
+        meter.used(model, reply.usage());
         return switch (reply) {
             case TranslationReply.Translated given -> saved(vacancyId, given, language);
             case TranslationReply.NotTranslated notTranslated -> {

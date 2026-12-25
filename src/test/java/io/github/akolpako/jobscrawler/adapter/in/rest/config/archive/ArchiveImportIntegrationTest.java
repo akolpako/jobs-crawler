@@ -21,18 +21,18 @@ import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.Place;
@@ -238,7 +238,7 @@ class ArchiveImportIntegrationTest {
         mvc.post().uri("/api/import").contentType(ZIP).content(archive).exchange();
 
         assertThat(mongo.findById(vacancy.id(), Document.class, "vacancies")).containsEntry("placeKey", "bern");
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 16);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 17);
     }
 
     @Test
@@ -281,7 +281,7 @@ class ArchiveImportIntegrationTest {
 
         assertThat(mongo.findById(application.id(), Document.class, "applications"))
                 .containsEntry("version", 0L);
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 16);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 17);
     }
 
     @Test
@@ -386,7 +386,7 @@ class ArchiveImportIntegrationTest {
                 .exchange()
                 .getResponse()
                 .getContentAsByteArray();
-        ModelSettings stored = storeModelSettingsAndKey();
+        AiSettings stored = storeModelSettingsAndKey();
 
         assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
                 .hasStatusOk();
@@ -398,9 +398,35 @@ class ArchiveImportIntegrationTest {
                 .isEqualTo(ModelKeyFixture.KEY);
     }
 
-    private ModelSettings storeModelSettingsAndKey() {
+    @Test
+    void importArchive_fullOfSchema13OverAKeyJustEntered_givesItsUserNoPlan() throws IOException {
         modelKeys.save(ModelKeyFixture.create().build());
-        return modelSettings.save(ModelSettingsFixture.create()
+        byte[] archive = ofSchema13(exportFull());
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        assertThat(modelSettings.find()).isEmpty();
+        assertThat(modelKeys.find(ProviderKind.ANTHROPIC))
+                .contains(ModelKeyFixture.create().withVersion(0L).build());
+    }
+
+    @Test
+    void importArchive_fullOfSchema13OverAPlan_keepsIt() throws IOException {
+        modelKeys.save(ModelKeyFixture.create().build());
+        AiSettings plan =
+                modelSettings.save(AiSettingsFixture.differentPerTask().build());
+        byte[] archive = ofSchema13(exportFull());
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        assertThat(modelSettings.find()).contains(plan);
+    }
+
+    private AiSettings storeModelSettingsAndKey() {
+        modelKeys.save(ModelKeyFixture.create().build());
+        return modelSettings.save(AiSettingsFixture.create()
                 .withModels("claude-haiku-5-5", "claude-opus-5-5")
                 .build());
     }
@@ -427,7 +453,7 @@ class ArchiveImportIntegrationTest {
         files.put(
                 MANIFEST,
                 files.get(MANIFEST)
-                        .replace("\"schemaVersion\": 16", "\"schemaVersion\": 4")
+                        .replace("\"schemaVersion\": 17", "\"schemaVersion\": 4")
                         .replace("\"settings\": 1", "\"settings\": 0"));
         return ZipFiles.zip(files);
     }
@@ -463,13 +489,13 @@ class ArchiveImportIntegrationTest {
                 application.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 8"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 17", "\"schemaVersion\": 8"));
         return ZipFiles.zip(files);
     }
 
     private static byte[] ofSchema13(byte[] archive) throws IOException {
         SequencedMap<String, String> files = ZipFiles.unzip(archive);
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 13"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 17", "\"schemaVersion\": 13"));
         return ZipFiles.zip(files);
     }
 
@@ -482,7 +508,7 @@ class ArchiveImportIntegrationTest {
                 vacancy.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 16", "\"schemaVersion\": 4"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 17", "\"schemaVersion\": 4"));
         return ZipFiles.zip(files);
     }
 }

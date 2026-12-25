@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorre
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RecordedCall;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -38,6 +39,7 @@ public record ModelCallDocument(
         long durationMs,
         String provider,
         String model,
+        @Nullable String effort,
         TokensDocument tokens,
         @Nullable Decimal128 costUsd,
         @Nullable String stopReason,
@@ -74,6 +76,7 @@ public record ModelCallDocument(
                 call.duration().toMillis(),
                 Keys.of(call.provider()),
                 call.model(),
+                Keys.ofNullable(call.effort()),
                 TokensDocument.from(call.usage()),
                 cost == null ? null : new Decimal128(cost),
                 call.stopReason(),
@@ -113,6 +116,7 @@ public record ModelCallDocument(
                 Duration.ofMillis(durationMs),
                 Keys.parse(ProviderKind.class, provider),
                 model,
+                Keys.parseNullable(Effort.class, effort),
                 tokens.toUsage(),
                 cost == null ? null : cost.bigDecimalValue(),
                 stopReason,

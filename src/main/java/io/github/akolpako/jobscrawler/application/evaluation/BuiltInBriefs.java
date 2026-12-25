@@ -46,8 +46,8 @@ final class BuiltInBriefs {
     private boolean outOfMoney;
 
     /**
-     * @param target the model of the briefs; {@code null} when the provider or the model cannot search the web, so that every
-     *     needed brief is skipped
+     * @param target the model of the briefs; {@code null} when the provider or the model cannot search the web or the
+     *     model has no price to keep to the limit by money, so that every needed brief is skipped
      * @param wanted whether the user wants briefs; without, none is written and none counted as skipped
      */
     BuiltInBriefs(RunMeter meter, BuiltInSteps steps, @Nullable ModelTarget target, boolean wanted) {

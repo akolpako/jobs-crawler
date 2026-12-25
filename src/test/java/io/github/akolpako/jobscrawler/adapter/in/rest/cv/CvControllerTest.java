@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -95,8 +96,8 @@ class CvControllerTest {
     @BeforeEach
     void adviceDoneAndPossible() {
         given(advice.reviewed()).willReturn(Optional.of(new ReviewedCv(STORED, DONE)));
-        given(advice.availability(STORED)).willReturn(new AdviceAvailability(null, ESTIMATE));
-        given(advice.availability(null))
+        given(advice.availability(AiTask.CV_REVIEW, STORED)).willReturn(new AdviceAvailability(null, ESTIMATE));
+        given(advice.availability(AiTask.CV_REVIEW, null))
                 .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.NO_TEXT, ESTIMATE));
     }
 

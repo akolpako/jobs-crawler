@@ -15,21 +15,22 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreacha
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,11 +48,29 @@ class ModelKeyServiceTest {
 
     private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
     private final FakeModelCatalog catalog = new FakeModelCatalog();
+    private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
     private final ModelKeyService service = serviceOf(keys, catalog);
 
     @Test
     void key_none_isEmpty() {
         assertThat(service.key()).isEmpty();
+    }
+
+    @Test
+    void saveKey_noPlanYet_keepsTheOneTheServerWorkedWith() {
+        service.saveKey(NEW_KEY);
+
+        assertThat(settings.find())
+                .contains(AiSettings.preset(ModelTier.BALANCED).withVersion(0L));
+    }
+
+    @Test
+    void saveKey_planSaved_leavesIt() {
+        AiSettings plan = settings.save(AiSettingsFixture.differentPerTask().build());
+
+        service.saveKey(NEW_KEY);
+
+        assertThat(settings.find()).contains(plan);
     }
 
     @Test
@@ -299,11 +318,10 @@ class ModelKeyServiceTest {
         }
     }
 
-    private static ModelKeyService serviceOf(ModelKeyRepository keys, ModelCatalog catalog) {
+    private ModelKeyService serviceOf(ModelKeyRepository keys, ModelCatalog catalog) {
         return new ModelKeyService(
                 keys,
-                new ModelSettingsService(
-                        new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                settings,
                 catalog,
                 new UnknownModelsLine(
                         new FakeModelTables(ModelTableFixture.create().build())),

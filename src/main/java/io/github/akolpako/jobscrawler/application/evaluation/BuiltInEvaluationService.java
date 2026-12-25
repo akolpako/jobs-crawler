@@ -14,12 +14,13 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVaca
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiStage;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -29,6 +30,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -61,7 +63,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     @Override
     public String start() {
-        ModelSettings settings = settings();
+        AiSettings settings = settings();
         ModelKey key = models.keys()
                 .find(settings.provider())
                 .orElseThrow(() -> new InvalidValueException(
@@ -78,8 +80,8 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
         try {
             journal.closeInterrupted();
             Run stored = journal.insert(
-                    Run.startBuiltIn(settings.provider(), settings.choice(), settings.limits(), journal.now()));
-            run = new BuiltInRun(stored, key.key(), new RunParts(models, steps, journal), held);
+                    Run.startBuiltIn(settings.provider(), settings.tier(), settings.limits(), journal.now()));
+            run = new BuiltInRun(stored, settings, key.key(), new RunParts(models, steps, journal), held);
         } catch (DuplicateRunException e) {
             held.release();
             throw new EvaluationRunningException(journal.runningIds());
@@ -143,7 +145,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     null,
                     null);
         }
-        ModelSettings settings = settings();
+        AiSettings settings = settings();
         Optional<String> unpriced = unpriced(settings);
         return new BuiltInStatus(
                 BuiltInStatus.State.IDLE,
@@ -242,7 +244,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                         .stream());
     }
 
-    private @Nullable Blocker blocker(ModelSettings settings, boolean unpriced, BooleanSupplier nothingWaits) {
+    private @Nullable Blocker blocker(AiSettings settings, boolean unpriced, BooleanSupplier nothingWaits) {
         if (models.keys().find(settings.provider()).isEmpty()) {
             return Blocker.KEY_MISSING;
         }
@@ -265,24 +267,22 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                 .orElse(0);
     }
 
-    private ModelSettings settings() {
-        return models.settings().find().orElse(ModelSettings.DEFAULT);
+    private AiSettings settings() {
+        return models.current();
     }
 
     /**
-     * A model chosen by hand the server has no price of, while the run has a limit by money: such a run could not
-     * keep to it. A tier picks only priced models.
+     * A model chosen by hand for any task of the run the server has no price of, while the run has a limit by money:
+     * one call without a price leaves the spend of the whole run unknown. A tier picks only priced models.
      */
-    private Optional<String> unpriced(ModelSettings settings) {
-        if (settings.limits().costUsd().signum() == 0) {
-            return Optional.empty();
-        }
+    private Optional<String> unpriced(AiSettings settings) {
         TaskModels tasks = models.tasks();
-        return Stream.of(AiTask.HARD_RULES, AiTask.RATING)
-                .map(task -> tasks.resolve(task, settings.provider(), settings.choice(), ModelLists.NOT_ASKED))
+        return Arrays.stream(AiTask.values())
+                .filter(task -> task.stage() == AiStage.EVALUATE)
+                .map(task -> tasks.resolve(task, settings, ModelLists.NOT_ASKED))
                 .filter(TaskModel.Ready.class::isInstance)
                 .map(found -> ((TaskModel.Ready) found).model())
-                .filter(model -> tasks.known(model).isEmpty())
+                .filter(model -> !tasks.keepsTo(settings.limits(), model))
                 .map(ModelRef::model)
                 .findFirst();
     }

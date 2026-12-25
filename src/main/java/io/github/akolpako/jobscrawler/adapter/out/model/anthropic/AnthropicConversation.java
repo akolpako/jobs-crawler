@@ -24,6 +24,9 @@ final class AnthropicConversation {
 
     static final int MAX_PAUSES = 3;
 
+    /** What a model with levels of effort writes at most; a request over it is refused. */
+    static final int LONGEST_ANSWER = 128_000;
+
     private static final Logger log = LoggerFactory.getLogger(AnthropicConversation.class);
 
     /** Comes with status 200 and may hold a call of the tool cut short, which is no answer. */
@@ -70,10 +73,11 @@ final class AnthropicConversation {
             messages.addObject().put("role", "assistant").set("content", content);
             return Optional.empty();
         }
-        if ("max_tokens".equals(stop) && !grown) {
+        int grownLimit = Math.min(maxTokens * 2, LONGEST_ANSWER);
+        if ("max_tokens".equals(stop) && !grown && grownLimit > maxTokens) {
             grown = true;
-            log.info("Answer of {} cut at {} tokens: asked again with {}", model, maxTokens, maxTokens * 2);
-            maxTokens *= 2;
+            log.info("Answer of {} cut at {} tokens: asked again with {}", model, maxTokens, grownLimit);
+            maxTokens = grownLimit;
             return Optional.empty();
         }
         if (SCHEMA_FAILED.equals(stop) && !repeated) {

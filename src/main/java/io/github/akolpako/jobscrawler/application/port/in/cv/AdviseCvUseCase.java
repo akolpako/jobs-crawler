@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.port.in.cv;
 
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.Optional;
@@ -52,5 +53,5 @@ public interface AdviseCvUseCase {
     Optional<CvFitView> fit(String vacancyId);
 
     /** Whether a call is possible now; a {@code null} CV, none uploaded, reads as no text. */
-    AdviceAvailability availability(@Nullable Cv cv);
+    AdviceAvailability availability(AiTask task, @Nullable Cv cv);
 }

@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -20,6 +21,6 @@ record CvResponse(@Nullable CvBody cv, CvAdviceBody advice) {
         return new CvResponse(
                 reviewed.map(read -> CvBody.from(read.cv(), checks.findings(read.cv()), read.review()))
                         .orElse(null),
-                CvAdviceBody.from(advice.availability(stored)));
+                CvAdviceBody.from(advice.availability(AiTask.CV_REVIEW, stored)));
     }
 }

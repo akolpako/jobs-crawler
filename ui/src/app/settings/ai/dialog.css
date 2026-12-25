@@ -28,7 +28,8 @@ h2 {
   line-height: 1.5;
 }
 .fine a {
-  color: var(--accent);
+  color: inherit;
+  text-decoration: underline;
 }
 .res {
   min-height: 21px;
@@ -50,4 +51,9 @@ h2 {
   .btn {
     min-height: 40px;
   }
+}
+code {
+  padding: 0;
+  border: 0;
+  background: none;
 }

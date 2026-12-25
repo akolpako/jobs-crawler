@@ -102,7 +102,7 @@ const COPIED_MS = 1200;
           </p>
         </li>
       </ol>
-      <p class="res">
+      <p class="fine">
         @if (lastUsed(); as at) {
           {{ w().connected(at) }}
         } @else {
@@ -110,7 +110,7 @@ const COPIED_MS = 1200;
         }
       </p>
       <div class="foot">
-        <button #closeButton type="button" class="btn" (click)="closed.emit()">
+        <button #closeButton type="button" class="btn primary" (click)="closed.emit()">
           {{ w().close }}
         </button>
       </div>

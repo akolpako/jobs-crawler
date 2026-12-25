@@ -43,6 +43,9 @@ import { I18n } from '../../i18n/i18n';
       color: var(--muted);
     }
     code {
+      padding: 0;
+      border: 0;
+      background: none;
       color: var(--text);
       font-family: var(--font-num);
     }

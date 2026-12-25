@@ -2,7 +2,7 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { ModelOptions, ProviderKind, ProviderOption } from '../../api/model';
 import { I18n } from '../../i18n/i18n';
 import { ProviderLogo } from '../../shared/provider-logo/provider-logo';
-import { Spider } from '../../shared/spider/spider';
+import { StagePicture } from '../../shared/stage-picture/stage-picture';
 import { Tip } from '../../shared/tip/tip';
 import { PlanDraft } from './plan-draft';
 import { sentTo } from './task-models';
@@ -10,7 +10,7 @@ import { sentTo } from './task-models';
 /** Who can do the work of the AI: a row for each provider the server knows, and one for `/jobs` in Claude Code. */
 @Component({
   selector: 'app-provider-list',
-  imports: [ProviderLogo, Spider, Tip],
+  imports: [ProviderLogo, StagePicture, Tip],
   template: `
     <ul [attr.aria-label]="w().providers">
       @for (row of rows(); track row.provider) {
@@ -40,7 +40,7 @@ import { sentTo } from './task-models';
         </li>
       }
       <li class="prov">
-        <span class="mark"><app-spider [thread]="0" /></span>
+        <span class="mark"><app-stage-picture key="collect" /></span>
         <b>{{ w().skill }}</b>
         <span class="about">
           @if (lastUsed(); as at) {
@@ -86,6 +86,10 @@ import { sentTo } from './task-models';
       border-radius: var(--r-m);
       --logo: 20px;
     }
+    .mark app-stage-picture {
+      width: 26px;
+      height: 26px;
+    }
     b {
       font-weight: 500;
     }
@@ -97,8 +101,10 @@ import { sentTo } from './task-models';
       font-size: var(--t-meta);
     }
     code {
+      padding: 0;
+      border: 0;
+      background: none;
       color: var(--text);
-      font-family: var(--font-num);
     }
     .bad {
       color: var(--red);

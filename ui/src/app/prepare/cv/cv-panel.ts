@@ -30,7 +30,7 @@ import { CvTextDialog } from './cv-text-dialog';
 import { fileSize } from '../../shared/file-size';
 import { findingLine } from './cv-view';
 
-/** How often the CV is read again while Claude reads it. */
+/** How often the CV is read again while the model reads it. */
 export const ADVICE_POLL_MS = 2000;
 
 /** The targets of the writes: the file, replaced or deleted, and the call for its recommendations. */

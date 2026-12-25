@@ -304,6 +304,27 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         }
 
         @Test
+        void availability_providerRemovedFromTheSettings_saysNoKey() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            settings.save(AiSettingsFixture.create().build().without(ProviderKind.ANTHROPIC));
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(List.of(service.availability(AiTask.CV_REVIEW, cv), service.availability(AiTask.CV_FIT, cv)))
+                    .containsOnly(new AdviceAvailability(
+                            AdviceAvailability.Blocker.KEY_MISSING, ProviderKind.ANTHROPIC, null));
+        }
+
+        @Test
+        void availability_keyStoredAgainAfterTheRemoval_saysAdviceIsOff() {
+            settings.save(AiSettingsFixture.create().build().without(ProviderKind.ANTHROPIC));
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(List.of(service.availability(AiTask.CV_REVIEW, cv), service.availability(AiTask.CV_FIT, cv)))
+                    .containsOnly(new AdviceAvailability(
+                            AdviceAvailability.Blocker.ADVICE_OFF, ProviderKind.ANTHROPIC, null));
+        }
+
+        @Test
         void startReview_evaluationByAgent_starts() {
             settings.save(AiSettingsFixture.create()
                     .withWorkers(StageWorker.AGENT, StageWorker.API)

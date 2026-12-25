@@ -291,9 +291,14 @@ public class CvAdviceService implements AdviseCvUseCase {
         return cv == null || !cv.hasText() ? Blocker.NO_TEXT : null;
     }
 
-    /** The model the settings give advice; for advice that is off, the one they give the rating. */
+    /**
+     * The model the settings give advice; for advice that is off, the one they give the rating, so that its price can
+     * be shown. A rating without a choice has none to give, and an optional task cannot take that over.
+     */
     private TaskModel given(AiSettings settings, AiTask task, ModelLists lists) {
-        AiSettings switchedOn = settings.isOff(task) ? settings.with(task, settings.choice(AiTask.RATING)) : settings;
+        TaskChoice rating = settings.choice(AiTask.RATING);
+        boolean borrows = settings.isOff(task) && !(rating instanceof TaskChoice.Unset);
+        AiSettings switchedOn = borrows ? settings.with(task, rating) : settings;
         return wiring.parts().models().tasks().resolve(task, switchedOn, lists);
     }
 

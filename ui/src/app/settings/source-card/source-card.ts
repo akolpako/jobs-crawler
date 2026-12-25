@@ -11,19 +11,18 @@ export interface CardMessage {
   readonly text: string;
 }
 
-/**
- * One source in Settings: a bordered card with the badge, the name and the switch "Collect", which alone says on or
- * off, in its head. The lists are projected into
- * the body; under it stands the switch of the card check, which needs a stored provider key. The limits go into
- * `[limits]` across the whole card, the summary into `[foot]`. While
- * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot
- * be switched on. The card keeps no draft: the page does.
- */
 /** `problem` says why the model checks no card; `null` when it can. */
 export interface CardCheckModel {
   readonly problem: string | null;
 }
 
+/**
+ * One source in Settings: a bordered card with the badge, the name and the switch "Collect", which alone says on or
+ * off, in its head. The lists are projected into the body; under it stands the switch of the card check, which says why
+ * when the model cannot check. The limits go into `[limits]` across the whole card, the summary into `[foot]`. While
+ * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot be
+ * switched on. The card keeps no draft: the page does.
+ */
 @Component({
   selector: 'app-source-card',
   imports: [SaveConflict, WriteControl, RouterLink],

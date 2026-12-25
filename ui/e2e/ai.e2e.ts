@@ -388,6 +388,11 @@ test.describe('Settings, AI', () => {
       expect((await fix.boundingBox())!.height).toBeGreaterThanOrEqual(width < 900 ? 40 : 1);
       await fix.click();
       await expect(dialog(page)).toHaveAccessibleName('Anthropic');
+
+      await dialog(page).locator('input').fill(KEY);
+      await page.getByRole('button', { name: 'Save key' }).click();
+      await expect(fix).toBeHidden();
+      await expect(page.getByRole('heading', { name: 'AI', exact: true })).toBeFocused();
     });
   }
 

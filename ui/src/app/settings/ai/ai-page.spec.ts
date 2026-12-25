@@ -536,13 +536,57 @@ describe('AiPage', () => {
       expect(why()).toBe('This Anthropic key opens none of the models the presets use.');
     });
 
-    it('has one button that opens the key of the provider', async () => {
+    const fix = () => element.querySelector<HTMLButtonElement>('.no-models button')!;
+    async function pressFix(): Promise<void> {
       await open(BALANCED, closed([]));
-
-      element.querySelector<HTMLButtonElement>('.no-models button')!.click();
+      fix().focus();
+      fix().click();
       await settle();
+    }
+
+    it('has one button that opens the key of the provider', async () => {
+      await pressFix();
 
       expect(textOf(element.querySelector('app-provider-dialog h2'))).toBe('Anthropic');
+    });
+
+    it('leaves the focus on the button when its dialog is cancelled', async () => {
+      await pressFix();
+
+      await press('Cancel');
+
+      expect(document.activeElement).toBe(fix());
+    });
+
+    it('gives the focus to the heading once a check of the key opens the models', async () => {
+      await pressFix();
+      await press('Check key');
+      http.expectOne(`${PROVIDER}/check`).flush(ANTHROPIC);
+      await readAgain(OPTIONS, BALANCED);
+
+      await press('Cancel');
+
+      expect(document.activeElement).toBe(element.querySelector('h2'));
+    });
+
+    it('gives the focus to the heading when the dialog is closed before the models are read', async () => {
+      await pressFix();
+      await press('Check key');
+      http.expectOne(`${PROVIDER}/check`).flush(ANTHROPIC);
+      await settle();
+      await press('Cancel');
+
+      await readAgain(OPTIONS, BALANCED);
+
+      expect(document.activeElement).toBe(element.querySelector('h2'));
+    });
+
+    it('gives the focus to the heading once a new key opens the models', async () => {
+      await pressFix();
+
+      await enterKey(OPTIONS, BALANCED);
+
+      expect(document.activeElement).toBe(element.querySelector('h2'));
     });
 
     it('is not mentioned once no task waits for a model', async () => {

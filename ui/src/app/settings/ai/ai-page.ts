@@ -9,6 +9,8 @@ import {
   signal,
   viewChild,
   viewChildren,
+  afterRenderEffect,
+  DOCUMENT,
 } from '@angular/core';
 import { form, FormField, max, min, required, submit, validate } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
@@ -106,6 +108,7 @@ export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
   /** The pipeline store is asked for only when a key or the plan changes, as the shell has it already. */
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly i18n = inject(I18n);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly note = viewChild<ElementRef<HTMLElement>>('note');
@@ -199,6 +202,14 @@ export class AiPage implements HasUnsavedChanges {
     );
     return waits ? this.p().noModels(provider.name) : null;
   });
+  /** Whether the dialog of a key was last opened by the button of that notice. */
+  private fromNotice = false;
+  /** The notice takes its button with it once the key opens the models: the focus goes to the heading then. */
+  private readonly keepFocus = afterRenderEffect(() => {
+    if (this.dialog() !== null || this.noModels() !== null || !this.fromNotice) return;
+    this.fromNotice = false;
+    if (this.document.activeElement === this.document.body) this.heading()?.nativeElement.focus();
+  });
   protected readonly cardCheckSources = computed(() => {
     if (!this.sources.hasValue()) return null;
     const enabled = this.sources.value().filter((source) => source.enabled);
@@ -243,12 +254,14 @@ export class AiPage implements HasUnsavedChanges {
 
   protected openProvider(provider: ProviderKind, task: AiTask | null = null): void {
     this.keyNote.set(null);
+    this.fromNotice = false;
     this.dialog.set({ kind: 'provider', provider, task });
   }
 
   /** The fix of a key that opens no model of the presets. */
   protected changeKey(): void {
     this.openProvider(PRESET_PROVIDER);
+    this.fromNotice = true;
   }
 
   protected openRow(row: ProviderKind | 'skill'): void {

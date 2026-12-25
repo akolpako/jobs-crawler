@@ -6,6 +6,7 @@ import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.OP
 import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.SONNET;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.application.fake.FakeAgentActivity;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
@@ -43,8 +44,21 @@ class ModelOptionsServiceTest {
             new BigDecimal("1.6800"));
 
     private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    private final FakeAgentActivity activity = new FakeAgentActivity();
     private final ModelOptionsService service = new ModelOptionsService(
-            keys, new FakeModelTables(ModelTableFixture.create().build()), new FakeEvaluationModel());
+            keys, new FakeModelTables(ModelTableFixture.create().build()), new FakeEvaluationModel(), activity);
+
+    @Test
+    void options_noAgentCalledYet_haveNoLastCall() {
+        assertThat(service.options().lastAgentCall()).isNull();
+    }
+
+    @Test
+    void options_agentCalled_giveTheTimeOfItsLastCall() {
+        activity.used(CHECKED);
+
+        assertThat(service.options().lastAgentCall()).isEqualTo(CHECKED);
+    }
 
     @Test
     void options_noKey_offerTheModelsOfTheTable() {

@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.archive.MongoArchiveLoad
 import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoCollectLock;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoEvaluateLock;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoAgentActivity;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyLogoStore;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
@@ -65,6 +66,7 @@ import org.springframework.context.annotation.Import;
     SecretCipher.class,
     MongoArchiveLoader.class,
     JsonlFullArchiveWriter.class,
+    MongoAgentActivity.class,
     MongoApplicationRepository.class,
     MongoCompanyLogoStore.class,
     MongoCompanyRepository.class,

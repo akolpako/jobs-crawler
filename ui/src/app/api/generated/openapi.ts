@@ -1202,6 +1202,10 @@ export interface components {
         readonly AdvicePriority: "high" | "medium" | "low";
         /** @enum {string} */
         readonly AdviceState: "none" | "running" | "done" | "failed";
+        readonly AgentBody: {
+            /** Format: date-time */
+            readonly lastCallAt: string | null;
+        };
         /** @enum {string} */
         readonly AiStage: "collect" | "evaluate" | "prepare";
         /** @enum {string} */
@@ -2243,6 +2247,7 @@ export interface components {
             readonly webSearch: boolean | null;
         };
         readonly ModelOptionsBody: {
+            readonly agent: components["schemas"]["AgentBody"];
             readonly presets: readonly components["schemas"]["PresetOptionBody"][];
             /** Format: date */
             readonly pricesAsOf: string;

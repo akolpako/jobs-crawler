@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
@@ -326,7 +327,8 @@ public record RunDocument(
             @Nullable Integer ratedAfterPassing,
             @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
-            @Nullable String stopReason) {
+            @Nullable String stopReason,
+            @Nullable FailedTaskDocument failed) {
 
         static BuiltInDocument from(BuiltInEvaluation evaluation) {
             BigDecimal cost = evaluation.costUsd();
@@ -355,7 +357,8 @@ public record RunDocument(
                     evaluation.counters().ratedAfterPassing(),
                     evaluation.refused().stream().map(RefusedDocument::from).toList(),
                     evaluation.stopRequested(),
-                    evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null);
+                    evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null,
+                    evaluation.findFailedTask().map(FailedTaskDocument::from).orElse(null));
         }
 
         // A document the domain refuses is a fault of the store, not of a client.
@@ -432,7 +435,24 @@ public record RunDocument(
             String reason = stopReason;
             return reason == null
                     ? new Progress.Running(stopRequested)
-                    : new Progress.Ended(Keys.parse(StopReason.class, reason));
+                    : new Progress.Ended(
+                            Keys.parse(StopReason.class, reason), failed == null ? null : failed.toDomain());
+        }
+    }
+
+    /** The task whose failure stopped a run of the built-in evaluation; absent in records written before it was. */
+    record FailedTaskDocument(
+            String task,
+            @Nullable String provider,
+            @Nullable String model) {
+
+        static FailedTaskDocument from(FailedTask failed) {
+            return new FailedTaskDocument(Keys.of(failed.task()), Keys.ofNullable(failed.provider()), failed.model());
+        }
+
+        FailedTask toDomain() {
+            return new FailedTask(
+                    Keys.parse(AiTask.class, task), Keys.parseNullable(ProviderKind.class, provider), model);
         }
     }
 

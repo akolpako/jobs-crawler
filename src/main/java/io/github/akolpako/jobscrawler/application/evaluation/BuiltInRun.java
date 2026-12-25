@@ -10,8 +10,12 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -65,7 +69,11 @@ final class BuiltInRun implements Runnable {
             evaluate();
         } catch (ProviderException e) {
             StopReason reason = reasonOf(e.failure());
-            journal.end(runId, reason, reason == StopReason.STOPPED ? null : e.getMessage());
+            if (reason == StopReason.STOPPED) {
+                journal.end(runId, reason, null);
+            } else {
+                journal.end(runId, reason, e.getMessage(), e instanceof TaskFailure task ? failedTask(task) : null);
+            }
         } catch (RuntimeException e) {
             log.error("Built-in evaluation run {} failed", runId, e);
             journal.end(runId, StopReason.FAULT, "Fault of the server: " + e);
@@ -104,11 +112,15 @@ final class BuiltInRun implements Runnable {
                 .filter(TaskModel.Blocked.class::isInstance)
                 .map(TaskModel.Blocked.class::cast)
                 .findFirst();
+        record(needed);
         if (blocked.isPresent()) {
-            journal.end(runId, StopReason.MODEL_UNAVAILABLE, lineOf(blocked.get()));
+            journal.end(
+                    runId,
+                    StopReason.MODEL_UNAVAILABLE,
+                    lineOf(blocked.get()),
+                    failedTask(blocked.get().task()));
             return;
         }
-        record(needed);
         RunMeter meter = new RunMeter(runId, journal, limits, models.tables());
         ModelCallRecorder calls = journal.recorder(runId);
         PassedInRun passed = new PassedInRun();
@@ -202,6 +214,29 @@ final class BuiltInRun implements Runnable {
                 .provider()
                 .map(provider -> TaskFailure.line(blocked.task(), provider, blocked.detail()))
                 .orElse(blocked.detail());
+    }
+
+    private FailedTask failedTask(TaskFailure failure) {
+        String model = failure.model();
+        return new FailedTask(
+                failure.task(), failure.provider(), model == null ? null : nameOf(failure.provider(), model));
+    }
+
+    /** A task without a model: it has a name only when the user chose it by hand. */
+    private FailedTask failedTask(AiTask task) {
+        TaskChoice choice = settings.choice(task);
+        String model = choice instanceof TaskChoice.Fixed fixed
+                ? nameOf(fixed.model().provider(), fixed.model().model())
+                : null;
+        return new FailedTask(task, choice.provider().orElse(null), model);
+    }
+
+    private String nameOf(ProviderKind provider, String model) {
+        return models.tables()
+                .table(provider)
+                .flatMap(table -> table.find(model))
+                .map(KnownModel::name)
+                .orElse(model);
     }
 
     private void record(List<TaskModel> tasks) {

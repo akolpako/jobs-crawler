@@ -64,7 +64,7 @@ final class RunProviders {
                         "No key of " + provider.get().display() + " is stored");
             case Answer.Failed failed -> {
                 if (BuiltInRun.endsTheRun(task)) {
-                    throw new TaskFailure(task, provider.get(), failed.cause());
+                    throw new TaskFailure(task, provider.get(), null, failed.cause());
                 }
                 yield new TaskModel.Blocked(
                         task,

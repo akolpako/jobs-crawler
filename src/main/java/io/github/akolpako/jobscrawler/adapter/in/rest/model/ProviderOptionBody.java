@@ -10,6 +10,8 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * @param checkOutcome of the last check: an {@code accepted} provider may have been {@code unreachable} since
  * @param modelsAsOf   when the provider last listed {@code models}: a model that is not among them is no longer offered;
  *                     {@code null} when the list is only what the server knows
+ * @param modelNames   the names of the models the server knows, by id, to show a model that {@code models} lacks
  * @param models       what the last accepted check of the key listed; before one, what the server knows
  */
 record ProviderOptionBody(
@@ -35,7 +38,8 @@ record ProviderOptionBody(
         @KeysOf(KeyCheckOutcome.class) @Nullable String checkOutcome,
         @Nullable Instant modelsAsOf,
         boolean webSearch,
-        List<ModelOptionBody> models) {
+        List<ModelOptionBody> models,
+        Map<String, String> modelNames) {
 
     static ProviderOptionBody from(ProviderOption option) {
         KeySummary key = option.key();
@@ -50,6 +54,7 @@ record ProviderOptionBody(
                 check == null ? null : ApiKeys.of(check.outcome()),
                 option.modelsAsOf(),
                 option.webSearch(),
-                option.models().stream().map(ModelOptionBody::from).toList());
+                option.models().stream().map(ModelOptionBody::from).toList(),
+                new TreeMap<>(option.names()));
     }
 }

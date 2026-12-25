@@ -94,6 +94,20 @@ describe('FollowUpClicks', () => {
     expect(bubble()?.textContent).toBe('Stack: Java');
   });
 
+  it('swallows the second click of a double click', () => {
+    const click = fire(part('.start'), 'click', 1200);
+
+    expect(click.defaultPrevented).toBe(true);
+  });
+
+  it('takes a click back at the spot once a click elsewhere came in between', () => {
+    fire(part('.chip'), 'click', 1100, 200, 200);
+
+    const click = fire(part('.start'), 'click', 1200);
+
+    expect(click.defaultPrevented).toBe(false);
+  });
+
   it('opens the bubble for a press after the time of a double tap', () => {
     pressOnChip(1600);
 

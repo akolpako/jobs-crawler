@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.port.in.pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -370,7 +371,11 @@ public record Pipeline(
      * @param error the last error of the run; {@code null} when it has none
      */
     public record EvaluationFailed(
-            String runId, StopReason reason, @Nullable String error, Instant at) implements Attention {
+            String runId,
+            StopReason reason,
+            @Nullable String error,
+            Instant at,
+            @Nullable FailedTask failed) implements Attention {
 
         /** The failure of a stored run that ended. */
         public static EvaluationFailed of(Run run) {
@@ -383,7 +388,8 @@ public record Pipeline(
                     Objects.requireNonNull(run.id(), "stored run has no id"),
                     ended.reason(),
                     errors.isEmpty() ? null : errors.getLast(),
-                    run.finishedAt().orElse(run.startedAt()));
+                    run.finishedAt().orElse(run.startedAt()),
+                    ended.failed());
         }
     }
 

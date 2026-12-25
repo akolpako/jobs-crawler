@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
@@ -55,6 +56,7 @@ public final class RunFixture {
     private final List<ModelUsage> usage = new ArrayList<>();
     private boolean stopRequested;
     private @Nullable StopReason stopReason;
+    private @Nullable FailedTask failed;
     private @Nullable String vacancyId;
     private String cvId = CvFixture.CV_ID;
     private List<SourceRequest> requests = List.of();
@@ -185,6 +187,12 @@ public final class RunFixture {
         this.finishedAMinuteLater = false;
         this.stopReason = reason;
         this.error = error;
+        return this;
+    }
+
+    /** The task whose failure ended the run; goes with {@link #endedAt}. */
+    public RunFixture withFailedTask(FailedTask failed) {
+        this.failed = failed;
         return this;
     }
 
@@ -428,7 +436,7 @@ public final class RunFixture {
         Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
         StopReason reason = stopReason;
         if (finished != null) {
-            run.end(reason == null ? StopReason.DONE : reason, error, finished);
+            run.end(reason == null ? StopReason.DONE : reason, error, finished, failed);
         }
         return run;
     }

@@ -17,14 +17,7 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionList } from '../digest/attention/attention';
 import { builtInFailed } from '../digest/attention-view';
 import { StageAct } from '../shell/stage/stage-view';
-import {
-  BuiltInRun,
-  builtInFacts,
-  builtInModels,
-  builtInSteps,
-  providerNames,
-  tokens,
-} from './built-in-run';
+import { BuiltInRun, builtInFacts, builtInModels, builtInSteps, tokens } from './built-in-run';
 import { otherPlacesCalls, retryPairs, vacancyAttempts } from './call-history';
 import { ModelAnswer } from './model-answer';
 import { WrongPlaces } from './wrong-places';
@@ -100,7 +93,11 @@ interface UsageColumn {
     </section>
     <section class="models">
       <h4>{{ w().models }}</h4>
-      <app-kv [pairs]="models()" />
+      @if (models().length > 0) {
+        <app-kv [pairs]="models()" />
+      } @else {
+        <p class="note">{{ noModels() }}</p>
+      }
     </section>
     @if (steps().length > 0) {
       <section>
@@ -179,7 +176,11 @@ interface UsageColumn {
         <section>
           <h4>
             {{ w().refused }}<small>{{ refused().length }}</small>
-            <app-status-icon kind="info" [label]="w().refusedNote" reach />
+            <app-status-icon
+              kind="info"
+              [label]="byAgent() ? w().refusedNoteByAgent : w().refusedNote"
+              reach
+            />
           </h4>
           <ul class="refused">
             @for (item of refused(); track item.vacancyId + item.stage) {
@@ -415,6 +416,9 @@ export class BuiltInPane {
   protected readonly models = computed(() =>
     builtInModels(this.t(), this.run(), this.builtIn(), this.options()),
   );
+  protected readonly noModels = computed(() =>
+    this.run().status === 'running' ? this.w().notChosen : this.w().noModels,
+  );
   protected readonly steps = computed(() => builtInSteps(this.t(), this.builtIn()));
   protected readonly cost = computed(() => usd(this.builtIn().costUsd));
 
@@ -461,12 +465,11 @@ export class BuiltInPane {
   protected readonly problem = computed(() => {
     const run = this.run();
     if (run.status !== 'failed') return null;
-    const providers = providerNames(this.t(), this.builtIn());
     const failed = builtInFailed(
       this.t(),
       this.builtIn().stopReason ?? '',
       run.errors.at(-1) ?? null,
-      providers.length === 1 ? providers[0] : null,
+      this.builtIn().failed,
     );
     return this.byAgent() && failed.act === 'evaluate'
       ? { ...failed, act: undefined, fix: undefined }

@@ -1529,10 +1529,7 @@ describe('EvaluatePage', () => {
     );
 
     expect(modelRows()).toEqual([
-      [
-        'Rating',
-        'claude-sonnet-5, effort high. Stands in for Sonnet 5.5, which this key does not offer.',
-      ],
+      ['Rating', 'Sonnet 5, effort high. Stands in for Sonnet 5.5, which this key does not offer.'],
       ['Hard rules', 'The run could not do this task: the key does not offer the model.'],
       [
         'Company briefs',
@@ -1567,7 +1564,8 @@ describe('EvaluatePage', () => {
   ])('says so for a run that is %s and has no tasks', async (status, words) => {
     await openRuns([], [builtInRunOf({ status }, { tasks: [] })]);
 
-    expect(modelRows()).toEqual([['Models', words]]);
+    expect(modelRows()).toEqual([]);
+    expect(element.querySelector('[pane] .models .note')?.textContent).toBe(words);
     expect(paneText()).toContain('Built-in evaluation, Anthropic');
   });
 
@@ -1909,6 +1907,59 @@ describe('EvaluatePage', () => {
     );
   });
 
+  it('promises no Evaluate again in the note on skipped vacancies with Evaluate on /jobs', async () => {
+    const skipped = {
+      vacancyId: 'vacancy-1',
+      role: null,
+      company: null,
+      stage: 'rating' as const,
+      criteriaVersion: 1,
+      reason: 'quote not found',
+    };
+    await openRuns(
+      [],
+      [builtInRunOf({}, { refused: [skipped] })],
+      withBuiltIn({ blockedBy: 'by_agent' }),
+    );
+
+    expect(
+      element.querySelector('[pane] h4:has(+ .refused) app-status-icon .sr-only')?.textContent,
+    ).toBe('The agent evaluates them');
+  });
+
+  it('names a replaced model the key no longer lists', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          { tasks: [taskOf('rating', { model: SONNET, insteadOf: 'claude-sonnet-5' })] },
+        ),
+      ],
+    );
+
+    expect(modelRows()[0][1]).toContain('Stands in for Sonnet 5, which this key does not offer.');
+  });
+
+  it('names the task and the model which stopped a run', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          { status: 'failed', errors: ['No model was called.'] },
+          {
+            stopReason: 'model_unavailable',
+            failed: { task: 'rating', provider: 'anthropic', model: 'Claude Opus 5.5' },
+          },
+        ),
+      ],
+    );
+
+    expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
+      'Evaluation stopped: the task “Rating” could not use Opus 5.5 (Anthropic).',
+    );
+  });
+
   it('says why a run that found no model stopped, with the button of the fix', async () => {
     await openRuns(
       [],
@@ -1922,14 +1973,15 @@ describe('EvaluatePage', () => {
     const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
 
     expect(pane).toContain('the run chose no model');
+    expect(pane.match(/Models/g)).toHaveLength(1);
     expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
-      'Evaluation stopped: no known model is available to the API key.',
+      'Evaluation stopped: a task had no model it could use.',
     );
     expect(element.querySelector('[pane] app-attention .btn')?.textContent).toBe('Choose model');
     expect(element.querySelector('[pane] .fault-log')).toBeNull();
     expect(element.querySelector('[pane] .usage')).toBeNull();
     expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
-      'Stopped: no supported model',
+      'Stopped: a task had no model',
     );
   });
 

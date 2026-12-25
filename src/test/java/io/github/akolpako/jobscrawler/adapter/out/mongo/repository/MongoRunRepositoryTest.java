@@ -26,6 +26,7 @@ import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
@@ -345,6 +346,35 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
         assertThat(repository.findById(stored.id()))
                 .get(RunAssert.RUN)
                 .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 1, 0, 4));
+    }
+
+    @Test
+    void findById_builtInRunStoppedByATask_readsItsProviderAndModel() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .endedAt(FINISHED_AT, StopReason.KEY_REJECTED, "401")
+                .withFailedTask(new FailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Sonnet 5.5"))
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField(
+                        "builtIn.failed",
+                        new Document("task", "rating")
+                                .append("provider", "anthropic")
+                                .append("model", "Claude Sonnet 5.5"));
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasFailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Sonnet 5.5");
+    }
+
+    @Test
+    void findById_builtInRunStoredWithoutAFailedTask_hasNone() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .endedAt(FINISHED_AT, StopReason.KEY_REJECTED, "401")
+                .build());
+
+        documents.assertThat(RunDocument.COLLECTION, stored.id()).hasNoFields("builtIn.failed");
+        assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasNoFailedTask();
     }
 
     @Test

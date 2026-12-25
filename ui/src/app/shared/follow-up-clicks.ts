@@ -21,7 +21,8 @@ interface Press {
 /**
  * A write redraws the screen at once, so a link, a menu or a button may now stand under the pointer. The second click
  * of a double click or a double tap that started a write does nothing, whatever it lands on; a click elsewhere, a
- * later one or a key (a keyboard click included) is taken as before. The rest of that press does nothing either: the hover and the focus it
+ * later one or a key (a keyboard click included) is taken as before, and a click elsewhere ends the guard (Cancel of
+ * a question, then the same button again). The rest of that press does nothing either: the hover and the focus it
  * gives to what stands there now would open a bubble or a menu under the finger. Created in the injection context
  * of a screen, which calls `started()` when a write begins:
  *
@@ -58,6 +59,8 @@ export class FollowUpClicks {
         event.stopImmediatePropagation();
         return;
       }
+      // A click that is taken ends the guard: what follows it is no rest of the press that started the write.
+      this.writeClick = null;
       this.lastClick = press;
     };
     // A press of a finger or a mouse starts with `pointerdown`; its mouse events come after it and hover and focus

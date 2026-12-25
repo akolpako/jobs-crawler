@@ -89,8 +89,8 @@ export function providerNames(t: Catalog, builtIn: BuiltInRun): string[] {
 }
 
 /**
- * The model of each task of the run and why a task had none. A run that chose no model, one of an older version
- * among them, says so in one line. `options` gives the models their names; an id stands in for an unknown one.
+ * The model of each task of the run and why a task had none; empty for a run that chose no model, one of an older
+ * version among them. `options` gives the models their names; an id stands in for an unknown one.
  */
 export function builtInModels(
   t: Catalog,
@@ -100,7 +100,6 @@ export function builtInModels(
 ): KvPair[] {
   const w = t.evaluate.runs;
   const none = run.status === 'running' ? w.notChosen : w.noModels;
-  if (builtIn.tasks.length === 0) return [{ label: w.models, value: none, faint: true }];
   const several = providerNames(t, builtIn).length > 1;
   return builtIn.tasks.map((task) => ({
     label: t.settings.aiPlan.tasks[task.task],
@@ -142,8 +141,8 @@ function modelName(
   provider: ProviderKind | null,
   id: string,
 ): string {
-  const found =
-    options && providerIn(options, provider)?.models.find((model) => model.id === id)?.name;
+  const asked = options ? providerIn(options, provider) : undefined;
+  const found = asked?.models.find((model) => model.id === id)?.name ?? asked?.modelNames[id];
   return found ? shortName(found) : id;
 }
 

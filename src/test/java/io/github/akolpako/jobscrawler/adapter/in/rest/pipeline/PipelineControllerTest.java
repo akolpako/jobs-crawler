@@ -19,6 +19,8 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.run.FailedTask;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.math.BigDecimal;
@@ -459,14 +461,17 @@ class PipelineControllerTest {
                                 "r8",
                                 StopReason.MODEL_UNAVAILABLE,
                                 "No model of the tier balanced is available to the key of Anthropic",
-                                HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
+                                HALF_PAST_MIDNIGHT_16_NOV_ZURICH,
+                                new FailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Opus 5.5"))),
                         0,
                         NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "evaluation_failed", "runId": "r8", "reason": "model_unavailable",
                                 "error": "No model of the tier balanced is available to the key of Anthropic",
-                                "at": "2026-11-15T23:30:00Z", "stage": null}]}""");
+                                "at": "2026-11-15T23:30:00Z", "stage": null,
+                                "failedTask": {"task": "rating", "provider": "anthropic",
+                                               "model": "Claude Opus 5.5"}}]}""");
     }
 
     @Test

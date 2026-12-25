@@ -58,7 +58,10 @@ public final class EvaluateSummary {
         boolean problem = false;
         for (RunStage stage : List.of(RunStage.FILTER, RunStage.RATING)) {
             Optional<Run> last = runs.findLatest(stage);
-            if (last.isPresent() && last.get().status() == RunStatus.FAILED) {
+            // A record a built-in run opened failed with it, and that run tells the failure itself.
+            if (last.isPresent()
+                    && last.get().status() == RunStatus.FAILED
+                    && last.get().builtInRunId() == null) {
                 attention.add(RunFailed.of(last.get()));
                 problem = true;
             }

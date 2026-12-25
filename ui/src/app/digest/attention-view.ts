@@ -1,6 +1,7 @@
 import { Attention, Pipeline } from '../api/pipeline';
 import type { Catalog } from '../i18n/en';
 import { AttentionItem } from './attention/attention';
+import { shortName } from '../settings/ai/task-models';
 
 /** Needs attention shows the most urgent rows only; the rest wait on the strip and the rail. */
 export const ATTENTION_ROWS = 4;
@@ -51,7 +52,7 @@ function attentionItem(t: Catalog, item: Attention, byAgent: boolean): Ranked {
   const kind: string = item.kind;
   switch (kind) {
     case 'evaluation_failed': {
-      const failed = builtInFailed(t, item.reason ?? '', item.error, null);
+      const failed = builtInFailed(t, item.reason ?? '', item.error, item.failedTask);
       return {
         rank: 0,
         item: byAgent && failed.act === 'evaluate' ? evaluateRuns(t, failed.text) : failed,
@@ -261,20 +262,21 @@ function evaluateRuns(t: Catalog, text: string): AttentionItem {
   };
 }
 
+type FailedTask = NonNullable<Attention['failedTask']>;
+
 /**
  * A built-in run that stopped for `reason`: one sentence and the fix. A rejected request and a fault of the server
- * end with `error`, the one that ended the run. `provider` is the display name of the one that was asked; `null`
- * where nothing says which.
+ * end with `error`, the one that ended the run. `failed` says which provider and task it was; `null` where the run
+ * does not store it.
  */
 export function builtInFailed(
   t: Catalog,
   reason: string,
   error: string | null,
-  provider: string | null,
+  failed: FailedTask | null,
 ): AttentionItem {
-  const w = t.digest.kinds;
   const settingsFix = FIXED_IN_SETTINGS[reason];
-  const text = builtInText(w, reason, error, provider);
+  const text = builtInText(t, reason, error, failed);
   if (settingsFix) {
     return { status: 'fail', text, fix: t.digest.fixes[settingsFix], link: '/settings/ai' };
   }
@@ -285,11 +287,18 @@ export function builtInFailed(
 }
 
 function builtInText(
-  w: Catalog['digest']['kinds'],
+  t: Catalog,
   reason: string,
   error: string | null,
-  provider: string | null,
+  failed: FailedTask | null,
 ): string {
+  const w = t.digest.kinds;
+  const provider = failed?.provider ? t.settings.ai.providers[failed.provider] : null;
+  if (reason === 'model_unavailable') {
+    const task = failed ? t.settings.aiPlan.tasks[failed.task] : null;
+    const model = failed?.model ? shortName(failed.model) : null;
+    return w.builtInNoModel(task, model, provider);
+  }
   if (reason === 'rejected_request') return w.builtInRejected(error, provider);
   if (reason === 'fault') return w.builtInFault(error?.replace(FAULT_PREFIX, '') ?? null);
   return w.builtInFailed[reason]?.(provider) ?? w.builtInFailedOther;

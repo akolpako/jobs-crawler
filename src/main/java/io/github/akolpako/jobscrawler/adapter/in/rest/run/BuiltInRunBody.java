@@ -70,7 +70,8 @@ record BuiltInRunBody(
         int evaluated,
         List<RunRefusedBody> refused,
         boolean stopRequested,
-        @KeysOf(StopReason.class) @Nullable String stopReason) {
+        @KeysOf(StopReason.class) @Nullable String stopReason,
+        @Nullable FailedTaskBody failed) {
 
     static BuiltInRunBody from(BuiltInEvaluation evaluation) {
         ModelTier tier = evaluation.tier();
@@ -104,6 +105,7 @@ record BuiltInRunBody(
                 evaluation.counters().evaluated(),
                 evaluation.refused().stream().map(RunRefusedBody::from).toList(),
                 evaluation.stopRequested(),
-                evaluation.progress() instanceof Progress.Ended ended ? ApiKeys.of(ended.reason()) : null);
+                evaluation.progress() instanceof Progress.Ended ended ? ApiKeys.of(ended.reason()) : null,
+                evaluation.findFailedTask().map(FailedTaskBody::from).orElse(null));
     }
 }

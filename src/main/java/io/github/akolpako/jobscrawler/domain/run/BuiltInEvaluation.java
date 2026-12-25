@@ -75,6 +75,11 @@ public record BuiltInEvaluation(
         return progress instanceof Progress.Ended ended ? Optional.of(ended.reason()) : Optional.empty();
     }
 
+    /** Empty while the run goes, when no task stopped it, and in records written before runs kept it. */
+    public Optional<FailedTask> findFailedTask() {
+        return progress instanceof Progress.Ended ended ? Optional.ofNullable(ended.failed()) : Optional.empty();
+    }
+
     public boolean stopRequested() {
         return progress instanceof Progress.Running running && running.stopRequested();
     }
@@ -111,9 +116,9 @@ public record BuiltInEvaluation(
                 provider, tier, limits, tasks, usage, counters, refused, new Progress.Running(true));
     }
 
-    BuiltInEvaluation ended(StopReason reason) {
+    BuiltInEvaluation ended(StopReason reason, @Nullable FailedTask failed) {
         return new BuiltInEvaluation(
-                provider, tier, limits, tasks, usage, counters, refused, new Progress.Ended(reason));
+                provider, tier, limits, tasks, usage, counters, refused, new Progress.Ended(reason, failed));
     }
 
     /** Whether the run still goes, and whether the user asked it to stop, or why it ended. */
@@ -121,10 +126,15 @@ public record BuiltInEvaluation(
 
         record Running(boolean stopRequested) implements Progress {}
 
-        record Ended(StopReason reason) implements Progress {
+        /** @param failed {@code null} unless the failure of a task stopped the run, and it was recorded */
+        record Ended(StopReason reason, @Nullable FailedTask failed) implements Progress {
 
             public Ended {
                 Objects.requireNonNull(reason, "reason");
+            }
+
+            public Ended(StopReason reason) {
+                this(reason, null);
             }
         }
     }

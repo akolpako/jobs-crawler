@@ -339,7 +339,7 @@ final class BuiltInRating {
                 return null;
             }
             if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
-                throw new TaskFailure(AiTask.RATING, model.provider(), e);
+                throw new TaskFailure(AiTask.RATING, model.provider(), model.model(), e);
             }
             open.storeKept();
             if (!open.none()) {

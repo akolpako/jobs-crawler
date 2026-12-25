@@ -42,7 +42,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -364,7 +366,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(storedRating(posting))
                     .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
                     .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
-            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+            RunAssert.assertThat(run)
+                    .hasStopReason(StopReason.KEY_REJECTED)
+                    .hasFailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Sonnet 5.5");
         }
 
         @Test

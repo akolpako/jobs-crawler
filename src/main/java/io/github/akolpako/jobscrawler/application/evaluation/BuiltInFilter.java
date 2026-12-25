@@ -212,7 +212,7 @@ final class BuiltInFilter {
             if (e.failure() == ProviderFailure.CANCELLED) {
                 return null;
             }
-            throw new TaskFailure(task, asked.provider(), e);
+            throw new TaskFailure(task, asked.provider(), asked.model(), e);
         }
     }
 

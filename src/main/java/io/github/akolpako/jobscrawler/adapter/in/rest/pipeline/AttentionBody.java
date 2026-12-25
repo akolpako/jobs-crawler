@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.run.FailedTaskBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.company.ShownCompanies;
@@ -62,7 +63,8 @@ record AttentionBody(
         @Nullable Instant coolingUntil,
         @Nullable Integer unrecognisedPlaces,
         @Nullable Integer duplicatePlaces,
-        @KeysOf(StopReason.class) @Nullable String reason) {
+        @KeysOf(StopReason.class) @Nullable String reason,
+        @Nullable FailedTaskBody failedTask) {
 
     static AttentionBody from(Attention attention, ShownCompanies companies) {
         return switch (attention) {
@@ -83,6 +85,7 @@ record AttentionBody(
                         blocked.coolingUntil(),
                         null,
                         null,
+                        null,
                         null);
             case SourceEmpty empty ->
                 new AttentionBody(
@@ -97,6 +100,7 @@ record AttentionBody(
                         null,
                         null,
                         empty.at(),
+                        null,
                         null,
                         null,
                         null,
@@ -119,6 +123,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case RunFailed failed ->
                 new AttentionBody(
@@ -133,6 +138,7 @@ record AttentionBody(
                         null,
                         null,
                         failed.at(),
+                        null,
                         null,
                         null,
                         null,
@@ -155,6 +161,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case AgentQueue queue ->
                 new AttentionBody(
@@ -168,6 +175,7 @@ record AttentionBody(
                         null,
                         null,
                         queue.waiting(),
+                        null,
                         null,
                         null,
                         null,
@@ -191,6 +199,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case ProposalsWaiting proposals ->
                 new AttentionBody(
@@ -204,6 +213,7 @@ record AttentionBody(
                         null,
                         null,
                         proposals.proposals(),
+                        null,
                         null,
                         null,
                         null,
@@ -227,7 +237,8 @@ record AttentionBody(
                         null,
                         null,
                         null,
-                        ApiKeys.of(failed.reason()));
+                        ApiKeys.of(failed.reason()),
+                        failed.failed() == null ? null : FailedTaskBody.from(failed.failed()));
             case CvMissing missing ->
                 new AttentionBody(
                         "cv_missing",
@@ -240,6 +251,7 @@ record AttentionBody(
                         null,
                         null,
                         missing.waiting(),
+                        null,
                         null,
                         null,
                         null,
@@ -263,6 +275,7 @@ record AttentionBody(
                         null,
                         places.unrecognised(),
                         places.possibleDuplicates(),
+                        null,
                         null);
         };
     }

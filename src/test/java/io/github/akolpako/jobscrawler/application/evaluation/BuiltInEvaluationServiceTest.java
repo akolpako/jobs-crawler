@@ -159,18 +159,18 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
     class ModelUnavailable {
 
         @Test
-        void start_noModelOfTierOffered_endsWithoutModels() {
+        void start_noModelOfTierOffered_namesTheFirstTaskWithoutOne() {
             catalog.offers(List.of(UNKNOWN_SONNET));
 
             RunAssert.assertThat(startedAndRun())
                     .hasFailedWith(
                             "Task hard rules, Anthropic: No model of the tier balanced is available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
-                    .hasTasks(List.of());
+                    .hasFailedTask(AiTask.HARD_RULES, ProviderKind.ANTHROPIC, null);
         }
 
         @Test
-        void start_manualModelNotOffered_endsWithoutModels() {
+        void start_manualModelNotOffered_recordsTheTasksAndNamesTheModel() {
             settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, ModelTableFixture.OPUS)
                     .build());
@@ -180,7 +180,10 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .hasFailedWith(
                             "Task rating, Anthropic: Model claude-opus-5-5 is not available to the key of Anthropic")
                     .hasStopReason(StopReason.MODEL_UNAVAILABLE)
-                    .hasTasks(List.of());
+                    .hasFailedTask(AiTask.RATING, ProviderKind.ANTHROPIC, "Claude Opus 5.5")
+                    .hasTasks(RunTasksFixture.create()
+                            .withProblem(AiTask.RATING, TaskProblem.MODEL_UNAVAILABLE)
+                            .build());
         }
 
         @Test
@@ -189,7 +192,8 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
             RunAssert.assertThat(startedAndRun())
                     .hasFailedWith("Task hard rules, Anthropic: Anthropic answered with KEY_REJECTED")
-                    .hasStopReason(StopReason.KEY_REJECTED);
+                    .hasStopReason(StopReason.KEY_REJECTED)
+                    .hasFailedTask(AiTask.HARD_RULES, ProviderKind.ANTHROPIC, null);
         }
 
         @Test

@@ -36,6 +36,9 @@ final class ReviewConversation {
         String text = CvRedaction.redact(call.cv().extract().text());
         List<ModelCorrection> corrections = new ArrayList<>();
         while (true) {
+            if (!corrections.isEmpty()) {
+                call.logCorrection(corrections.size());
+            }
             CvReviewReply reply = parts.model()
                     .review(new CvReviewCall(
                             call.target(),

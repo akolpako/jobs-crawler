@@ -87,9 +87,12 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class CvAdviceServiceTest {
 
@@ -360,10 +363,42 @@ class CvAdviceServiceTest {
             assertThat(quality).isNotNull();
             assertThat(balanced.estimateUsd()).isEqualTo(quality).isNotEqualTo(economy);
         }
+
+        @Test
+        void availability_defaultTier_pricesAnswerWithThinkingOnOpus() {
+            AdviceAvailability availability =
+                    service.availability(records.find().orElseThrow());
+
+            assertThat(availability.estimateUsd()).isEqualByComparingTo("0.18");
+        }
     }
 
     @Nested
+    @ExtendWith(OutputCaptureExtension.class)
     class Corrections {
+
+        @Test
+        void startReview_correctedTwice_logsEachWithoutText(CapturedOutput output) {
+            CvRecommendationFixture invented = CvRecommendationFixture.create().withCvQuote(NOT_IN_CV);
+            model.thenRecommends(invented.build())
+                    .thenRecommends(invented.build())
+                    .thenRecommends(invented.build());
+
+            Run run = reviewedAndRun();
+
+            assertThat(output)
+                    .contains(
+                            "CV advice run " + run.id() + ": correction 1 of at most 2 sent",
+                            "CV advice run " + run.id() + ": correction 2 of at most 2 sent")
+                    .doesNotContain(NOT_IN_CV);
+        }
+
+        @Test
+        void startReview_answerTaken_logsNoCorrection(CapturedOutput output) {
+            reviewedAndRun();
+
+            assertThat(output).doesNotContain(": correction ");
+        }
 
         @Test
         void startReview_quoteNotInCvOnce_handsItBackAndStoresTheCorrection() {
@@ -566,6 +601,7 @@ class CvAdviceServiceTest {
     }
 
     @Nested
+    @ExtendWith(OutputCaptureExtension.class)
     class ForVacancy {
 
         @Test
@@ -606,7 +642,7 @@ class CvAdviceServiceTest {
         }
 
         @Test
-        void startFit_keywordQuoteNotInVacancyThreeTimes_dropsTheKeyword() {
+        void startFit_keywordQuoteNotInVacancyThreeTimes_dropsTheKeyword(CapturedOutput output) {
             Vacancy vacancy = shortlisted();
             List<FitKeyword> invented = List.of(
                     FitKeywordFixture.create().withVacancyQuote(NOT_IN_CV).build());
@@ -619,6 +655,9 @@ class CvAdviceServiceTest {
 
             RunAssert.assertThat(runs.get(runId))
                     .hasErrors("keyword 1 dropped: the vacancy quote is not in the vacancy");
+            assertThat(output)
+                    .contains("CV advice run " + runId + ": correction 2 of at most 2 sent")
+                    .doesNotContain(NOT_IN_CV);
             assertThat(fits.find(vacancy.id()))
                     .get()
                     .extracting(CvFitAdvice::keywords)

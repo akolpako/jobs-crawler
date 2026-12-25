@@ -23,8 +23,12 @@ class ModelCvAdvice implements CvAdviceModel {
     static final String SUBMIT_CV_REVIEW = "submit_cv_review";
     static final String SUBMIT_CV_FIT = "submit_cv_fit";
 
-    /** The most tokens of an answer; twelve recommendations come to about two thousand. */
-    static final int MAX_TOKENS = 6_000;
+    /**
+     * The most tokens of an answer: the model's thinking and the recommendations it writes after it, both counted in
+     * the limit. Only used tokens are paid, so the ceiling stands well above a long answer: an answer cut at it is
+     * asked again and paid twice.
+     */
+    static final int MAX_TOKENS = 16_000;
 
     private final ProviderClients clients;
     private final JsonMapper json;

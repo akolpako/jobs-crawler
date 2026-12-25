@@ -7,6 +7,8 @@ import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.Locale;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -16,15 +18,18 @@ import tools.jackson.databind.node.ArrayNode;
  * an answer cut at the limit of tokens is asked once more with twice the limit (a tool call cut there is no call),
  * an answer the provider could not bring into the schema of the tool is dropped and asked once more as it was,
  * and a model that was asked, not made, to call the tool and ended its turn without the call is asked once to call
- * it. Lives for one request.
+ * it. Each time asked again is paid again and said in the log. Lives for one request.
  */
 final class AnthropicConversation {
 
     static final int MAX_PAUSES = 3;
 
+    private static final Logger log = LoggerFactory.getLogger(AnthropicConversation.class);
+
     /** Comes with status 200 and may hold a call of the tool cut short, which is no answer. */
     private static final String SCHEMA_FAILED = "schema_enforcement_failed";
 
+    private final String model;
     private final ReplyTool tool;
     private final JsonMapper json;
     private final ArrayNode messages;
@@ -36,6 +41,7 @@ final class AnthropicConversation {
     private TokenUsage usage = TokenUsage.NONE;
 
     AnthropicConversation(ProviderRequest request, JsonMapper json) {
+        this.model = request.model();
         this.tool = request.tool();
         this.json = json;
         this.maxTokens = request.maxTokens();
@@ -66,16 +72,19 @@ final class AnthropicConversation {
         }
         if ("max_tokens".equals(stop) && !grown) {
             grown = true;
+            log.info("Answer of {} cut at {} tokens: asked again with {}", model, maxTokens, maxTokens * 2);
             maxTokens *= 2;
             return Optional.empty();
         }
         if (SCHEMA_FAILED.equals(stop) && !repeated) {
             repeated = true;
+            log.info("Answer of {} did not fit the schema of {}: asked again", model, tool.name());
             return Optional.empty();
         }
         JsonNode input = endedTurn(stop) ? toolInput(content) : null;
         if (input == null && !tool.forced() && !asked && endedTurn(stop)) {
             asked = true;
+            log.info("Answer of {} came without a call of {}: asked for the call", model, tool.name());
             if (!content.isEmpty()) {
                 messages.addObject().put("role", "assistant").set("content", content);
             }

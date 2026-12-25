@@ -1619,7 +1619,7 @@ export const ru: Catalog = {
       price: (cost) => `Около ${cost} (Настройки → ИИ)`,
       running: 'Claude читает ваше CV…',
       busy: 'Claude читает ваше CV, запущено в другой вкладке…',
-      runningTip: 'Идёт: около полуминуты; страницу можно закрыть',
+      runningTip: 'Идёт: от полуминуты до двух минут; страницу можно закрыть',
       failedLabel: 'Сбой',
       interruptedLabel: 'Прервано',
       limitedLabel: 'Ограничено',

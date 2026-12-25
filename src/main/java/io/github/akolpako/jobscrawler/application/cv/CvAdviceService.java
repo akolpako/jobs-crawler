@@ -53,8 +53,11 @@ public class CvAdviceService implements AdviseCvUseCase {
     static final Set<VacancyStatus> PREPARE =
             Set.of(VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, VacancyStatus.PREPARED);
 
-    /** About what one call uses: the guide, a CV of two pages, the findings, and the answer. */
-    static final TokenUsage ESTIMATE = new TokenUsage(10_000, 2_500, 0, 0, 0);
+    /**
+     * About what one call uses: in, the guide, a CV of two pages and the findings; out, the model's thinking and the
+     * recommendations after it, paid as output.
+     */
+    static final TokenUsage ESTIMATE = new TokenUsage(10_000, 7_000, 0, 0, 0);
 
     private static final Logger log = LoggerFactory.getLogger(CvAdviceService.class);
 

@@ -101,7 +101,7 @@ describe('CvAdvicePart', () => {
     render({ ...NOT_ASKED, state: 'running' });
 
     expect(line()).toBe('Claude is reading your CV…');
-    expect(icon('app-cv-line')).toBe('Running: about half a minute; you can leave the page');
+    expect(icon('app-cv-line')).toBe('Running: from half a minute to two minutes; you can leave the page');
     expect(element.querySelector('button')).toBeNull();
   });
 

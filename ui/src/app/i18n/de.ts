@@ -1632,7 +1632,7 @@ export const de: Catalog = {
       price: (cost) => `Etwa ${cost} (Einstellungen → KI)`,
       running: 'Claude liest Ihren Lebenslauf…',
       busy: 'Claude liest Ihren Lebenslauf, in einem anderen Tab gestartet…',
-      runningTip: 'Läuft: etwa eine halbe Minute; Sie können die Seite verlassen',
+      runningTip: 'Läuft: eine halbe bis zwei Minuten; Sie können die Seite verlassen',
       failedLabel: 'Fehlgeschlagen',
       interruptedLabel: 'Unterbrochen',
       limitedLabel: 'Begrenzt',

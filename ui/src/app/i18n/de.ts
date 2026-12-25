@@ -176,7 +176,6 @@ export const de: Catalog = {
         'Eindeutige Namen erkennt der Server selbst, den Rest der Agent bei der Bewertung; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Ortschaften der Länder, in denen Ihre Quellen suchen, lädt der Server selbst, die eines anderen Landes, wenn Sie dort einen Ort anlegen oder „Laden“ drücken.',
       proposals:
         'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
-      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt am Stellenlimit eines Schritts und am Geldlimit, wenn Sie eines setzen; der letzte Stapel kann etwas darüber hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
     },
     title: 'Einstellungen',
     search: 'Suche',
@@ -199,20 +198,10 @@ export const de: Catalog = {
       language: 'Sprache',
     },
     ai: {
-      lead: 'Der Server bewertet Stellen selbst mit Ihrem Schlüssel: harte Regeln und Orte, das Rating, Firmenprofile und Übersetzungen. /jobs evaluate im Chat funktioniert wie bisher.',
-      privacy:
-        'Stellentexte, Ihre Kriterien und Firmennamen gehen an Anthropic, der Text Ihres Lebenslaufs ebenfalls, solange die Lebenslauf-Tipps an sind. Ihre Bewerbungen und Entscheidungen nicht.',
       loadFailed: 'Die KI-Einstellungen konnten nicht gelesen werden',
-      provider: 'Anbieter',
       providers: {
         anthropic: 'Anthropic',
-        anthropicWhat: 'Claude-Modelle; Websuche für Firmenprofile',
-        openai: 'OpenAI-kompatibel',
-        openaiWhat: 'jeder Server mit der OpenAI-API, unter einer Basis-URL',
-        ollama: 'Ollama',
-        ollamaWhat: 'Modelle auf Ihrem eigenen Computer, unter einer Basis-URL; ohne Schlüssel',
       },
-      soon: 'bald',
       key: {
         title: 'API-Schlüssel',
         field: 'API-Schlüssel',
@@ -239,57 +228,17 @@ export const de: Catalog = {
         deleted: 'Der Schlüssel ist gelöscht.',
       },
       models: 'Modelle',
-      version: (version: number) => `Version ${version}`,
       tiers: {
         economy: 'Sparsam',
         balanced: 'Ausgewogen',
         quality: 'Besser',
       },
-      tierWhat: {
-        economy:
-          'Das schnelle Modell bei jedem Schritt; Vorbereiten auf dem starken der Stufe darüber. Am günstigsten; das Rating ist gröber.',
-        balanced:
-          'Das schnelle Modell für Filter und Übersetzung, das starke für Rating und Firmenprofile; Vorbereiten auf dem starken der Stufe darüber.',
-        quality: 'Stärker bei jedem Schritt, Vorbereiten eingeschlossen. Etwa doppelt so teuer.',
-      },
-      roles: { filter: 'Filter', rating: 'Rating', prepare: 'Vorbereiten' },
       byDefault: 'Standard',
-      expected: 'erwartet',
-      noModel: 'kein Modell verfügbar',
-      instead: (name: string) => `statt ${name}: für diesen Schlüssel nicht verfügbar`,
-      dearer: (name: string) => `${name} kostet mehr`,
       perHundred: 'pro 100 Stellen, erster Lauf',
-      perFirstRun: 'pro 100, erster Lauf',
-      laterRuns: (cost: string) =>
-        `Spätere Läufe ≈ ${cost} pro 100: Firmenprofile bleiben 3 Monate erhalten`,
-      priceUnknown: 'Preis unbekannt',
-      manual: 'Manuell',
-      manualWhat: 'Die zwei Modelle selbst wählen; das starke übernimmt auch Vorbereiten.',
-      small: 'Schnelles Modell: Filter, Orte, Übersetzung',
-      large: 'Starkes Modell: Rating, Firmenprofile, Vorbereiten',
-      unavailable: (id: string) => `Das Modell ${id} ist für diesen Schlüssel nicht verfügbar.`,
-      manualNote: 'Ein Modell mit „Preis unbekannt“ läuft nur, wenn das Geldlimit leer bleibt.',
-      noKey: 'Erwartete Modelle: Der Server wählt sie, sobald ein Schlüssel gespeichert ist.',
-      notChecked: 'Modelle noch nicht bestätigt.',
-      noTableModel:
-        'Keines der Modelle, die der Server kennt, ist für diesen Schlüssel verfügbar. Wählen Sie die Modelle unter Manuell oder aktualisieren Sie den Server.',
-      unknownModels: (names: string) =>
-        `Anthropic bietet Modelle an, die der Server noch nicht kennt: ${names}. Die automatische Wahl nimmt sie nach einem Update des Servers; unter Manuell lassen sie sich jetzt wählen, aber nur ohne Geldlimit.`,
-      overLimit: (limit: string, vacancies: number) =>
-        `Mit dieser Wahl hält ein Lauf an seinem Limit von ${limit} an, bevor ${vacancies === 1 ? 'die Stelle bewertet ist' : `alle ${num(vacancies)} Stellen bewertet sind`}.`,
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'Letzte 30 Tage: keine Läufe.'
           : `Letzte 30 Tage: ${cost}, ${num(runs)} ${runs === 1 ? 'Lauf' : 'Läufe'}.`,
-      briefs: 'Firmenprofile (Websuche)',
-      briefsWhy:
-        'Der teuerste Teil: bis zu 3 Suchen pro Firma. Aus: das Rating arbeitet ohne Profil.',
-      translate: 'Texte übersetzen',
-      translateWhy: 'In die Hauptsprache, wie der Agent es tut.',
-      cvAdvice: 'Lebenslauf-Tipps',
-      cvAdviceWhy:
-        'Den Text Ihres Lebenslaufs (ohne E-Mail, Telefon und Links) für Empfehlungen an Anthropic senden.',
-      cvAdviceAbove: 'Die Empfehlungen schreibt das starke Modell der Stufe darüber.',
       vacancies: 'Bis zu … Stellen pro Schritt',
       cost: 'Stopp bei … $ pro Lauf (leer: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
@@ -313,7 +262,6 @@ export const de: Catalog = {
       },
       gets: (what: string) => `Bekommt ${what}`,
       notUsed: 'Nicht verwendet',
-      key: (hint: string) => `Schlüssel …${hint}`,
       savedAt: (day: string) => `Gespeichert ${day}`,
       acceptedAt: (day: string) => `angenommen ${day}`,
       notReached: (day: string) => `keine Antwort ${day}`,
@@ -391,6 +339,7 @@ export const de: Catalog = {
         stays: 'Der Schlüssel bleibt auf diesem Server: nie wieder angezeigt, nie exportiert.',
         rejected: (provider: string) => `${provider} hat den Schlüssel abgelehnt.`,
         nothingSaved: 'Es wurde nichts gespeichert.',
+        notAnswered: (provider: string) => `${provider} hat nicht geantwortet.`,
         unreachable: (provider: string) =>
           `Der Schlüssel ist gespeichert, aber nicht geprüft: ${provider} hat nicht geantwortet.`,
         accepted: 'Angenommen, eben geprüft.',

@@ -1,6 +1,4 @@
 import { source } from '../collect/test-data';
-import { rebaseDraft, toDraft as aiDraft } from './ai/ai-draft';
-import { SETTINGS as MODELS } from './ai/ai-testing';
 import { rebaseWords } from './rebase';
 import { rebaseSchedule } from './schedule-page';
 import { liveLocations, liveWords, rebaseSource, toDraft } from './sources-draft';
@@ -66,19 +64,5 @@ describe('rebaseSchedule', () => {
     expect(rebaseSchedule(WAS, MINE, now)).toEqual(
       expect.objectContaining({ enabled: true, at: '09:00' }),
     );
-  });
-});
-
-describe('rebaseDraft of AI', () => {
-  it('keeps the chosen models and takes the stored switches and limits', () => {
-    const now = {
-      ...MODELS,
-      tier: 'quality' as const,
-      limits: { ...MODELS.limits, costUsd: 7 },
-    };
-
-    const rebased = rebaseDraft(MODELS, { ...aiDraft(MODELS), tier: 'economy' }, now);
-
-    expect([rebased.tier, rebased.cost]).toEqual(['economy', 7]);
   });
 });

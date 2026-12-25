@@ -357,8 +357,8 @@ export class AiPage implements HasUnsavedChanges {
       this.refusal.set(null);
       this.saving.set(true);
       try {
-        const plan = toPlan(this.draft(), this.limits(), version);
-        this.plan.value.set(await this.api.saveModelPlan(plan));
+        const sent = toPlan(this.draft(), this.limits(), version);
+        this.rebase(await this.api.saveModelPlan(sent), sent);
         this.limitsForm().reset();
         this.injector.get(PipelineStore).reload();
         this.say('ok', this.w().saved);
@@ -386,9 +386,9 @@ export class AiPage implements HasUnsavedChanges {
     row.focusPicker();
   }
 
-  private rebase(stored: ModelPlan): void {
-    if (!this.plan.hasValue()) return;
-    const was = this.plan.value();
+  /** Takes the stored plan and keeps what the user changed since `was`, also while a save was under way. */
+  private rebase(stored: ModelPlan, was = this.plan.value()): void {
+    if (!was) return;
     const draft = rebaseDraft(was, this.draft(), stored);
     const limits = rebaseLimits(was, this.limits(), stored);
     this.plan.value.set(stored);

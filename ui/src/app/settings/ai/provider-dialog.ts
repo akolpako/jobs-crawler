@@ -187,10 +187,17 @@ export class ProviderDialog {
         this.result.set({ bad: false, text: this.w().accepted });
         this.checked.emit(provider);
       } catch (error) {
-        this.result.set({ bad: true, text: problemMessage(error, this.t().problem) });
+        this.result.set({ bad: true, text: this.checkFailed(error) });
         this.checked.emit(null);
       }
     });
+  }
+
+  /** A 503 of the check is the silence of the provider, not a fault of this server. */
+  private checkFailed(error: unknown): string {
+    return problemProperty(error, 'status') === 503
+      ? this.w().notAnswered(this.provider().name)
+      : problemMessage(error, this.t().problem);
   }
 
   /** The first press names the tasks left without a model, the second one deletes. */

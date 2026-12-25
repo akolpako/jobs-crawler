@@ -180,7 +180,6 @@ export const en = {
         'The server recognises clear names itself, the agent the rest at the evaluation; correct them here. The pencil of a spelling sets its places, a click on a place opens its spellings. The server downloads the towns of the countries your sources search; for another country, when you add a place in it or press Download.',
       proposals:
         'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
-      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at the vacancy limit of a step, and at the money limit when you set one; the last batch may go a little over it. The estimates are for 100 new vacancies and follow the switches.',
     },
     title: 'Settings',
     search: 'Search',
@@ -203,20 +202,10 @@ export const en = {
       language: 'Language',
     },
     ai: {
-      lead: 'The server evaluates vacancies itself with your key: hard rules and places, the rating, company briefs and translations. /jobs evaluate in the chat works as before.',
-      privacy:
-        "Vacancy texts, your criteria and company names go to Anthropic; your CV's text too while CV advice is on. Your applications and decisions do not.",
       loadFailed: 'Could not read the settings of AI',
-      provider: 'Provider',
       providers: {
         anthropic: 'Anthropic',
-        anthropicWhat: 'Claude models; web search for company briefs',
-        openai: 'OpenAI-compatible',
-        openaiWhat: 'any server with the OpenAI API, at a base URL',
-        ollama: 'Ollama',
-        ollamaWhat: 'models on your own computer, at a base URL; no key',
       },
-      soon: 'soon',
       key: {
         title: 'API key',
         field: 'API key',
@@ -243,56 +232,17 @@ export const en = {
         deleted: 'The key is deleted.',
       },
       models: 'Models',
-      version: (version: number) => `version ${version}`,
       tiers: {
         economy: 'Economy',
         balanced: 'Balanced',
         quality: 'Better',
       },
-      tierWhat: {
-        economy:
-          'The fast model on every step; Prepare on the strong one of the tier above. Cheapest; the rating is rougher.',
-        balanced:
-          'The fast model for the filter and translation, the strong one for the rating and briefs; Prepare on the strong one of the tier above.',
-        quality: 'Stronger on every step, Prepare included. About twice the price.',
-      },
-      roles: { filter: 'Filter', rating: 'Rating', prepare: 'Prepare' },
       byDefault: 'default',
-      expected: 'expected',
-      noModel: 'no model available',
-      instead: (name: string) => `instead of ${name}: not available to this key`,
-      dearer: (name: string) => `${name} costs more`,
       perHundred: 'per 100 vacancies, first run',
-      perFirstRun: 'per 100, first run',
-      laterRuns: (cost: string) => `Later runs ≈ ${cost} per 100: briefs are kept 3 months`,
-      priceUnknown: 'price unknown',
-      manual: 'Manual',
-      manualWhat: 'Choose the two models yourself; the strong one also does Prepare.',
-      small: 'Fast model: filter, places, translation',
-      large: 'Strong model: rating, company briefs, Prepare',
-      unavailable: (id: string) => `Model ${id} is not available to this key.`,
-      manualNote: 'A model marked “price unknown” runs only with the money limit left empty.',
-      noKey: 'Expected models: the server picks them once a key is saved.',
-      notChecked: 'Models not confirmed yet.',
-      noTableModel:
-        'None of the models the server knows is available to this key. Choose the models under Manual or update the server.',
-      unknownModels: (names: string) =>
-        `Anthropic offers models the server does not know yet: ${names}. The automatic choice takes them after an update of the server; under Manual they can be chosen now, but only with no limit on money.`,
-      overLimit: (limit: string, vacancies: number) =>
-        `With this choice a run stops at its limit of ${limit} before all ${num(vacancies)} ${vacancies === 1 ? 'vacancy is' : 'vacancies are'} evaluated.`,
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'Last 30 days: no runs.'
           : `Last 30 days: ${cost}, ${num(runs)} ${runs === 1 ? 'run' : 'runs'}.`,
-      briefs: 'Company briefs (web search)',
-      briefsWhy:
-        'The dearest part: up to 3 searches a company. Off: the rating works without a brief.',
-      translate: 'Translate texts',
-      translateWhy: 'Into the main language, as the agent does.',
-      cvAdvice: 'CV advice',
-      cvAdviceWhy:
-        'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
-      cvAdviceAbove: 'The recommendations are written by the strong model of the tier above.',
       vacancies: 'Up to … vacancies a step',
       cost: 'Stop at … $ a run (empty: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
@@ -315,7 +265,6 @@ export const en = {
       },
       gets: (what: string) => `Gets ${what}`,
       notUsed: 'Not used',
-      key: (hint: string) => `Key …${hint}`,
       savedAt: (day: string) => `Saved ${day}`,
       acceptedAt: (day: string) => `accepted ${day}`,
       notReached: (day: string) => `did not answer ${day}`,
@@ -391,6 +340,7 @@ export const en = {
         stays: 'The key stays on this server: never shown again, never exported.',
         rejected: (provider: string) => `${provider} rejected the key.`,
         nothingSaved: 'Nothing is saved.',
+        notAnswered: (provider: string) => `${provider} did not answer.`,
         unreachable: (provider: string) =>
           `The key is saved but not checked: ${provider} did not answer.`,
         accepted: 'Accepted, checked now.',

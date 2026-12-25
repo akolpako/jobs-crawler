@@ -127,10 +127,10 @@ Jetzt sammelt und bewertet `/jobs run` und berichtet Ihnen das Ergebnis. [Alle B
 
 ### Ihr API-Schlüssel
 
-Tragen Sie den Schlüssel unter Einstellungen → KI ein und, wenn Sie möchten, ein Geldlimit pro Lauf; der erste Lauf kostet am meisten, weil zu jeder Firma ein Firmenprofil entsteht. Die Bewertung startet nur auf Knopfdruck. [Was an den Anbieter gesendet wird](docs/ai.md).
+Tragen Sie den Schlüssel unter Einstellungen → KI ein und, wenn Sie möchten, ein Geldlimit pro Lauf, und speichern Sie dann die vorgeschlagenen Modelle; der erste Lauf kostet am meisten, weil zu jeder Firma ein Firmenprofil entsteht. Die Bewertung startet nur auf Knopfdruck. [Was an den Anbieter gesendet wird](docs/ai.md).
 
 > [!NOTE]
-> Ist ein Schlüssel gespeichert, starten die Tipps zu Ihrem Lebenslauf nach dem Hochladen von selbst: Dabei geht sein Text an Anthropic, und das kostet Geld. Wenn Sie das nicht wollen, schalten Sie vor dem Hochladen *Lebenslauf-Tipps* unter Einstellungen → KI aus.
+> Sind Schlüssel und Modelle gespeichert, starten die Tipps zu Ihrem Lebenslauf nach dem Hochladen von selbst: Dabei geht sein Text an Anthropic, und das kostet Geld. Wenn Sie das nicht wollen, stellen Sie vor dem Hochladen *Lebenslauf-Check* unter Einstellungen → KI auf *Aus* und speichern Sie.
 
 ## So funktioniert es
 

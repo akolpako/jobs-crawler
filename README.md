@@ -127,10 +127,10 @@ Now `/jobs run` collects, evaluates and reports. [All commands, and the setup on
 
 ### Your API key
 
-Enter the key in Settings → AI and, if you want, a money limit for each run; the first run costs most, as every company gets a brief. Evaluation starts only when you press the button. [What is sent to the provider](docs/ai.md).
+Enter the key in Settings → AI and, if you want, a money limit for each run, then save the models the page suggests; the first run costs most, as every company gets a brief. Evaluation starts only when you press the button. [What is sent to the provider](docs/ai.md).
 
 > [!NOTE]
-> With a key stored, advice on your CV starts by itself after you upload it: this sends its text to Anthropic and costs money. To prevent it, switch off *CV advice* in Settings → AI before the upload.
+> With a key and models saved, advice on your CV starts by itself after you upload it: this sends its text to Anthropic and costs money. To prevent it, set *CV review* to Off in Settings → AI and save before the upload.
 
 ## How it works
 

@@ -29,7 +29,7 @@ The repository is public. What lands in it, in a file, a commit message, a pull 
 - **Dependencies under a permissive licence.** A new library in the product is under Apache-2.0, MIT, BSD, EPL or a licence as permissive; GPL, AGPL, SSPL and "noncommercial" licences are not taken. The description of the change names the licence.
 - **Data files, fonts and pictures only with a licence that allows redistribution.** The licence text lies next to the file, and a line in the root `NOTICE` names it.
 - **No code copied from other projects.** Ideas and facts are taken from them, never their code.
-- **No logos of the job sites, no published builds.** The jar and the images are built by each user and are not published.
+- **No logos of the job sites, no published builds.** Marks of the AI providers from Simple Icons are allowed, only to name the provider. The jar and the images are built by each user and are not published.
 - **A new site adapter** must be switched off by default, send an honest `User-Agent` (the server's own name, `CrawlerUserAgent`) and be written after reading the site's terms. This is a requirement, not advice: only the owner decides an exception, not the author of the adapter and not a reviewer. The existing exceptions are LinkedIn, asked with the TLS and HTTP/2 fingerprint and the headers of Chrome, and the requests for employers' pages and logos, which name the same Chrome: [curl-impersonate](docs/development.md#curl-impersonate).
 - **Pictures of the app come from the test data.** The screenshots of the tests and the pictures of the README are taken from `E2eData` and `ReadmeData`, never from an installation in use: [docs/images/README.md](docs/images/README.md).
 

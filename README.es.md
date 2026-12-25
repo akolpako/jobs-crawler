@@ -127,10 +127,10 @@ Ahora `/jobs run` recopila, evalúa e informa. [Todos los comandos y la configur
 
 ### Tu clave de API
 
-Introduce la clave en Settings → AI y, si quieres, un límite de gasto por ejecución; la primera es la más cara, porque se prepara una ficha de cada empresa. La evaluación solo empieza cuando pulsas el botón. [Qué se envía al proveedor](docs/ai.md).
+Introduce la clave en Settings → AI y, si quieres, un límite de gasto por ejecución, y guarda los modelos propuestos; la primera es la más cara, porque se prepara una ficha de cada empresa. La evaluación solo empieza cuando pulsas el botón. [Qué se envía al proveedor](docs/ai.md).
 
 > [!NOTE]
-> Con una clave guardada, los consejos sobre tu CV se inician solos después de subirlo: esto envía su texto a Anthropic y cuesta dinero. Para evitarlo, desactiva *CV advice* en Settings → AI antes de subirlo.
+> Con la clave y los modelos guardados, los consejos sobre tu CV se inician solos después de subirlo: esto envía su texto a Anthropic y cuesta dinero. Para evitarlo, pon *CV review* en *Off* en Settings → AI y guarda antes de subirlo.
 
 ## Cómo funciona
 

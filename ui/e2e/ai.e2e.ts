@@ -7,6 +7,7 @@ import { expect, expectAccessible, SERVER, test, withoutBubble } from './fixture
  */
 const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
 const REFUSED_KEY = 'sk-ant-e2e-invented-rejected';
+const NO_MODEL_KEY = 'sk-ant-e2e-invented-nomodel';
 const COST_LIMIT = 'Stop at … $ a run (empty: no limit)';
 const ACCEPTED = 'Anthropic: key accepted, 4 models.';
 
@@ -84,6 +85,32 @@ const preset = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Fill all from a preset' }).getByRole('button', { name });
 const worker = (page: Page, stage: string, name: string) =>
   page.getByRole('group', { name: `${stage} works with` }).getByRole('button', { name });
+
+/**
+ * Tabs from the focused control to the save bar and names each control on the way that was not wholly in the window
+ * above the bar, with the names of all that had the focus.
+ */
+async function tabToSaveBar(page: Page): Promise<{ reached: string[]; hidden: string[] }> {
+  const reached: string[] = [];
+  const hidden: string[] = [];
+  for (let steps = 0; steps < 60; steps++) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement!;
+      const bar = document.querySelector('app-ai-page .savebar .bar')!;
+      const box = element.getBoundingClientRect();
+      return {
+        inBar: bar.contains(element),
+        name: element.getAttribute('aria-label') ?? element.textContent!.trim(),
+        clear: box.top >= 0 && box.bottom <= bar.getBoundingClientRect().top,
+      };
+    });
+    if (focused.inBar) break;
+    reached.push(focused.name);
+    if (!focused.clear) hidden.push(focused.name);
+  }
+  return { reached, hidden };
+}
 
 /** One built-in run on the vacancies of `E2eFilterBatch`, waited for until it ends. */
 async function evaluatedOnce(request: APIRequestContext): Promise<void> {
@@ -308,6 +335,64 @@ test.describe('Settings, AI', () => {
       expect(await storedCostLimit(request)).toBe(5);
       await clearCostLimit(page);
       expect(await storedCostLimit(request)).toBe(0);
+    });
+  }
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    test(`keeps the focused control above the save bar at ${width}px`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await storeBalanced(request);
+      await open(page);
+      await preset(page, 'Economy').focus();
+      await page.keyboard.press('Enter');
+
+      const { reached, hidden } = await tabToSaveBar(page);
+
+      expect(reached).toContain('API models');
+      expect(reached.length).toBeGreaterThan(20);
+      expect(hidden).toEqual([]);
+    });
+  }
+
+  for (const [width, colorScheme] of [
+    [1440, 'light'],
+    [390, 'dark'],
+  ] as const) {
+    test(`says why no model can be chosen at ${width}px`, async ({ page, request }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 900 });
+      await storeKey(request, NO_MODEL_KEY);
+      await open(page);
+
+      await preset(page, 'Balanced').click();
+
+      await expect(picker(page, 'Rating')).toHaveAccessibleName('Rating: Choose a model');
+      await expect(
+        page.getByText('This Anthropic key opens none of the models the presets use.'),
+      ).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      await expectAccessible(page, 'app-ai-page');
+      await withoutBubble(page);
+      await expect(page).toHaveScreenshot(`ai-no-models-${width}.png`);
+
+      const fix = page.getByRole('button', { name: 'Change', exact: true });
+      expect((await fix.boundingBox())!.height).toBeGreaterThanOrEqual(width < 900 ? 40 : 1);
+      await fix.click();
+      await expect(dialog(page)).toHaveAccessibleName('Anthropic');
+
+      await dialog(page).locator('input').fill(KEY);
+      await page.getByRole('button', { name: 'Save key' }).click();
+      await expect(fix).toBeHidden();
+      await expect(page.getByRole('heading', { name: 'AI', exact: true })).toBeFocused();
     });
   }
 

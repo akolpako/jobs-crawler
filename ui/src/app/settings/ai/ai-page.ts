@@ -9,6 +9,8 @@ import {
   signal,
   viewChild,
   viewChildren,
+  afterRenderEffect,
+  DOCUMENT,
 } from '@angular/core';
 import { form, FormField, max, min, required, submit, validate } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
@@ -54,7 +56,15 @@ import { ProviderDialog } from './provider-dialog';
 import { ProviderList } from './provider-list';
 import { SkillDialog } from './skill-dialog';
 import { StageWorkerSwitch } from './stage-worker';
-import { fixedChoice, isReady, lacksWebSearch, money, providerIn, totalCost } from './task-models';
+import {
+  chosenModel,
+  fixedChoice,
+  isReady,
+  lacksWebSearch,
+  money,
+  providerIn,
+  totalCost,
+} from './task-models';
 import { TaskRow } from './task-row';
 
 /** The dialog on the page: of a provider, for the task whose list asked for it or for none, or of the skill. */
@@ -98,6 +108,7 @@ export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
   /** The pipeline store is asked for only when a key or the plan changes, as the shell has it already. */
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly i18n = inject(I18n);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly note = viewChild<ElementRef<HTMLElement>>('note');
@@ -137,7 +148,12 @@ export class AiPage implements HasUnsavedChanges {
     );
     min(path.cost, 0);
     max(path.cost, 1000);
-    validate(path.cost, ({ value }) => (Number.isNaN(value()) ? { kind: 'unread' } : null));
+    validate(path.cost, ({ value }) => {
+      const cost = value();
+      if (cost === null) return null;
+      if (Number.isNaN(cost)) return { kind: 'unread' };
+      return Math.round(cost * 100) / 100 === cost ? null : { kind: 'cents' };
+    });
   });
   readonly unsavedChanges = unsavedChanges(() =>
     this.plan.hasValue() ? planChanges(this.plan.value(), this.draft(), this.limits()) : 0,
@@ -168,6 +184,31 @@ export class AiPage implements HasUnsavedChanges {
       changed: stage !== 'collect' && this.draft()[stage] !== this.stored()[stage],
       tasks: options.filter((task) => task.stage === stage),
     }));
+  });
+  /** Why tasks wait for a model: the key opens none that a preset names. `null` when that is not the case. */
+  protected readonly noModels = computed(() => {
+    if (!this.options.hasValue()) return null;
+    const options = this.options.value();
+    const provider = providerIn(options, PRESET_PROVIDER);
+    if (!provider || !isReady(provider) || provider.modelsAsOf === null) return null;
+    if (options.presets.some((preset) => preset.tasks.length > 0)) return null;
+    const waits = this.stages().some(
+      (row) =>
+        !row.agent &&
+        row.tasks.some(({ task }) => {
+          const choice = this.draft().choices[task];
+          return choice.kind !== 'off' && !chosenModel(options, task, choice);
+        }),
+    );
+    return waits ? this.p().noModels(provider.name) : null;
+  });
+  /** Whether the dialog of a key was last opened by the button of that notice. */
+  private fromNotice = false;
+  /** The notice takes its button with it once the key opens the models: the focus goes to the heading then. */
+  private readonly keepFocus = afterRenderEffect(() => {
+    if (this.dialog() !== null || this.noModels() !== null || !this.fromNotice) return;
+    this.fromNotice = false;
+    if (this.document.activeElement === this.document.body) this.heading()?.nativeElement.focus();
   });
   protected readonly cardCheckSources = computed(() => {
     if (!this.sources.hasValue()) return null;
@@ -213,7 +254,14 @@ export class AiPage implements HasUnsavedChanges {
 
   protected openProvider(provider: ProviderKind, task: AiTask | null = null): void {
     this.keyNote.set(null);
+    this.fromNotice = false;
     this.dialog.set({ kind: 'provider', provider, task });
+  }
+
+  /** The fix of a key that opens no model of the presets. */
+  protected changeKey(): void {
+    this.openProvider(PRESET_PROVIDER);
+    this.fromNotice = true;
   }
 
   protected openRow(row: ProviderKind | 'skill'): void {

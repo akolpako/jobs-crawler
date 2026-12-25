@@ -256,7 +256,7 @@ export const de: Catalog = {
       vacancies: 'Bis zu … Stellen pro Schritt',
       cost: 'Stopp bei … $ pro Lauf (leer: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
-      costInvalid: 'Erlaubt: bis 1000, leer: kein Limit.',
+      costInvalid: 'Erlaubt: bis 1000, auf Cent genau; leer: kein Limit.',
       prices: (day: string) =>
         `Zu den Preisen vom ${day}; die Rechnung steht in der Anthropic-Konsole.`,
       save: 'Speichern',
@@ -320,6 +320,8 @@ export const de: Catalog = {
       inClaudeCode: 'in Claude Code aus',
       notWithSkill: 'mit /jobs nicht verwendet',
       choose: 'Modell wählen',
+      noModels: (provider: string) =>
+        `Dieser ${provider}-Schlüssel gibt keines der Modelle der Vorlagen frei.`,
       off: 'Aus',
       effort: 'Aufwand',
       instead: (name: string) => `Ersatz für ${name}: für diesen Schlüssel nicht verfügbar.`,

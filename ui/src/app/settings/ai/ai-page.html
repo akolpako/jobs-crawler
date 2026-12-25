@@ -47,6 +47,18 @@
         }
       </div>
     </div>
+    <div aria-live="polite">
+      @if (noModels(); as text) {
+        <app-load-problem
+          class="no-models"
+          kind="warn"
+          quiet
+          [text]="text"
+          [fix]="p().change"
+          (retried)="changeKey()"
+        />
+      }
+    </div>
     @for (row of stages(); track row.stage) {
       <div class="stg">
         <div class="who">

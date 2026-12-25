@@ -139,13 +139,26 @@ export class TaskRow {
     const chosen = this.chosen();
     // The same model picked again leaves a preset a preset.
     if (chosen?.provider === picked.provider && chosen.id === picked.model.id) return;
-    this.picked.emit(fixedChoice(picked.provider, picked.model, chosen?.effort ?? null));
+    this.choose(fixedChoice(picked.provider, picked.model, chosen?.effort ?? null));
   }
 
   protected pickEffort(event: Event): void {
     const chosen = this.chosen();
     if (!chosen) return;
     const effort = (event.target as HTMLSelectElement).value as Effort;
-    this.picked.emit({ kind: 'fixed', provider: chosen.provider, model: chosen.id, effort });
+    this.choose({ kind: 'fixed', provider: chosen.provider, model: chosen.id, effort });
+  }
+
+  /** A choice by hand that comes to what a stored preset gives is that preset again, not a change. */
+  private choose(choice: Choice): void {
+    const stored = this.stored();
+    const given =
+      stored.kind === 'preset' ? chosenModel(this.options(), this.task().task, stored) : null;
+    const same =
+      choice.kind === 'fixed' &&
+      given?.provider === choice.provider &&
+      given.id === choice.model &&
+      given.effort === choice.effort;
+    this.picked.emit(same ? stored : choice);
   }
 }

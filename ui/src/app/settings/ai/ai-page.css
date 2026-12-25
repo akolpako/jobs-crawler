@@ -76,7 +76,10 @@ li + li {
   gap: 14px;
   padding-top: 14px;
 }
-/* A field reached by the keyboard and the error below it stay above the sticky save bar. */
+/* A control reached by the keyboard stays above the sticky save bar, a limit with the error below it. */
+:host ::ng-deep :is(button, input, select, a, [tabindex]):not(app-save-bar *, [role='option']) {
+  scroll-margin-bottom: 100px;
+}
 .limits .field {
   scroll-margin-bottom: 140px;
 }
@@ -97,6 +100,10 @@ li + li {
 }
 .limit .field {
   width: 220px;
+}
+.no-models {
+  margin-top: 12px;
+  margin-bottom: 12px;
 }
 .usage,
 .message {

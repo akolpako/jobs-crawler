@@ -89,7 +89,7 @@ final class AnthropicHttp {
             Answer answer;
             try {
                 answer = exchange(client, key, method, path, body);
-            } catch (ResourceAccessException e) {
+            } catch (ResourceAccessException | UncheckedIOException e) {
                 if (unanswered++ == NETWORK_RETRIES) {
                     throw unanswered(path, e);
                 }

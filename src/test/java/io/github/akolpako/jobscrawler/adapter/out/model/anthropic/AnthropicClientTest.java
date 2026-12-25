@@ -305,6 +305,17 @@ class AnthropicClientTest extends ProviderClientContract {
                             e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
         }
 
+        @Test
+        void send_bodyStallsPastTheTimeOfTheCall_failsUnavailable() {
+            silent.createContext("/", this::sendHeadersAndHang);
+            ProviderRequest request = request("submit_filter", true).withTimeout(Duration.ofMillis(300));
+
+            assertThatThrownBy(() -> impatient().send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
         private AnthropicClient impatient() {
             URI address = URI.create("http://127.0.0.1:" + silent.getAddress().getPort());
             return new AnthropicClient(

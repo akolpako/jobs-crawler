@@ -3,9 +3,11 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -112,6 +114,26 @@ class ModelPlanIntegrationTest {
                    {"task": "rating", "mayBeOff": false}, {"task": "translation", "mayBeOff": true},
                    {"task": "cv_review", "stage": "prepare"}, {"task": "cv_fit", "stage": "prepare"}],
                  "providers": [{"provider": "anthropic", "set": true, "webSearch": true}]}""");
+    }
+
+    @Test
+    void getOptions_noAgentHasCalled_hasNoLastCall() {
+        assertThat(mvc.get().uri("/api/model/options"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.agent.lastCallAt")
+                .isNull();
+    }
+
+    @Test
+    void getOptions_afterACallOfATool_saysWhenTheAgentCalled() {
+        new McpCalls(mvc).call("runs_last", Map.of());
+
+        assertThat(mvc.get().uri("/api/model/options"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.agent.lastCallAt")
+                .isNotNull();
     }
 
     private MvcTestResult put(String uri, String body) {

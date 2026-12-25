@@ -15,13 +15,15 @@ record ModelOptionsBody(
         List<TaskOptionBody> tasks,
         List<ProviderOptionBody> providers,
         List<PresetOptionBody> presets,
-        LocalDate pricesAsOf) {
+        LocalDate pricesAsOf,
+        AgentBody agent) {
 
     static ModelOptionsBody from(ModelOptions options) {
         return new ModelOptionsBody(
                 Arrays.stream(AiTask.values()).map(TaskOptionBody::from).toList(),
                 options.providers().stream().map(ProviderOptionBody::from).toList(),
                 options.presets().stream().map(PresetOptionBody::from).toList(),
-                options.pricesAsOf());
+                options.pricesAsOf(),
+                new AgentBody(options.lastAgentCall()));
     }
 }

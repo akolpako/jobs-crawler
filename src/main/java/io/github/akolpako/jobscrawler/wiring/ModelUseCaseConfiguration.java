@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.wiring;
 
+import io.github.akolpako.jobscrawler.application.model.AgentCallService;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
@@ -10,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelUsageService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.out.model.AgentActivity;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
@@ -48,8 +50,14 @@ class ModelUseCaseConfiguration {
     }
 
     @Bean
-    ModelOptionsService modelOptionsService(ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
-        return new ModelOptionsService(keys, tables, providers);
+    ModelOptionsService modelOptionsService(
+            ModelKeyRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
+        return new ModelOptionsService(keys, tables, providers, activity);
+    }
+
+    @Bean
+    AgentCallService agentCallService(AgentActivity activity, Clock clock) {
+        return new AgentCallService(activity, clock);
     }
 
     @Bean

@@ -2796,6 +2796,16 @@ components:
       - running
       - done
       - failed
+    AgentBody:
+      type: object
+      properties:
+        lastCallAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - lastCallAt
     AiStage:
       type: string
       enum:
@@ -5976,6 +5986,8 @@ components:
     ModelOptionsBody:
       type: object
       properties:
+        agent:
+          $ref: "#/components/schemas/AgentBody"
         presets:
           type: array
           items:
@@ -5992,6 +6004,7 @@ components:
           items:
             $ref: "#/components/schemas/TaskOptionBody"
       required:
+      - agent
       - presets
       - pricesAsOf
       - providers

@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoAgentActivity;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyLogoStore;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCvFileStore;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoLimitResets;
@@ -51,7 +52,7 @@ import org.springframework.stereotype.Component;
  * The AI settings and the keys of the providers belong to this machine: an archive neither carries nor replaces them.
  * Nor does it carry the CV: it holds the name and contacts of the user, and the archive is downloaded and passed on.
  * The journal of model calls stays out too: it is short-lived diagnostics that TTL indexes end, and its answers quote
- * vacancies.
+ * vacancies. When an agent last called is a fact of this installation, not of its data, and stays out as well.
  */
 @Component
 public class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
@@ -87,7 +88,8 @@ public class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             MongoCvFileStore.COLLECTION,
             CvFitDocument.COLLECTION,
             ModelCallDocument.COLLECTION,
-            ModelAnswerDocument.COLLECTION);
+            ModelAnswerDocument.COLLECTION,
+            MongoAgentActivity.COLLECTION);
 
     private static final JsonWriterSettings LINE =
             JsonWriterSettings.builder().outputMode(JsonMode.EXTENDED).build();

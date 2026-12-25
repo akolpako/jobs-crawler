@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import io.github.akolpako.jobscrawler.application.port.in.model.RecordAgentCallUseCase;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
@@ -43,11 +46,29 @@ class McpServerTest {
     @Autowired
     private MockMvcTester mvc;
 
+    @Autowired
+    private RecordAgentCallUseCase agentCalls;
+
     private McpCalls mcp;
 
     @BeforeEach
     void setUp() {
         mcp = new McpCalls(mvc);
+    }
+
+    @Test
+    void initializeAndToolsList_areNoCallOfAnAgent() {
+        mcp.request("initialize", INITIALIZE);
+        mcp.request("tools/list", Map.of());
+
+        verifyNoInteractions(agentCalls);
+    }
+
+    @Test
+    void toolCall_isNotedAsACallOfAnAgent() {
+        mcp.call("runs_last", Map.of());
+
+        verify(agentCalls).agentCalled();
     }
 
     @Test

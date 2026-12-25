@@ -34,6 +34,7 @@ import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplica
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.RecordAgentCallUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.CountSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
@@ -128,7 +129,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             ManageCvUseCase.class,
             CheckCvUseCase.class,
             AdviseCvUseCase.class,
-            WriteCvAdviceUseCase.class
+            WriteCvAdviceUseCase.class,
+            RecordAgentCallUseCase.class
         })
 public @interface McpSliceTest {
 

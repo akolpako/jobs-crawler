@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.model.RecordAgentCallUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownSpellingException;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.UnknownProposalException;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
  * the REST API, without {@code null} fields. A refusal of the domain or of a use case becomes an error result with
  * its message for the agent to read and act on, in the main language; any other exception is a fault of the server:
  * an error result with a general text, the exception goes to the log with the stack. The server does not answer with
- * a protocol error.
+ * a protocol error. Every call, a refused one too, is noted as the last call of an agent.
  */
 @Component
 public class ToolResults {
@@ -45,8 +46,10 @@ public class ToolResults {
 
     private final JsonMapper json;
     private final MainLanguageQuery language;
+    private final RecordAgentCallUseCase agentCalls;
 
-    ToolResults(JsonMapper json, MainLanguageQuery language) {
+    ToolResults(JsonMapper json, MainLanguageQuery language, RecordAgentCallUseCase agentCalls) {
+        this.agentCalls = agentCalls;
         this.language = language;
         this.json = json.rebuild()
                 .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
@@ -59,6 +62,7 @@ public class ToolResults {
     }
 
     public CallToolResult call(String tool, Supplier<?> action) {
+        agentCalls.agentCalled();
         try {
             Object result = action.get();
             String text = result instanceof String message ? message : json.writeValueAsString(result);

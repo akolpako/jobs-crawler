@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuer
 import io.github.akolpako.jobscrawler.application.port.in.model.PresetOption;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderOption;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.out.model.AgentActivity;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
@@ -34,7 +35,11 @@ public class ModelOptionsService implements ModelOptionsQuery {
     private final ModelTables tables;
     private final EvaluationModel providers;
 
-    public ModelOptionsService(ModelKeyRepository keys, ModelTables tables, EvaluationModel providers) {
+    private final AgentActivity activity;
+
+    public ModelOptionsService(
+            ModelKeyRepository keys, ModelTables tables, EvaluationModel providers, AgentActivity activity) {
+        this.activity = activity;
         this.keys = keys;
         this.tables = tables;
         this.providers = providers;
@@ -49,7 +54,8 @@ public class ModelOptionsService implements ModelOptionsQuery {
                         .flatMap(provider -> tables.table(provider).stream())
                         .map(ModelTable::pricesAsOf)
                         .min(LocalDate::compareTo)
-                        .orElseThrow());
+                        .orElseThrow(),
+                activity.lastUse().orElse(null));
     }
 
     private ProviderOption provider(ProviderKind provider) {

@@ -209,6 +209,29 @@ test.describe('Settings, AI', () => {
     await expect(preset(page, 'Balanced')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('keeps the open list at its button while the page scrolls', async ({ page, request }) => {
+    await storeBalanced(request);
+    await open(page);
+    const button = picker(page, 'Rating');
+    await button.click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    const before = (await button.boundingBox())!;
+
+    await page.mouse.move(before.x - 20, before.y);
+    await page.mouse.wheel(0, 120);
+
+    await expect.poll(async () => (await button.boundingBox())!.y).toBeLessThan(before.y - 60);
+    await expect
+      .poll(async () => {
+        const at = (await button.boundingBox())!;
+        const box = (await list.boundingBox())!;
+        const gap = box.y > at.y ? box.y - at.y - at.height : at.y - box.y - box.height;
+        return Math.abs(gap);
+      })
+      .toBeLessThan(20);
+  });
+
   test('says which model a preset stands in for', async ({ page, request }) => {
     await storeBalanced(request, 'sk-ant-e2e-invented-fallback');
     await open(page);

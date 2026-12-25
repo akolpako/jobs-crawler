@@ -81,6 +81,21 @@ describe('ModelPicker', () => {
     expect(document.activeElement).toBe(item('Sonnet'));
   });
 
+  it('follows its button while an element around it scrolls', async () => {
+    await open('rating');
+    const scroller = document.createElement('div');
+    element.before(scroller);
+    scroller.append(element);
+    vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 100, 120, 30));
+
+    scroller.dispatchEvent(new Event('scroll'));
+
+    const menu = element.querySelector<HTMLElement>('[popover]')!;
+    expect(menu.style.left).toBe('40px');
+    expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(130);
+    scroller.replaceWith(element);
+  });
+
   it('offers Off only for a task that may be off', async () => {
     await open('translation');
 

@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
+  DOCUMENT,
   ElementRef,
   inject,
   Injector,
@@ -156,7 +158,6 @@ const GAP = 4;
   styleUrl: './model-picker.css',
   host: {
     '(window:resize)': 'place()',
-    '(document:scroll)': 'place()',
   },
 })
 export class ModelPicker {
@@ -209,6 +210,14 @@ export class ModelPicker {
   protected readonly nothingFound = computed(
     () => this.query().trim() !== '' && this.groups().length === 0,
   );
+
+  constructor() {
+    const document = inject(DOCUMENT);
+    const scrolled = () => this.place();
+    // On a wide window the page scrolls inside the shell, and the scroll of an element does not bubble.
+    document.addEventListener('scroll', scrolled, true);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('scroll', scrolled, true));
+  }
 
   focus(): void {
     this.button().nativeElement.focus();

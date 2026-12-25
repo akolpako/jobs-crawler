@@ -69,19 +69,20 @@ public class ModelKeyService implements ManageModelKeyUseCase {
 
     @Override
     public KeySummary saveKey(ApiKey key) {
-        return save(provider(), ProviderAccess.of(key));
+        return save(provider(), ProviderAccess.of(key), AiSettings.UNSAVED);
     }
 
     /**
      * Stores the access unless the provider refuses it, as {@link #saveKey} does.
      *
+     * @param firstPlan stored with the key while no plan is saved; from then on it is the plan of the user
      * @throws InvalidValueException when the provider refused the key; what was stored before stays
      */
-    public KeySummary save(ProviderKind provider, ProviderAccess access) {
+    public KeySummary save(ProviderKind provider, ProviderAccess access, AiSettings firstPlan) {
         Answer answer = askAboutNewKey(provider, access);
         Instant now = clock.instant();
         KeyCheck check = new KeyCheck(now, answer.outcome());
-        keepPlan(provider);
+        keepPlan(provider, firstPlan);
         return KeySummary.of(OptimisticRetry.call(() -> keys.save(ModelKey.replacing(
                         provider,
                         access,
@@ -90,14 +91,13 @@ public class ModelKeyService implements ManageModelKeyUseCase {
                 .checked(check, answer.models()))));
     }
 
-    // The server works with this plan while none is saved; from the first key on it is one the user has. Its models are
-    // those of one provider, so the key of another does not bring it.
-    private void keepPlan(ProviderKind provider) {
+    // The models of a preset are those of one provider, so the key of another does not bring a plan.
+    private void keepPlan(ProviderKind provider, AiSettings firstPlan) {
         if (provider != TaskChoice.PRESET_PROVIDER || settings.find().isPresent()) {
             return;
         }
         try {
-            settings.save(AiSettings.UNSAVED);
+            settings.save(firstPlan);
         } catch (ConcurrentUpdateException e) {
             log.debug("The plan was saved meanwhile", e);
         }

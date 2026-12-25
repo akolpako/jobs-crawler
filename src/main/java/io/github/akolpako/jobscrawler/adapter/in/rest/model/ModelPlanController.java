@@ -18,7 +18,7 @@ class ModelPlanController {
         this.configure = configure;
     }
 
-    /** With nothing saved yet every required task answers {@code unset}, and the {@code version} is null. */
+    /** With nothing saved yet the {@code version} is null; the plan is Balanced with a key, without one no task has a model. */
     @GetMapping
     ModelPlanBody get() {
         return ModelPlanBody.from(configure.plan());

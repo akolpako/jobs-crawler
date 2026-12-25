@@ -43,7 +43,7 @@ public class ModelPlanService implements ConfigurePlanUseCase {
 
     @Override
     public AiSettings plan() {
-        return settings.find().orElse(AiSettings.EMPTY);
+        return settings.find().orElseGet(() -> UnsavedPlan.of(keys));
     }
 
     @Override

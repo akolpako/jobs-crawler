@@ -197,7 +197,7 @@ export class AiPage implements HasUnsavedChanges {
           return choice.kind !== 'off' && !chosenModel(options, task, choice);
         }),
     );
-    return waits ? this.p().noModels(provider.name, provider.models.length > 0) : null;
+    return waits ? this.p().noModels(provider.name) : null;
   });
   protected readonly cardCheckSources = computed(() => {
     if (!this.sources.hasValue()) return null;
@@ -244,6 +244,11 @@ export class AiPage implements HasUnsavedChanges {
   protected openProvider(provider: ProviderKind, task: AiTask | null = null): void {
     this.keyNote.set(null);
     this.dialog.set({ kind: 'provider', provider, task });
+  }
+
+  /** The fix of a key that opens no model of the presets. */
+  protected changeKey(): void {
+    this.openProvider(PRESET_PROVIDER);
   }
 
   protected openRow(row: ProviderKind | 'skill'): void {

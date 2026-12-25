@@ -528,20 +528,21 @@ describe('AiPage', () => {
       ...withProvider({ models }),
       presets: OPTIONS.presets.map(({ tier }) => ({ tier, tasks: [] })),
     });
-    const why = () => textOf(element.querySelector('.no-models'));
+    const why = () => textOf(element.querySelector('.no-models .text'));
 
-    it('is named as the reason, with what to do', async () => {
-      await open(BALANCED, closed([]));
+    it.each([[[]], [[UNPRICED]]])('is named as the reason, with the models %j', async (models) => {
+      await open(BALANCED, closed(models));
 
-      expect(why()).toBe(
-        'This Anthropic key opens none of the models the presets use. Allow them for the key at Anthropic, then press Change and Check key, or replace the key there.',
-      );
+      expect(why()).toBe('This Anthropic key opens none of the models the presets use.');
     });
 
-    it('also offers the models chosen by hand when the key lists some', async () => {
-      await open(BALANCED, closed([UNPRICED]));
+    it('has one button that opens the key of the provider', async () => {
+      await open(BALANCED, closed([]));
 
-      expect(why()).toContain('Or choose a model at each task.');
+      element.querySelector<HTMLButtonElement>('.no-models button')!.click();
+      await settle();
+
+      expect(textOf(element.querySelector('app-provider-dialog h2'))).toBe('Anthropic');
     });
 
     it('is not mentioned once no task waits for a model', async () => {

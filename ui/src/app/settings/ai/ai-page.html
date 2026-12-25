@@ -49,7 +49,14 @@
     </div>
     <div aria-live="polite">
       @if (noModels(); as text) {
-        <p class="notice-warn no-models">{{ text }}</p>
+        <app-load-problem
+          class="no-models"
+          kind="warn"
+          quiet
+          [text]="text"
+          [fix]="p().change"
+          (retried)="changeKey()"
+        />
       }
     </div>
     @for (row of stages(); track row.stage) {

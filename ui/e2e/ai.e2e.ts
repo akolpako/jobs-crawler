@@ -383,6 +383,11 @@ test.describe('Settings, AI', () => {
       await expectAccessible(page, 'app-ai-page');
       await withoutBubble(page);
       await expect(page).toHaveScreenshot(`ai-no-models-${width}.png`);
+
+      const fix = page.getByRole('button', { name: 'Change', exact: true });
+      expect((await fix.boundingBox())!.height).toBeGreaterThanOrEqual(width < 900 ? 40 : 1);
+      await fix.click();
+      await expect(dialog(page)).toHaveAccessibleName('Anthropic');
     });
   }
 

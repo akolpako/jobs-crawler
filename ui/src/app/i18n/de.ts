@@ -320,8 +320,8 @@ export const de: Catalog = {
       inClaudeCode: 'in Claude Code aus',
       notWithSkill: 'mit /jobs nicht verwendet',
       choose: 'Modell wählen',
-      noModels: (provider: string, others: boolean) =>
-        `Dieser ${provider}-Schlüssel gibt keines der Modelle der Vorlagen frei. Geben Sie sie bei ${provider} für den Schlüssel frei und wählen Sie dann „Ändern“ und „Schlüssel prüfen“, oder ersetzen Sie dort den Schlüssel.${others ? ' Oder wählen Sie bei jeder Aufgabe selbst ein Modell.' : ''}`,
+      noModels: (provider: string) =>
+        `Dieser ${provider}-Schlüssel gibt keines der Modelle der Vorlagen frei.`,
       off: 'Aus',
       effort: 'Aufwand',
       instead: (name: string) => `Ersatz für ${name}: für diesen Schlüssel nicht verfügbar.`,

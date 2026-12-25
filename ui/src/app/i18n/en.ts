@@ -323,8 +323,8 @@ export const en = {
       inClaudeCode: 'in Claude Code',
       notWithSkill: 'not used with /jobs',
       choose: 'Choose a model',
-      noModels: (provider: string, others: boolean) =>
-        `This ${provider} key opens none of the models the presets use. Allow them for the key at ${provider}, then press Change and Check key, or replace the key there.${others ? ' Or choose a model at each task.' : ''}`,
+      noModels: (provider: string) =>
+        `This ${provider} key opens none of the models the presets use.`,
       off: 'Off',
       effort: 'Effort',
       instead: (name: string) => `Stands in for ${name}, which this key does not offer.`,

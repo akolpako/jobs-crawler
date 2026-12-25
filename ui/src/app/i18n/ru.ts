@@ -322,8 +322,8 @@ export const ru: Catalog = {
       inClaudeCode: 'в Claude Code',
       notWithSkill: 'с /jobs не используется',
       choose: 'Выберите модель',
-      noModels: (provider: string, others: boolean) =>
-        `Этот ключ ${provider} не открывает ни одной модели из наборов. Разрешите их для ключа в ${provider}, затем нажмите «Изменить» и «Проверить ключ» — или замените там ключ.${others ? ' Либо выберите модель у каждой задачи сами.' : ''}`,
+      noModels: (provider: string) =>
+        `Этот ключ ${provider} не открывает ни одной модели из наборов.`,
       off: 'Выключено',
       effort: 'Усилие',
       instead: (name: string) => `Вместо ${name}: этому ключу она недоступна.`,

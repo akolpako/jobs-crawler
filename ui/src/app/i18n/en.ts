@@ -656,7 +656,12 @@ export const en = {
         cardCheck: 'Check cards with the model before downloading',
         cardCheckSends:
           'The role, company, city and other details of each new card go to the model provider, with your active hard rules and notes.',
-        cardCheckNoKey: 'Needs an API key:',
+        cardCheckOff: (task: string) => `“${task}” is off, so no cards are checked.`,
+        cardCheckNoModel: (task: string) => `“${task}” has no model, so no cards are checked.`,
+        cardCheckNoKey: (provider: string) =>
+          `No cards are checked: there is no working ${provider} API key.`,
+        cardCheckGone: (task: string, provider: string) =>
+          `No cards are checked: ${provider} does not offer the model of “${task}”.`,
         aiSettings: 'Settings → AI',
       },
     },
@@ -1531,7 +1536,7 @@ export const en = {
   },
   prepare: {
     title: 'Prepare',
-    hint: 'Send each application yourself, then mark it as applied. One CV serves every application: Your CV checks it without a model and, with an API key, Claude recommends what to change. The agent does the same with',
+    hint: 'Send each application yourself, then mark it as applied. One CV serves every application: Your CV checks it without a model, and a model can recommend what to change. The agent does the same with',
     other: 'Other',
     pages: 'Pages',
     goToReview: 'Go to Review',
@@ -1581,7 +1586,7 @@ export const en = {
       inCv: 'In your CV',
       notInCv: 'Not in your CV',
       pickedByShape: 'Technical words of the vacancy, found without a model',
-      pickedByModel: 'Words of the vacancy picked by Claude; a dot marks what it requires',
+      pickedByModel: 'Words of the vacancy picked by a model; a dot marks what it requires',
       importanceTip: {
         required: 'Required by the vacancy',
         preferred: 'Preferred by the vacancy',
@@ -1741,10 +1746,13 @@ export const en = {
     advice: {
       settings: 'Settings → AI',
       noKeyLabel: 'No API key',
-      noKey: 'Recommendations need an API key.',
+      noKey: (provider: string) => `Recommendations need a key of ${provider}.`,
       addKey: 'Add key',
       offLabel: 'Off',
-      off: 'CV advice is off: your CV is sent nowhere.',
+      off: (task: string) => `“${task}” is off: your CV is not sent for it.`,
+      noModelLabel: 'No model',
+      noModel: (task: string, provider: string) =>
+        `“${task}” has no model: the key of ${provider} cannot use the one set for it.`,
       turnOn: 'Turn on',
       agentLabel: 'Agent',
       agentAdvises: 'Your agent gives the recommendations: run /jobs prepare in Claude Code.',
@@ -1753,25 +1761,33 @@ export const en = {
       start: 'Get recommendations',
       again: 'Check again',
       retry: 'Try again',
-      readsCv: 'Claude reads your CV',
-      readsVacancy: 'Claude reads the vacancy next to your CV',
+      readsCv: (provider: string) => `${provider} gets your name and the text of your CV`,
+      readsVacancy: (provider: string) =>
+        `${provider} gets the vacancy, your name and the text of your CV`,
       price: (cost: string) => `About ${cost} (Settings → AI)`,
-      running: 'Claude is reading your CV…',
-      busy: 'Claude is reading your CV, started in another tab…',
+      priceUnknown: 'The price of this model is not known',
+      running: (provider: string) => `${provider} is reading your CV…`,
+      busy: (provider: string) => `${provider} is reading your CV, started in another tab…`,
       runningTip: 'Running: from half a minute to two minutes; you can leave the page',
       failedLabel: 'Failed',
       interruptedLabel: 'Interrupted',
       limitedLabel: 'Limited',
       stopped: {
-        interrupted: 'Recommendations stopped: the server went down during the check.',
-        key_rejected: 'Recommendations stopped: Anthropic rejected the API key.',
-        billing: 'Recommendations stopped: Anthropic refused because of billing.',
-        model_unavailable: 'Recommendations stopped: no model of Anthropic is open to this key.',
-        unavailable: 'Recommendations stopped: Anthropic is not available now.',
-        rate_limited: 'Recommendations stopped: Anthropic limits the requests of this key.',
-        rejected_request: 'Recommendations stopped: Anthropic rejected the request.',
-        fault: 'Recommendations stopped: the server failed; its log says why.',
-      } as Readonly<Record<string, string>>,
+        interrupted: () => 'Recommendations stopped: the server went down during the check.',
+        key_rejected: (provider: string) =>
+          `Recommendations stopped: ${provider} rejected the API key.`,
+        billing: (provider: string) =>
+          `Recommendations stopped: ${provider} refused because of billing.`,
+        model_unavailable: (provider: string) =>
+          `Recommendations stopped: no model of ${provider} is open to this key.`,
+        unavailable: (provider: string) =>
+          `Recommendations stopped: ${provider} is not available now.`,
+        rate_limited: (provider: string) =>
+          `Recommendations stopped: ${provider} limits the requests of this key.`,
+        rejected_request: (provider: string) =>
+          `Recommendations stopped: ${provider} rejected the request.`,
+        fault: () => 'Recommendations stopped: the server failed; its log says why.',
+      } as Readonly<Record<string, (provider: string) => string>>,
       stoppedOther: 'Recommendations stopped: the check failed.',
       fixes: {
         key_rejected: 'Replace key',
@@ -2118,13 +2134,14 @@ export const en = {
             `${name}: the card check reached its limit of money for one run.`,
           limit_time: (name: string) =>
             `${name}: the card check reached its limit of time for one run.`,
-          no_key: (name: string) => `${name}: the card check did not run without an Anthropic key.`,
+          no_key: (name: string) =>
+            `${name}: the card check did not run: there is no API key for its model.`,
           model_unavailable: (name: string) =>
-            `${name}: the card check did not run, no model of Anthropic is open to this key.`,
+            `${name}: the card check did not run: the key cannot use a model for it.`,
           price_unknown: (name: string) =>
             `${name}: the card check did not run, the price of the model is not known.`,
-          provider_error: (name: string, error: string | null) =>
-            `${name}: the card check stopped, the request to Anthropic failed${error ? ` (${error})` : ''}.`,
+          provider_error: (name: string, provider: string | null, error: string | null) =>
+            `${name}: the card check stopped, the request to ${provider ?? 'the model provider'} failed${error ? ` (${error})` : ''}.`,
           malformed_reply: (name: string) =>
             `${name}: the card check stopped, the answer of the model could not be read.`,
         },

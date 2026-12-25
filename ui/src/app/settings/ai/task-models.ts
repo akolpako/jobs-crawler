@@ -63,6 +63,12 @@ export function isReady(provider: ProviderOption): boolean {
   return provider.state === 'accepted' || provider.state === 'unchecked';
 }
 
+/** The short name a provider gives a model, listed now or before; `null` when it does not know the id. */
+export function knownName(provider: ProviderOption, id: string): string | null {
+  const name = provider.models.find((model) => model.id === id)?.name ?? provider.modelNames[id];
+  return name ? shortName(name) : null;
+}
+
 /** The model of a choice; `null` for none, off, and a preset that has no model for the task. */
 export function chosenModel(
   options: ModelOptions,

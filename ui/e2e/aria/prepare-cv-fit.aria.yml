@@ -12,6 +12,6 @@
 - heading "Recommendations" [level=4]
 - list:
   - listitem:
-    - text: No API key Recommendations need an API key.
+    - text: No API key Recommendations need a key of Anthropic.
     - link "Add key":
       - /url: /settings/ai

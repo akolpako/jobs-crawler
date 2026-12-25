@@ -19,6 +19,11 @@ export interface CardMessage {
  * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot
  * be switched on. The card keeps no draft: the page does.
  */
+/** `problem` says why the model checks no card; `null` when it can. */
+export interface CardCheckModel {
+  readonly problem: string | null;
+}
+
 @Component({
   selector: 'app-source-card',
   imports: [SaveConflict, WriteControl, RouterLink],
@@ -58,14 +63,13 @@ export interface CardMessage {
         </label>
       </div>
       <div class="body"><ng-content /></div>
-      @if (adapter() && keyStored() !== null) {
+      @if (adapter() && cardCheckModel(); as model) {
         <div class="check">
           <label class="switch">
             <input
               type="checkbox"
               role="switch"
               [checked]="cardCheck()"
-              [disabled]="!keyStored()"
               [appWrite]="busy()"
               [attr.aria-describedby]="id() + '-check-about'"
               (change)="cardCheckSwitched($event)"
@@ -74,9 +78,9 @@ export interface CardMessage {
           </label>
           <div class="about" [id]="id() + '-check-about'">
             <p>{{ w().cardCheckSends }}</p>
-            @if (!keyStored()) {
+            @if (model.problem; as problem) {
               <p>
-                {{ w().cardCheckNoKey }}
+                {{ problem }}
                 <a class="link" routerLink="/settings/ai">{{ w().aiSettings }}</a>
               </p>
             }
@@ -269,8 +273,8 @@ export class SourceCard {
   readonly enabled = input(false);
   /** The switch of the card check as the draft has it. */
   readonly cardCheck = input(false);
-  /** Whether a provider key is stored; `null` while that is unknown, which leaves the card check out. */
-  readonly keyStored = input<boolean | null>(null);
+  /** The model of the card check; `null` while it is unknown, which leaves the card check out. */
+  readonly cardCheckModel = input<CardCheckModel | null>(null);
   /** The draft differs from what is saved. */
   readonly dirty = input(false);
   /** A write of this source is on its way: the switches and the buttons take no press. */

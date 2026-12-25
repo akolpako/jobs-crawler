@@ -37,6 +37,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
@@ -281,6 +282,24 @@ class CvAdviceServiceTest extends CvAdviceHarness {
 
             assertThat(service.availability(AiTask.CV_REVIEW, cv).blockedBy())
                     .isEqualTo(AdviceAvailability.Blocker.ADVICE_OFF);
+            assertThat(service.availability(AiTask.CV_FIT, cv).blockedBy()).isNull();
+        }
+
+        @Test
+        void availability_modelOfOneTaskNotOfTheKey_blocksThatAdviceAlone() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            keys.save(ModelKeyFixture.create()
+                    .withOffered(NOW, OfferedModelFixture.of(ModelTableFixture.SONNET, "Claude Sonnet 5.5", "sonnet"))
+                    .build());
+            settings.save(AiSettingsFixture.create()
+                    .withModel(AiTask.CV_REVIEW, ModelTableFixture.OPUS, null)
+                    .withModel(AiTask.CV_FIT, ModelTableFixture.SONNET, null)
+                    .build());
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(service.availability(AiTask.CV_REVIEW, cv))
+                    .isEqualTo(
+                            new AdviceAvailability(AdviceAvailability.Blocker.NO_MODEL, ProviderKind.ANTHROPIC, null));
             assertThat(service.availability(AiTask.CV_FIT, cv).blockedBy()).isNull();
         }
 

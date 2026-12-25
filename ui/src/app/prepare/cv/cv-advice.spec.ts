@@ -1,12 +1,25 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CvAdvice } from '../../api/cv';
 import { AdviceCall, CvAdvicePart } from './cv-advice';
 import { CAN_RUN, NOT_ASKED, REVIEWED } from './test-data';
+import { ANTHROPIC, OPTIONS, SONNET } from '../../settings/ai/plan-testing';
 import { tipOf } from '../../shared/tip/tip-testing';
 
-const KEY_MISSING: CvAdvice = { canRun: false, blockedBy: 'key_missing', estimateUsd: null };
-const BY_AGENT: CvAdvice = { canRun: false, blockedBy: 'by_agent', estimateUsd: null };
+const KEY_MISSING: CvAdvice = {
+  canRun: false,
+  blockedBy: 'key_missing',
+  provider: 'anthropic',
+  estimateUsd: null,
+};
+const BY_AGENT: CvAdvice = {
+  canRun: false,
+  blockedBy: 'by_agent',
+  provider: 'anthropic',
+  estimateUsd: null,
+};
 
 describe('CvAdvicePart', () => {
   let fixture: ComponentFixture<CvAdvicePart>;
@@ -19,7 +32,9 @@ describe('CvAdvicePart', () => {
     busy = false,
     target: 'cv' | 'vacancy' = 'cv',
   ): void {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
     fixture = TestBed.createComponent(CvAdvicePart);
     fixture.componentRef.setInput('call', call);
     fixture.componentRef.setInput('advice', advice);
@@ -64,7 +79,9 @@ describe('CvAdvicePart', () => {
 
     expect(text(element)).toBe('Get recommendations');
     expect(button()!.classList).toContain('primary');
-    expect(tipOf(button()!)).toBe('Claude reads your CV. About $0.04 (Settings → AI)');
+    expect(tipOf(button()!)).toBe(
+      'Anthropic gets your name and the text of your CV. About $0.04 (Settings → AI)',
+    );
 
     button()!.click();
     expect(starts).toBe(1);
@@ -74,7 +91,7 @@ describe('CvAdvicePart', () => {
     render(NOT_ASKED, CAN_RUN, false, 'vacancy');
 
     expect(tipOf(button()!)).toBe(
-      'Claude reads the vacancy next to your CV. About $0.04 (Settings → AI)',
+      'Anthropic gets the vacancy, your name and the text of your CV. About $0.04 (Settings → AI)',
     );
   });
 
@@ -98,10 +115,10 @@ describe('CvAdvicePart', () => {
     expect(finished()).toBe('Checked 6 Dec · Opus 5.5');
   });
 
-  it('says Claude reads the CV while it runs, the time in the bubble, and offers no button', () => {
+  it('names the provider reading the CV while it runs, the time in the bubble, and offers no button', () => {
     render({ ...NOT_ASKED, state: 'running' });
 
-    expect(line()).toBe('Claude is reading your CV…');
+    expect(line()).toBe('Anthropic is reading your CV…');
     expect(icon('app-cv-line')).toBe(
       'Running: from half a minute to two minutes; you can leave the page',
     );
@@ -111,7 +128,7 @@ describe('CvAdvicePart', () => {
   it('says a running call was started in another tab', () => {
     render({ ...NOT_ASKED, state: 'running' }, CAN_RUN, true);
 
-    expect(line()).toBe('Claude is reading your CV, started in another tab…');
+    expect(line()).toBe('Anthropic is reading your CV, started in another tab…');
   });
 
   it.each([
@@ -152,17 +169,72 @@ describe('CvAdvicePart', () => {
   it('asks for a key in Settings → AI without a key', () => {
     render(NOT_ASKED, KEY_MISSING);
 
-    expect(problem()).toBe('Recommendations need an API key.');
+    expect(problem()).toBe('Recommendations need a key of Anthropic.');
     expect(text(fix())).toBe('Add key');
     expect(fix()!.getAttribute('href')).toBe('/settings/ai');
     expect(button()).toBeNull();
   });
 
-  it('says CV advice is off and leads to turn it on', () => {
-    render(NOT_ASKED, { canRun: false, blockedBy: 'advice_off', estimateUsd: null });
+  it('says the task of the CV is off and leads to turn it on', () => {
+    render(NOT_ASKED, {
+      canRun: false,
+      blockedBy: 'advice_off',
+      provider: 'anthropic',
+      estimateUsd: null,
+    });
 
-    expect(problem()).toBe('CV advice is off: your CV is sent nowhere.');
+    expect(problem()).toBe('“CV review” is off: your CV is not sent for it.');
     expect(text(fix())).toBe('Turn on');
+  });
+
+  it('names the task for a vacancy that is off', () => {
+    render(
+      NOT_ASKED,
+      { canRun: false, blockedBy: 'advice_off', provider: 'anthropic', estimateUsd: null },
+      false,
+      'vacancy',
+    );
+
+    expect(problem()).toBe('“CV for a vacancy” is off: your CV is not sent for it.');
+  });
+
+  it('says the task has no model the key can use and leads to choose one', () => {
+    render(NOT_ASKED, {
+      canRun: false,
+      blockedBy: 'no_model',
+      provider: 'anthropic',
+      estimateUsd: null,
+    });
+
+    expect(icon('app-attention')).toBe('No model');
+    expect(problem()).toBe(
+      '“CV review” has no model: the key of Anthropic cannot use the one set for it.',
+    );
+    expect(text(fix())).toBe('Choose models');
+    expect(fix()!.getAttribute('href')).toBe('/settings/ai');
+    expect(button()).toBeNull();
+  });
+
+  it('says the price of the model is not known', () => {
+    render(NOT_ASKED, { ...CAN_RUN, estimateUsd: null });
+
+    expect(tipOf(button()!)).toBe(
+      'Anthropic gets your name and the text of your CV. The price of this model is not known',
+    );
+  });
+
+  it('names a model whose id is no name as its provider lists it', async () => {
+    render({ ...REVIEWED, model: 'm-7' });
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/model/options')
+      .flush({
+        ...OPTIONS,
+        providers: [{ ...ANTHROPIC, models: [{ ...SONNET, id: 'm-7', name: 'Model Seven' }] }],
+      });
+    await fixture.whenStable();
+
+    expect(finished()).toBe('Checked 6 Dec · Model Seven · $0.04');
   });
 
   it('names the command of the agent when Prepare is left to it, without a button', () => {
@@ -180,21 +252,27 @@ describe('CvAdvicePart', () => {
 
     expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
     expect(button()).toBeNull();
+    expect(problem()).toContain('run /jobs prepare in Claude Code');
   });
 
   it('says a CV without text gets no recommendations', () => {
-    render(NOT_ASKED, { canRun: false, blockedBy: 'no_text', estimateUsd: null });
+    render(NOT_ASKED, {
+      canRun: false,
+      blockedBy: 'no_text',
+      provider: 'anthropic',
+      estimateUsd: null,
+    });
 
     expect(line()).toBe('Recommendations need the text of the CV.');
     expect(element.querySelector('button')).toBeNull();
   });
 
-  it('keeps the done recommendations dated once the key is gone, without a button', () => {
+  it('keeps the done recommendations dated once the key is gone, the reason under them', () => {
     render(REVIEWED, KEY_MISSING);
 
     expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
     expect(button()).toBeNull();
-    expect(element.querySelector('app-attention')).toBeNull();
+    expect(problem()).toBe('Recommendations need a key of Anthropic.');
   });
 
   it('shows the refusal of a start', () => {

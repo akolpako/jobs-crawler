@@ -8,17 +8,26 @@ import { provideRouter } from '@angular/router';
 import { Places, PlaceSearch } from '../api/place';
 import { MAGENWIL, place, TREE } from '../api/place-testing';
 import { SourceConfig } from '../api/source';
-import { ModelKey } from '../api/model';
+import { ModelOptions, ModelPlan } from '../api/model';
 import { source } from '../collect/test-data';
 import { tipOf } from '../shared/tip/tip-testing';
 import { SourcesPage } from './sources-page';
-import { KEY, NO_KEY } from './ai/ai-testing';
+import {
+  BALANCED,
+  fixedTask,
+  NO_PROVIDER_KEY,
+  offChoice,
+  OPTIONS,
+  withProvider,
+  withTasks,
+} from './ai/plan-testing';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { expectOneRequestPerPress } from '../api/write-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 
+const GONE_MODEL = fixedTask('card_check', 'claude-gone');
 const JOBSCH = source('jobsch', {
   keywords: ['java', 'spring boot'],
   locations: [],
@@ -74,7 +83,7 @@ describe('SourcesPage', () => {
   async function open(
     sources: SourceConfig[] = [JOBSCH, LINKEDIN, SWISSDEVJOBS],
     places: Places = PLACES,
-    key: ModelKey = KEY,
+    models: { plan?: ModelPlan; options?: ModelOptions } = {},
   ): Promise<void> {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClientTesting()],
@@ -86,8 +95,13 @@ describe('SourcesPage', () => {
     TestBed.tick();
     http.expectOne('/api/sources').flush(sources);
     http.expectOne('/api/places').flush(places);
-    http.expectOne('/api/model/key').flush(key);
+    answerModels(models);
     await settle();
+  }
+
+  function answerModels({ plan = BALANCED, options = OPTIONS } = {}): void {
+    http.expectOne('/api/model/plan').flush(plan);
+    http.expectOne('/api/model/options').flush(options);
   }
 
   const cards = () =>
@@ -330,7 +344,7 @@ describe('SourcesPage', () => {
     TestBed.tick();
     http.expectOne('/api/sources').flush([LINKEDIN]);
     http.expectOne('/api/places').flush(null, { status: 503, statusText: 'Service Unavailable' });
-    http.expectOne('/api/model/key').flush(KEY);
+    answerModels();
     await settle();
 
     expect(element.querySelector('[role=alert]')).not.toBeNull();
@@ -587,14 +601,31 @@ describe('SourcesPage', () => {
       expect(card('jobs.ch').querySelector('.foot button.primary')).toBeNull();
     });
 
-    it('cannot be switched on without a stored key', async () => {
-      await open(undefined, undefined, NO_KEY);
+    it.each([
+      [
+        'the task is off',
+        { plan: withTasks(BALANCED, offChoice('card_check')) },
+        '“Card check” is off, so no cards are checked.',
+      ],
+      [
+        'no key is stored',
+        { options: withProvider(NO_PROVIDER_KEY) },
+        'No cards are checked: there is no working Anthropic API key.',
+      ],
+      [
+        'the provider dropped the model',
+        { options: withProvider({ models: [] }), plan: withTasks(BALANCED, GONE_MODEL) },
+        'No cards are checked: Anthropic does not offer the model of “Card check”.',
+      ],
+    ])('says that no card is checked when %s', async (_, models, sentence) => {
+      await open(undefined, undefined, models);
 
-      expect(check('jobs.ch').disabled).toBe(true);
+      expect(card('jobs.ch').querySelector('.check')?.textContent).toContain(sentence);
       expect(card('jobs.ch').querySelector('.check a')?.getAttribute('href')).toBe('/settings/ai');
+      expect(check('jobs.ch').disabled).toBe(false);
     });
 
-    it('is left out when the key does not load, and comes with a retry', async () => {
+    it('is left out when the models do not load, and comes with a retry', async () => {
       TestBed.configureTestingModule({
         providers: [provideRouter([]), provideHttpClientTesting()],
       });
@@ -605,7 +636,8 @@ describe('SourcesPage', () => {
       TestBed.tick();
       http.expectOne('/api/sources').flush([JOBSCH]);
       http.expectOne('/api/places').flush(PLACES);
-      flushProblem(http.expectOne('/api/model/key'), 404, 'Mongo is down');
+      flushProblem(http.expectOne('/api/model/plan'), 404, 'Mongo is down');
+      http.expectOne('/api/model/options').flush(OPTIONS);
       await settle();
 
       expect(element.querySelector('app-load-problem')?.textContent).toContain('Mongo is down');
@@ -613,7 +645,8 @@ describe('SourcesPage', () => {
 
       button('Retry').click();
       TestBed.tick();
-      http.expectOne('/api/model/key').flush(KEY);
+      http.expectOne('/api/model/plan').flush(BALANCED);
+      http.expectOne('/api/model/options').flush(OPTIONS);
       await settle();
 
       expect(element.querySelector('app-load-problem')).toBeNull();
@@ -1421,7 +1454,7 @@ describe('SourcesPage', () => {
       expect(cards()).toEqual([]);
 
       http.expectOne('/api/places').flush(PLACES);
-      http.expectOne('/api/model/key').flush(KEY);
+      answerModels();
       await settle();
 
       expect(cards()).toEqual(['jobs.ch']);

@@ -202,7 +202,7 @@ describe('CvPanel', () => {
           storedCv({
             findings: [finding({ key: 'extraction', severity: 'fail', level: 'none', chars: 0 })],
           }),
-          { canRun: false, blockedBy: 'no_text', estimateUsd: null },
+          { canRun: false, blockedBy: 'no_text', provider: 'anthropic', estimateUsd: null },
         ),
       );
 
@@ -349,11 +349,11 @@ describe('CvPanel', () => {
       await settle();
 
       expect(text(element.querySelector('app-cv-advice app-cv-line .words'))).toBe(
-        'Claude is reading your CV, started in another tab…',
+        'Anthropic is reading your CV, started in another tab…',
       );
     });
 
-    it('reads the CV again every 2 seconds while Claude reads it', async () => {
+    it('reads the CV again every 2 seconds while the model reads it', async () => {
       vi.useFakeTimers();
       render(cvResponse(storedCv({ review: { ...NOT_ASKED, state: 'running' } })));
       TestBed.tick();

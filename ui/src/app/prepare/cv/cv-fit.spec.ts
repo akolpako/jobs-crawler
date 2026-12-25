@@ -112,7 +112,7 @@ describe('CvFitPart', () => {
     expect(texts('.chip.gap')).toEqual(['Kotlin', 'Terraform']);
     expect(element.querySelectorAll('.chip.gap .dot')).toHaveLength(1);
     expect(tipOf(element.querySelector('.fit-words dt')!)).toBe(
-      'Words of the vacancy picked by Claude; a dot marks what it requires',
+      'Words of the vacancy picked by a model; a dot marks what it requires',
     );
     expect(tipOf(element.querySelector('.chip.found')!)).toBe('Required by the vacancy');
     expect(tipOf(element.querySelectorAll('.chip.gap')[1])).toBe(
@@ -193,7 +193,7 @@ describe('CvFitPart', () => {
       cvFit({
         text: false,
         findings: [],
-        advice: { canRun: false, blockedBy: 'no_text', estimateUsd: null },
+        advice: { canRun: false, blockedBy: 'no_text', provider: 'anthropic', estimateUsd: null },
       }),
     );
 
@@ -206,10 +206,19 @@ describe('CvFitPart', () => {
   });
 
   it('asks for a key in Settings → AI and keeps the words', async () => {
-    await render(cvFit({ advice: { canRun: false, blockedBy: 'key_missing', estimateUsd: null } }));
+    await render(
+      cvFit({
+        advice: {
+          canRun: false,
+          blockedBy: 'key_missing',
+          provider: 'anthropic',
+          estimateUsd: null,
+        },
+      }),
+    );
 
     expect(texts('app-cv-advice app-attention .text')).toEqual([
-      'Recommendations need an API key.',
+      'Recommendations need a key of Anthropic.',
     ]);
     expect(texts('.chip.found')).toEqual(['Kafka']);
   });
@@ -219,11 +228,11 @@ describe('CvFitPart', () => {
 
     expect(button().textContent?.trim()).toBe('Get recommendations');
     expect(tipOf(button())).toBe(
-      'Claude reads the vacancy next to your CV. About $0.04 (Settings → AI)',
+      'Anthropic gets the vacancy, your name and the text of your CV. About $0.04 (Settings → AI)',
     );
   });
 
-  it('starts the call and shows that Claude reads the CV', async () => {
+  it('starts the call and shows that the provider reads the CV', async () => {
     await render(cvFit());
 
     button().click();
@@ -233,7 +242,7 @@ describe('CvFitPart', () => {
     );
     await fixture.whenStable();
 
-    expect(texts('app-cv-advice app-cv-line .words')).toEqual(['Claude is reading your CV…']);
+    expect(texts('app-cv-advice app-cv-line .words')).toEqual(['Anthropic is reading your CV…']);
     expect(element.querySelector('app-cv-advice button')).toBeNull();
   });
 
@@ -329,7 +338,7 @@ describe('CvFitPart', () => {
     flushProblem(
       await vi.waitFor(() => http.expectOne({ method: 'POST', url: URL })),
       409,
-      'Claude is already reading your CV.',
+      'The CV is being read already.',
       { runIds: ['run-1'] },
     );
     await vi.waitFor(() =>
@@ -338,7 +347,7 @@ describe('CvFitPart', () => {
     await fixture.whenStable();
 
     expect(texts('app-cv-advice app-cv-line .words')).toEqual([
-      'Claude is reading your CV, started in another tab…',
+      'Anthropic is reading your CV, started in another tab…',
     ]);
   });
 

@@ -182,7 +182,10 @@ export class CvPanel {
       this.startError.set(null);
       try {
         await this.api.startCvReview();
-        this.said.set(this.t().cv.advice.running);
+        const provider = this.response()?.advice.provider;
+        if (provider) {
+          this.said.set(this.t().cv.advice.running(this.t().settings.ai.providers[provider]));
+        }
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) this.busy.set(true);
         else this.startError.set(problemMessage(error, this.t().problem));

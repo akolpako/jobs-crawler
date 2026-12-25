@@ -4,7 +4,11 @@ import { Formats } from '../i18n/i18n';
 import { cardCheckFacts, cardCheckProblem } from './card-check';
 import { cardCheck, run } from './test-data';
 
-const WORDS = { w: en.collect, f: new Formats('en-GB') };
+const WORDS = {
+  w: en.collect,
+  f: new Formats('en-GB'),
+  providers: en.settings.ai.providers,
+};
 const names = (source: string | null) =>
   ({ jobsch: 'jobs.ch', linkedin: 'LinkedIn' })[source ?? ''] ?? '—';
 
@@ -105,6 +109,14 @@ describe('cardCheckProblem', () => {
         text: 'jobs.ch: the card check stopped, the request to Anthropic failed (Anthropic is not available).',
       },
     ]);
+  });
+
+  it('names no provider for a failed request of a run that has none recorded', () => {
+    const check = cardCheck({ outcome: 'provider_error', provider: null });
+
+    expect(cardCheckProblem(WORDS, run({ cardCheck: check }), 'jobs.ch')[0].text).toBe(
+      'jobs.ch: the card check stopped, the request to the model provider failed.',
+    );
   });
 
   it.each(['provider_error', 'malformed_reply'] as const)('says %s in words', (outcome) => {

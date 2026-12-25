@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.application.cv;
 
-import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelLists;
 import io.github.akolpako.jobscrawler.application.model.TaskEstimates;
 import io.github.akolpako.jobscrawler.application.model.TaskModel;
@@ -15,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
@@ -168,7 +168,9 @@ public class CvAdviceService implements AdviseCvUseCase {
     private CvReviewView reviewOf(Cv cv, @Nullable LatestCall call) {
         CvReview review = cv.review();
         Instant at = review == null ? null : review.at();
-        return new CvReviewView(progress(call, at), review, review == null ? null : costOf(review.runId()));
+        AdviceProgress progress = progress(call, at);
+        String storedRunId = review == null ? null : review.runId();
+        return new CvReviewView(progress, review, costOf(storedRunId), providerOfCall(progress, storedRunId));
     }
 
     @Override
@@ -186,7 +188,9 @@ public class CvAdviceService implements AdviseCvUseCase {
                 .filter(stored -> stored.cvId().equals(cvId))
                 .orElse(null);
         Instant at = fit == null ? null : fit.at();
-        return Optional.of(new CvFitView(progress(call, at), fit, fit == null ? null : costOf(fit.runId())));
+        AdviceProgress progress = progress(call, at);
+        String storedRunId = fit == null ? null : fit.runId();
+        return Optional.of(new CvFitView(progress, fit, costOf(storedRunId), providerOfCall(progress, storedRunId)));
     }
 
     /**
@@ -245,46 +249,68 @@ public class CvAdviceService implements AdviseCvUseCase {
     }
 
     private @Nullable BigDecimal costOf(@Nullable String runId) {
-        return runId == null
-                ? null
-                : wiring.journal()
-                        .find(runId)
-                        .flatMap(Run::cvAdvice)
-                        .map(CvAdviceRun::costUsd)
-                        .orElse(null);
+        return adviceRun(runId).map(CvAdviceRun::costUsd).orElse(null);
+    }
+
+    private @Nullable ProviderKind providerOfCall(AdviceProgress progress, @Nullable String storedRunId) {
+        String runId = switch (progress) {
+            case AdviceProgress.Running running -> running.runId();
+            case AdviceProgress.Failed failed -> failed.runId();
+            case AdviceProgress.Idle _ -> storedRunId;
+        };
+        return adviceRun(runId).map(CvAdviceRun::provider).orElse(null);
+    }
+
+    private Optional<CvAdviceRun> adviceRun(@Nullable String runId) {
+        return runId == null ? Optional.empty() : wiring.journal().find(runId).flatMap(Run::cvAdvice);
     }
 
     @Override
     public AdviceAvailability availability(AiTask task, @Nullable Cv cv) {
         AiSettings settings = settings();
-        BigDecimal estimate = estimate(settings, task);
-        if (settings.prepare() == StageWorker.AGENT) {
-            return new AdviceAvailability(Blocker.BY_AGENT, estimate);
-        }
-        if (wiring.parts().models().keys().find(providerOf(settings, task)).isEmpty()) {
-            return new AdviceAvailability(Blocker.KEY_MISSING, estimate);
-        }
-        if (settings.isOff(task)) {
-            return new AdviceAvailability(Blocker.ADVICE_OFF, estimate);
-        }
-        if (cv == null || !cv.hasText()) {
-            return new AdviceAvailability(Blocker.NO_TEXT, estimate);
-        }
-        return new AdviceAvailability(null, estimate);
+        ProviderKind provider = providerOf(settings, task);
+        Optional<ModelKey> key = wiring.parts().models().keys().find(provider);
+        TaskModel given = given(settings, task, key.map(this::storedList).orElse(ModelLists.NOT_ASKED));
+        return new AdviceAvailability(blockerOf(settings, task, cv, key.isPresent(), given), provider, estimate(given));
     }
 
-    /**
-     * The price of a usual call with the first model the settings give advice, whether or not the key may use it; for
-     * advice that is off, with the one of the rating.
-     */
-    private @Nullable BigDecimal estimate(AiSettings settings, AiTask task) {
-        ModelAccess models = wiring.parts().models();
+    private static @Nullable Blocker blockerOf(
+            AiSettings settings, AiTask task, @Nullable Cv cv, boolean keyStored, TaskModel given) {
+        if (settings.prepare() == StageWorker.AGENT) {
+            return Blocker.BY_AGENT;
+        }
+        if (!keyStored) {
+            return Blocker.KEY_MISSING;
+        }
+        if (settings.isOff(task)) {
+            return Blocker.ADVICE_OFF;
+        }
+        if (given instanceof TaskModel.Blocked) {
+            return Blocker.NO_MODEL;
+        }
+        return cv == null || !cv.hasText() ? Blocker.NO_TEXT : null;
+    }
+
+    /** The model the settings give advice; for advice that is off, the one they give the rating. */
+    private TaskModel given(AiSettings settings, AiTask task, ModelLists lists) {
         AiSettings switchedOn = settings.isOff(task) ? settings.with(task, settings.choice(AiTask.RATING)) : settings;
-        return switch (models.tasks().resolve(task, switchedOn, ModelLists.NOT_ASKED)) {
+        return wiring.parts().models().tasks().resolve(task, switchedOn, lists);
+    }
+
+    /** The models of the key as stored; the provider is not asked, a call does that before it picks. */
+    private ModelLists storedList(ModelKey key) {
+        ProviderKind provider = key.provider();
+        var offered = key.offered();
+        return offered == null ? ModelLists.NOT_ASKED : ModelLists.of(provider, offered.models(), true);
+    }
+
+    /** The price of a usual call with the model. */
+    private @Nullable BigDecimal estimate(TaskModel given) {
+        ModelTables tables = wiring.parts().models().tables();
+        return switch (given) {
             case TaskModel.Blocked _, TaskModel.Off _ -> null;
             case TaskModel.Ready ready ->
-                models.tables()
-                        .table(ready.model().provider())
+                tables.table(ready.model().provider())
                         .flatMap(table -> table.find(ready.model().model())
                                 .map(found -> table.costOf(found, TaskEstimates.CV_CALL)))
                         .orElse(null);

@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { BUSY_KEY, KEY, saveKey, uploadElsewhere } from './cv-testing';
+import { BUSY_KEY, KEY, saveKey, storePlan, uploadElsewhere } from './cv-testing';
 import {
   dayMasks,
   expect,
@@ -161,7 +161,7 @@ test.describe('Prepare', () => {
     ]);
     await expect(fit(page)).not.toContainText(/\d+ ?%|\d+ of \d+/);
     await expect(fit(page).locator('app-cv-advice')).toContainText(
-      'Recommendations need an API key.',
+      'Recommendations need a key of Anthropic.',
     );
     await expect(fit(page).getByRole('link', { name: 'Add key' })).toBeVisible();
     await expectStructure(fit(page), 'prepare-cv-fit.aria.yml');
@@ -181,6 +181,49 @@ test.describe('Prepare', () => {
       { timeout: 15_000 },
     );
     await expect(advice.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  });
+
+  test('offers the advice on a vacancy while CV review is off', async ({ page, request }) => {
+    await uploadElsewhere(request);
+    await saveKey(request, KEY);
+    await storePlan(request, { off: 'cv_review' });
+    await openPrepared(page);
+
+    const advice = fit(page).locator('app-cv-advice');
+    await advice.getByRole('button', { name: 'Get recommendations' }).click();
+    await expect(advice.locator('.foot .checked')).toBeVisible({ timeout: 15_000 });
+
+    await page.goto('/prepare?list=cv');
+    const review = page.locator('app-cv-panel app-cv-advice');
+    await expect(review).toContainText('“CV review” is off: your CV is not sent for it.');
+    await expect(review.getByRole('link', { name: 'Turn on' })).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Get recommendations' })).toHaveCount(0);
+    await expectAccessible(page, 'app-prepare-page');
+  });
+
+  test('left to /jobs asks no model and keeps the advice given before readable', async ({
+    page,
+    request,
+  }) => {
+    await uploadElsewhere(request);
+    await saveKey(request, KEY);
+    await openPrepared(page);
+    const advice = fit(page).locator('app-cv-advice');
+    await advice.getByRole('button', { name: 'Get recommendations' }).click();
+    await expect(advice.locator('.foot .checked')).toBeVisible({ timeout: 15_000 });
+
+    await storePlan(request, { prepare: 'agent' });
+    await openPrepared(page);
+
+    await expect(advice.locator('.foot .checked')).toBeVisible();
+    await expect(advice).toContainText('run /jobs prepare in Claude Code');
+    await expect(advice.getByRole('button')).toHaveCount(0);
+    await expectAccessible(page, 'app-prepare-page');
+
+    await page.goto('/prepare?list=cv');
+    const review = page.locator('app-cv-panel app-cv-advice');
+    await expect(review).toContainText('run /jobs prepare in Claude Code');
+    await expect(review.getByRole('button')).toHaveCount(0);
   });
 
   test('rejects a shortlisted vacancy with a reason and opens it from the keyboard', async ({

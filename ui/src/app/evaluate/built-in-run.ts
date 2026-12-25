@@ -6,7 +6,7 @@ import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { KvPair } from '../shared/kv/kv';
 import { PillTone } from '../shared/pill/pill';
-import { providerIn, shortName } from '../settings/ai/task-models';
+import { knownName, providerIn } from '../settings/ai/task-models';
 
 /** What only a run of the built-in evaluation carries. */
 export type BuiltInRun = NonNullable<Run['builtIn']>;
@@ -142,8 +142,7 @@ function modelName(
   id: string,
 ): string {
   const asked = options ? providerIn(options, provider) : undefined;
-  const found = asked?.models.find((model) => model.id === id)?.name ?? asked?.modelNames[id];
-  return found ? shortName(found) : id;
+  return (asked && knownName(asked, id)) ?? id;
 }
 
 /** The steps that took something; a batch that was not judged went back to the queue. */

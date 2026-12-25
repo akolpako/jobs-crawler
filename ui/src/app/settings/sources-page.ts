@@ -39,7 +39,10 @@ import { WriteControl, Writes } from '../shared/writes';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 import { ItemState, newId, totalOf } from './criteria-draft';
-import { CardMessage, SourceCard } from './source-card/source-card';
+import { CardCheckModel, CardMessage, SourceCard } from './source-card/source-card';
+import { ModelOptions, ModelPlan } from '../api/model';
+import { toDraft as toPlanDraft } from './ai/plan-draft';
+import { chosenModel, isReady, providerIn } from './ai/task-models';
 import {
   changesOf,
   isDirty,
@@ -127,15 +130,20 @@ export class SourcesPage implements HasUnsavedChanges {
   protected readonly w = computed(() => this.t().settings.sources);
   protected readonly formats = this.i18n.formats;
   protected readonly places = this.api.places();
-  /** The provider key, without which the card check cannot be switched on. */
-  protected readonly key = this.api.modelKey();
-  protected readonly keyStored = computed(() =>
-    this.key.hasValue() ? this.key.value().set : null,
+  protected readonly modelPlan = this.api.modelPlan();
+  protected readonly modelOptions = this.api.modelOptions();
+  protected readonly cardCheckModel = computed<CardCheckModel | null>(() =>
+    this.modelPlan.hasValue() && this.modelOptions.hasValue()
+      ? { problem: this.cardCheckProblem(this.modelPlan.value(), this.modelOptions.value()) }
+      : null,
   );
-  protected readonly keyError = computed(() => {
-    const error = this.key.error();
+  protected readonly modelError = computed(() => {
+    const error = this.modelPlan.error() ?? this.modelOptions.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+  protected readonly modelLoading = computed(
+    () => this.modelPlan.status() === 'loading' || this.modelOptions.status() === 'loading',
+  );
   private readonly entries = computed(() =>
     this.places.hasValue() ? inCountryNames(this.places.value().places, this.i18n.formats()) : [],
   );
@@ -271,6 +279,23 @@ export class SourcesPage implements HasUnsavedChanges {
       linked: place !== undefined,
       tools: { change: w.changeLocation(name), remove: w.removeLocation(name) },
     };
+  }
+
+  private cardCheckProblem(plan: ModelPlan, options: ModelOptions): string | null {
+    const w = this.w().card;
+    const task = this.t().settings.aiPlan.tasks.card_check;
+    const choice = toPlanDraft(plan).choices.card_check;
+    if (choice.kind === 'off') return w.cardCheckOff(task);
+    const model = chosenModel(options, 'card_check', choice);
+    if (!model) return w.cardCheckNoModel(task);
+    const provider = providerIn(options, model.provider);
+    if (!provider || !isReady(provider)) return w.cardCheckNoKey(model.providerName);
+    return model.gone ? w.cardCheckGone(task, model.providerName) : null;
+  }
+
+  protected reloadModel(): void {
+    this.modelPlan.reload();
+    this.modelOptions.reload();
   }
 
   protected limitState(draft: SourceDraft, key: LimitKey): ItemState {

@@ -135,7 +135,7 @@ class CvToolsTest {
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
         when(advice.reviewed())
                 .thenReturn(Optional.of(new ReviewedCv(
-                        reviewed, new CvReviewView(new AdviceProgress.Idle(), reviewed.review(), null))));
+                        reviewed, new CvReviewView(new AdviceProgress.Idle(), reviewed.review(), null, null))));
 
         ToolCallAssert.assertThat(mcp.call("cv_get")).containsJson("""
                         {"fileName": "alex-example-cv.pdf", "format": "pdf", "pages": 1, "cvLanguage": "en", "mainLanguage": "de",
@@ -321,6 +321,7 @@ class CvToolsTest {
                 .thenReturn(Optional.of(new CvFitView(
                         new AdviceProgress.Running("run-3"),
                         CvFitAdviceFixture.create().byAgent().build(),
+                        null,
                         null)));
 
         ToolCallAssert.assertThat(mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1")))
@@ -335,7 +336,8 @@ class CvToolsTest {
     @Test
     void fitGet_readsAdviceBeforeChecks() {
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
-        when(advice.fit("vacancy-1")).thenReturn(Optional.of(new CvFitView(new AdviceProgress.Idle(), null, null)));
+        when(advice.fit("vacancy-1"))
+                .thenReturn(Optional.of(new CvFitView(new AdviceProgress.Idle(), null, null, null)));
         when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, true, List.of()));
 
         mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1"));

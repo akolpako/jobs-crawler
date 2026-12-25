@@ -75,7 +75,7 @@ describe('stageViews', () => {
   });
 
   it('says no zero', () => {
-    expect(views[1].details).toEqual(['9 wait for evaluation', '31 filtered by hard rules']);
+    expect(views[1].details).toEqual(['9 wait for evaluation', '31 filtered']);
   });
 
   it('names the groups of Review in the language of the interface', () => {

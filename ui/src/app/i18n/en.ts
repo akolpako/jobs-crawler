@@ -82,7 +82,7 @@ export const en = {
     waitForEvaluation: (n: number) =>
       `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for evaluation`,
     withAgent: (n: number) => `${num(n)} with the agent now`,
-    filteredByRules: (n: number) => `${num(n)} filtered by hard rules`,
+    filteredOut: (n: number) => `${num(n)} filtered`,
     /** The groups of rated vacancies in the facts of Review. */
     groups: { green: 'green', yellow: 'yellow', red: 'red', watch: 'watch' } as Readonly<
       Record<string, string>

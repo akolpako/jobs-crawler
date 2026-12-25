@@ -22,13 +22,23 @@
         <span class="cstate" [attr.data-towns]="country.id">
           <app-status-icon [kind]="towns.icon" />
           <span [appTip]="towns.title || null" [tipReach]="!!towns.title">{{ towns.text }}</span>
-          @if (towns.action === 'Update') {
+          @if (towns.action === 'Download') {
+            <button
+              type="button"
+              class="add"
+              [appWrite]="busy()"
+              [attr.aria-label]="w().downloadTownsOf(country.place.name)"
+              (click)="updateTowns(country.id, $event)"
+            >
+              {{ w().download }}
+            </button>
+          } @else if (towns.action === 'Update') {
             <button
               type="button"
               class="add"
               [appWrite]="busy()"
               [attr.aria-label]="w().updateTownsOf(country.place.name)"
-              (click)="updateTowns(country.id)"
+              (click)="updateTowns(country.id, $event)"
             >
               {{ w().update }}
             </button>
@@ -37,7 +47,7 @@
               type="button"
               class="btn small"
               [appWrite]="busy()"
-              (click)="updateTowns(country.id)"
+              (click)="updateTowns(country.id, $event)"
             >
               {{ t().common.retry }}
             </button>

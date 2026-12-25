@@ -94,6 +94,15 @@ describe('holdsWords', () => {
 });
 
 describe('townsLine', () => {
+  it('says a country without a file as a normal state and offers Download', () => {
+    expect(townsLine(WORDS, null, 'Germany')).toEqual({
+      icon: 'idle',
+      text: 'Its towns are not downloaded. Only its larger cities are found.',
+      title: '',
+      action: 'Download',
+    });
+  });
+
   it('says a file downloaded with its count and day, and offers Update', () => {
     expect(townsLine(WORDS, TOWNS_READY, 'Switzerland')).toEqual({
       icon: 'ok',
@@ -191,6 +200,14 @@ describe('deleteQuestion', () => {
   it('says that a country takes the file of its towns', () => {
     expect(deleteQuestion(WORDS, lineOf(lines, 'ch')!, TREE).text).toBe(
       'Switzerland has no vacancies, no spellings and no places in it. The towns downloaded for it go with it. This cannot be taken back.',
+    );
+  });
+
+  it('says nothing of towns for a country without a file', () => {
+    const townless = TREE.map((entry) => ({ ...entry, towns: null }));
+
+    expect(deleteQuestion(WORDS, lineOf(lines, 'ch')!, townless).text).toBe(
+      'Switzerland has no vacancies, no spellings and no places in it. This cannot be taken back.',
     );
   });
 });

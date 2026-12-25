@@ -107,6 +107,51 @@ describe('PlaceList', () => {
     expect([host.towns, host.toggled]).toEqual([['ch'], []]);
   });
 
+  describe('a country without a file', () => {
+    const download = 'Download the towns of Switzerland';
+    const groupsOf = (entries: typeof TREE) =>
+      countryGroups(
+        placeLines({ w: CATALOGS.en.settings.places, formats: formatsIn('en') }, entries),
+        '',
+      );
+
+    beforeEach(async () => {
+      host.groups.set(groupsOf(TREE.map((entry) => ({ ...entry, towns: null }))));
+      await fixture.whenStable();
+    });
+
+    it('says so and asks for the download', async () => {
+      expect(words(element.querySelector('.cstate > span'))).toBe(
+        'Its towns are not downloaded. Only its larger cities are found.',
+      );
+
+      await click(button(download));
+
+      expect([host.towns, host.toggled]).toEqual([['ch'], []]);
+    });
+
+    it('moves the focus to the country when the pressed button goes away', async () => {
+      button(download).focus();
+      await click(button(download));
+
+      host.groups.set(groupsOf(TREE.map((entry) => ({ ...entry, towns: null }))));
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button(download));
+
+      host.groups.set(
+        groupsOf(
+          TREE.map((entry) => ({
+            ...entry,
+            towns: entry.towns && { ...entry.towns, state: 'loading', count: null },
+          })),
+        ),
+      );
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(element.querySelector('[data-place=ch] .open'));
+    });
+  });
+
   it('says when nothing is listed', async () => {
     host.groups.set([]);
     await fixture.whenStable();

@@ -170,7 +170,7 @@ export const de: Catalog = {
       schedule:
         'Wann Sammlungen von selbst starten; die Bewertung startet aus dem Chat oder mit der Starttaste in Bewerten. Alle N Stunden zählt ab Mitternacht. Eigener nimmt ein Cron aus sechs Feldern, Sekunden zuerst.',
       places:
-        'Eindeutige Namen erkennt der Server selbst, den Rest der Agent bei der Bewertung; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
+        'Eindeutige Namen erkennt der Server selbst, den Rest der Agent bei der Bewertung; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Ortschaften der Länder, in denen Ihre Quellen suchen, lädt der Server selbst, die eines anderen Landes, wenn Sie dort einen Ort anlegen oder „Laden“ drücken.',
       proposals:
         'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
       ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt am Stellenlimit eines Schritts und am Geldlimit, wenn Sie eines setzen; der letzte Stapel kann etwas darüber hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
@@ -639,6 +639,7 @@ export const de: Catalog = {
           `kann nicht gelöscht werden: hat ${has}${used ? ` und ${used}` : ''}`,
       },
       towns: {
+        absent: 'Die Ortschaften sind nicht geladen. Nur größere Städte werden gefunden.',
         ready: (n) => `${num(n)} Ortschaften`,
         readyTitle: (n, country, day) =>
           `${num(n)} Ortschaften von ${country} sind bekannt, geladen ${day}`,
@@ -654,6 +655,8 @@ export const de: Catalog = {
       },
       updateTownsOf: (country) => `Ortschaften von ${country} aktualisieren`,
       update: 'Aktualisieren',
+      downloadTownsOf: (country) => `Ortschaften von ${country} laden`,
+      download: 'Laden',
       renameOf: (name) => `${name} umbenennen`,
       name: 'Name',
       code: 'Code',
@@ -1129,7 +1132,7 @@ export const de: Catalog = {
       endTick: ' und hakt ihn an.',
       endChoose: ' und wählt ihn.',
       notFound: (raw) =>
-        `Kein Ort „${raw}“ gefunden. Ein kleiner Ort wird gefunden, sobald sein Land unter Ihren Orten ist.`,
+        `Kein Ort „${raw}“ gefunden. Ein kleiner Ort wird gefunden, sobald die Ortschaften seines Landes geladen sind.`,
       searching: 'Suche…',
       createLine: (raw) => `+ „${raw}“ als neuen Ort anlegen…`,
       createSay:

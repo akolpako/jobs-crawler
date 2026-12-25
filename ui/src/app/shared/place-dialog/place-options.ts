@@ -13,6 +13,8 @@ export interface PlaceOption {
   readonly where: string;
   /** The place it stands in, shown only where two places share a name; `null` otherwise. */
   readonly hint: string | null;
+  /** The code of a country stored without a file of its towns; `null` otherwise. */
+  readonly townlessCode: string | null;
 }
 
 /** Text without case and diacritics, so `zurich` finds `Zürich`. */
@@ -55,6 +57,7 @@ export function optionsOf(shown: readonly PlaceEntry[], all: readonly PlaceEntry
         regionId: region?.id ?? null,
         where,
         hint: (names.get(fold(place.name)) ?? 0) > 1 && where ? where : null,
+        townlessCode: place.kind === 'country' && !entry.towns ? place.code : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || a.where.localeCompare(b.where));
@@ -121,9 +124,15 @@ export function addsText(place: PlaceWords, found: FoundPlace, verb = place.word
   return place.words.addsAbove(verb, label(place, found), place.list(above(found)));
 }
 
-/** What a new country brings: the download of its towns. */
-export function townsText({ words }: PlaceWords, found: FoundPlace): string {
-  return found.newCountry ? words.towns(found.countryName) : '';
+/** What a new place in a new country, or in one stored without its towns, brings: their download. */
+export function townsText(
+  { words }: PlaceWords,
+  found: FoundPlace,
+  options: readonly PlaceOption[],
+): string {
+  const downloads =
+    found.newCountry || options.some((option) => option.townlessCode === found.country);
+  return downloads ? words.towns(found.countryName) : '';
 }
 
 /** Where a place of one's own stands: a place there is, or one the server knows that is stored with it. */

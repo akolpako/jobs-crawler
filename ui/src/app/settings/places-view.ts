@@ -35,8 +35,8 @@ export interface TownsLine {
   readonly text: string;
   /** The full sentence for the tooltip; empty when the text says it all. */
   readonly title: string;
-  /** `Update` for a file downloaded, `Retry` for one that failed; `null` while it downloads. */
-  readonly action: 'Update' | 'Retry' | null;
+  /** `Download` without a file, `Update` with one, `Retry` after a failure; `null` while it downloads. */
+  readonly action: 'Download' | 'Update' | 'Retry' | null;
 }
 
 /**
@@ -145,8 +145,13 @@ export function holdsWords({ w, formats }: PlaceWords, held: HeldBy): string {
   return w.holds.cannotDelete(formats.list(has), used);
 }
 
-/** Where the file of a country's towns stands, in words with its action. */
-export function townsLine({ w, formats }: PlaceWords, towns: Towns, country: string): TownsLine {
+/** Where the file of a country's towns stands, in words with its action; `towns` is `null` without a file. */
+export function townsLine(
+  { w, formats }: PlaceWords,
+  towns: Towns | null,
+  country: string,
+): TownsLine {
+  if (!towns) return { icon: 'idle', text: w.towns.absent, title: '', action: 'Download' };
   const day = formats.dayMonth(towns.at);
   switch (towns.state) {
     case 'ready': {
@@ -214,7 +219,7 @@ function placeLine(
     created: w.created(place.by, formats.dayMonth(place.createdAt)),
     spellings: entry.spellings.map((spelling) => spellingLine(words, spelling, place, byId)),
     holds: holdsWords(words, entry.heldBy),
-    towns: entry.towns ? townsLine(words, entry.towns, place.name) : null,
+    towns: place.kind === 'country' ? townsLine(words, entry.towns, place.name) : null,
   };
 }
 
@@ -288,10 +293,13 @@ export function deleteQuestion(
   const staying = [
     ...new Set([parent, country].filter((it) => it !== undefined).map((it) => it.name)),
   ];
+  const hasTowns = entries.some((entry) => entry.place.id === place.id && entry.towns);
   const stays =
-    place.kind === 'country'
-      ? w.delete.townsGo
-      : w.delete.stay(formats.list(staying), staying.length);
+    place.kind !== 'country'
+      ? w.delete.stay(formats.list(staying), staying.length)
+      : hasTowns
+        ? w.delete.townsGo
+        : '';
   return {
     title: w.delete.title(place.name),
     text: w.delete.text(place.name, region?.code ?? null, stays),

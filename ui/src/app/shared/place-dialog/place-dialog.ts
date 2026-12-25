@@ -411,7 +411,7 @@ export class PlaceDialog {
     const end = this.add() ? words.endAdd : this.multi() ? words.endTick : words.endChoose;
     (answer?.found ?? []).forEach((found, index) =>
       lines.push(
-        this.foundLine(found, index, `${addsText(place, found)}${end}${townsText(place, found)}`),
+        this.foundLine(found, index, `${addsText(place, found)}${end}${townsText(place, found, this.options())}`),
       ),
     );
     lines.push(...moreLines(words, answer));

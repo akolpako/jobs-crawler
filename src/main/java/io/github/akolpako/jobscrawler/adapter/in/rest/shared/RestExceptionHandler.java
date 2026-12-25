@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.in.tracker.UnknownApplica
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
+import io.github.akolpako.jobscrawler.domain.model.AiTaskName;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Localized;
@@ -169,9 +170,12 @@ class RestExceptionHandler {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, e);
     }
 
+    /** A refusal of one AI task names it by its key too, so the client shows the refusal at the task. */
     @ExceptionHandler(InvalidValueException.class)
     ProblemDetail invalidValue(InvalidValueException e) {
-        return problem(HttpStatus.BAD_REQUEST, e);
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, e);
+        AiTaskName.in(e.message()).ifPresent(task -> problem.setProperty("task", ApiKeys.of(task)));
+        return problem;
     }
 
     @ExceptionHandler(IllegalTransitionException.class)

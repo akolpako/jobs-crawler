@@ -9,6 +9,8 @@ import org.jspecify.annotations.Nullable;
  * @param longPrompt        {@code null} when the price does not depend on the length of the prompt
  * @param forcedToolChoice  whether the model answers when it is made to call the tool of the answer; a model that
  *     thinks before it answers does not, and is asked to call it instead
+ * @param ratingForcedToolChoice the same for the rating of vacancies: a model that can be made to call the tool answers
+ *     without thinking then, so one that misses broken rules this way is asked instead
  */
 public record KnownModel(
         String id,
@@ -16,7 +18,8 @@ public record KnownModel(
         String line,
         TokenPrice price,
         @Nullable LongPrompt longPrompt,
-        boolean forcedToolChoice) {
+        boolean forcedToolChoice,
+        boolean ratingForcedToolChoice) {
 
     public KnownModel {
         Objects.requireNonNull(id, "id");

@@ -26,6 +26,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionC
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RejectionClaim;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
@@ -47,6 +48,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceCandidateFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
@@ -482,6 +484,34 @@ class ModelEvaluationTest {
             "Bern",
             List.of());
 
+    private static final ModelTarget THINKS_ONLY_TO_RATE =
+            new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, true, false, CallCancel.NEVER);
+
+    private static ModelTarget targetOfTable(String model) {
+        KnownModel known = new ModelTableResources(JSON)
+                .table(ProviderKind.ANTHROPIC)
+                .flatMap(table -> table.find(model))
+                .orElseThrow();
+        return new ModelTarget(
+                ProviderKind.ANTHROPIC,
+                KEY,
+                model,
+                known.forcedToolChoice(),
+                known.ratingForcedToolChoice(),
+                CallCancel.NEVER);
+    }
+
+    private static RatingCall ratingBy(ModelTarget target) {
+        return new RatingCall(
+                target,
+                RATING_CALL.guide(),
+                RATING_CALL.language(),
+                RATING_CALL.batch(),
+                RATING_CALL.today(),
+                RATING_CALL.duplicates(),
+                RATING_CALL.corrections());
+    }
+
     private RatingReply rating(@Nullable String toolInput) {
         client.answers(toolInput == null ? null : JSON.readTree(toolInput));
         return evaluation.rate(RATING_CALL);
@@ -501,6 +531,55 @@ class ModelEvaluationTest {
     private BriefReply brief(@Nullable String toolInput) {
         client.answers(toolInput == null ? null : JSON.readTree(toolInput));
         return evaluation.brief(BRIEF_CALL);
+    }
+
+    @Nested
+    class ModelThatThinksOnlyToRate {
+
+        @Test
+        void filter_isMadeToCallTool() {
+            evaluation.filter(new FilterCall(THINKS_ONLY_TO_RATE, GUIDE, MainLanguage.DE, BATCH, List.of()));
+
+            assertThat(client.request().tool().forced()).isTrue();
+        }
+
+        @Test
+        void checkRejections_isMadeToCallTool() {
+            evaluation.checkRejections(new RejectionCheckCall(
+                    THINKS_ONLY_TO_RATE,
+                    GUIDE,
+                    BATCH,
+                    List.of(new RejectionClaim(
+                            "1",
+                            "v1",
+                            new Criteria.HardRule("level", "Level", "Junior, Mid", null, "Senior"),
+                            "Java and Spring")),
+                    List.of()));
+
+            assertThat(client.request().tool().forced()).isTrue();
+        }
+
+        @Test
+        void translate_isMadeToCallTool() {
+            evaluation.translate(
+                    new TranslationCall(THINKS_ONLY_TO_RATE, "Translate.", MainLanguage.RU, VacancyFixture.TEXT));
+
+            assertThat(client.request().tool().forced()).isTrue();
+        }
+
+        @Test
+        void brief_correction_isMadeToCallTool() {
+            evaluation.brief(new BriefCall(
+                    THINKS_ONLY_TO_RATE,
+                    "Write a brief.",
+                    MainLanguage.DE,
+                    "Example Post AG",
+                    List.of(),
+                    null,
+                    List.of(new ModelCorrection("{\"text\":\"Parcels.\"}", "not in German"))));
+
+            assertThat(client.request().tool().forced()).isTrue();
+        }
     }
 
     @Nested
@@ -688,6 +767,36 @@ class ModelEvaluationTest {
                     .isEqualTo(Schemas.fieldsOf(Schemas.read("submit_rating")));
             assertThat(request.webSearches()).isNull();
             assertThat(request.maxTokens()).isEqualTo(8_000);
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "claude-haiku-5-5, false, 24000",
+            "claude-haiku-4-5-20251001, true, 8000",
+            "claude-sonnet-5-5, false, 8000",
+            "claude-sonnet-5, true, 8000",
+            "claude-opus-5-5, false, 8000",
+            "claude-opus-5, true, 8000"
+        })
+        void rate_modelOfTiers_isMadeToCallToolOrLeftToThink(String model, boolean forced, int maxTokens) {
+            evaluation.rate(ratingBy(targetOfTable(model)));
+
+            ProviderRequest request = client.request();
+            assertThat(request.tool().forced()).isEqualTo(forced);
+            assertThat(request.maxTokens()).isEqualTo(maxTokens);
+        }
+
+        @Test
+        void rate_modelThatThinksOnlyToRate_changesNothingElseInTheRequest() {
+            evaluation.rate(ratingBy(new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, false)));
+            ProviderRequest thinkingEverywhere = client.request();
+
+            evaluation.rate(ratingBy(THINKS_ONLY_TO_RATE));
+
+            assertThat(client.request())
+                    .usingRecursiveComparison()
+                    .ignoringFields("maxTokens")
+                    .isEqualTo(thinkingEverywhere);
         }
 
         @Test

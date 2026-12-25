@@ -8,7 +8,7 @@
      "price": {"input": "0.10", "output": "0.50", "cacheWrite": "0.125", "cacheRead": "0.01"},
      "longPrompt": {"aboveTokens": 100000,
                     "price": {"input": "0.50", "output": "2.50", "cacheWrite": "0.625", "cacheRead": "0.05"}},
-     "forcedToolChoice": true},
+     "forcedToolChoice": true, "ratingForcedToolChoice": false},
     {"id": "claude-haiku-4-5-20251001", "name": "Claude Haiku 4.5", "line": "haiku",
      "price": {"input": "1", "output": "5", "cacheWrite": "1.25", "cacheRead": "0.10"},
      "forcedToolChoice": true},

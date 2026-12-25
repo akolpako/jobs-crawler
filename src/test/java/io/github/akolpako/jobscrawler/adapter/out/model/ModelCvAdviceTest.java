@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
 import io.github.akolpako.jobscrawler.application.port.out.cv.FitVacancy;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
@@ -23,7 +24,12 @@ class ModelCvAdviceTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final ModelTarget TARGET = new ModelTarget(
-            ProviderKind.ANTHROPIC, ModelKeyFixture.create().build().key(), ModelTableFixture.SONNET, true);
+            ProviderKind.ANTHROPIC,
+            ModelKeyFixture.create().build().key(),
+            ModelTableFixture.SONNET,
+            true,
+            false,
+            CallCancel.NEVER);
     private static final String CV_TEXT = "Alex Example\n[email]\nSenior Java Engineer at Example Systems AG";
     private static final CvReviewCall REVIEW =
             new CvReviewCall(TARGET, "Recommend.", CV_TEXT, List.of(), MainLanguage.RU, List.of());
@@ -56,6 +62,7 @@ class ModelCvAdviceTest {
                 .contains("ru");
         assertThat(request.maxTokens()).isEqualTo(16_000);
         assertThat(request.tool().name()).isEqualTo("submit_cv_review");
+        assertThat(request.tool().forced()).isTrue();
         assertThat(request.tool().schema()).isEqualTo(Schemas.read("submit_cv_review"));
     }
 

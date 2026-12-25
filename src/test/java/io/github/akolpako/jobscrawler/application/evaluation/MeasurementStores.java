@@ -37,6 +37,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.place.Place;
@@ -127,8 +128,14 @@ final class MeasurementStores {
         Run run = RunFixture.builtIn().withModelsChosen(access.models()).build();
         String runId = Objects.requireNonNull(journal.insert(run).id());
         RunMeter meter = new RunMeter(runId, journal, ModelLimits.DEFAULT, access.table());
-        boolean forced = access.table().find(modelId).orElseThrow().forcedToolChoice();
-        ModelTarget target = new ModelTarget(model.provider(), access.key(), modelId, forced, meter::stopRequested);
+        KnownModel known = access.table().find(modelId).orElseThrow();
+        ModelTarget target = new ModelTarget(
+                model.provider(),
+                access.key(),
+                modelId,
+                known.forcedToolChoice(),
+                known.ratingForcedToolChoice(),
+                meter::stopRequested);
         StepScope scope = new StepScope(new HashSet<>(), new PassedInRun(), journal.recorder(runId));
         try {
             return step.run(meter, steps(model.evaluation()), target, scope).map(Enum::name);

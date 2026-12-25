@@ -10,7 +10,6 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
-import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
@@ -173,9 +172,11 @@ final class BuiltInRun implements Runnable {
      * call waiting to retry is given up once the user asks the run to stop.
      */
     private ModelTarget target(@Nullable ModelTable table, String model, CallCancel stop) {
-        boolean forced = table == null
-                || table.find(model).map(KnownModel::forcedToolChoice).orElse(true);
-        return new ModelTarget(provider, key, model, forced, stop);
+        return Optional.ofNullable(table)
+                .flatMap(known -> known.find(model))
+                .map(known -> new ModelTarget(
+                        provider, key, model, known.forcedToolChoice(), known.ratingForcedToolChoice(), stop))
+                .orElseGet(() -> new ModelTarget(provider, key, model, true, stop));
     }
 
     private @Nullable ChosenModels byTier(ModelChoice.Auto auto, Set<String> offered, ModelTables tables) {

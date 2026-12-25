@@ -53,36 +53,36 @@ class CvAdviceRequestsTest extends CvAdviceHarness {
     static Stream<Arguments> choices() {
         return Stream.of(
                 Arguments.of("economy", AiSettingsFixture.create().withTier(ModelTier.ECONOMY), NEWEST, """
-                        1 x submit_cv_review claude-sonnet-5-5 asked 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-sonnet-5-5 asked 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-sonnet-5-5 high asked 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-sonnet-5-5 high asked 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of("balanced", AiSettingsFixture.create().withTier(ModelTier.BALANCED), NEWEST, """
-                        1 x submit_cv_review claude-opus-5-5 asked 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-opus-5-5 asked 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-opus-5-5 medium asked 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-opus-5-5 medium asked 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of("quality", AiSettingsFixture.create().withTier(ModelTier.QUALITY), NEWEST, """
-                        1 x submit_cv_review claude-opus-5-5 asked 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-opus-5-5 asked 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-opus-5-5 medium asked 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-opus-5-5 medium asked 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of("economy, older", AiSettingsFixture.create().withTier(ModelTier.ECONOMY), OLDER, """
-                        1 x submit_cv_review claude-sonnet-5 forced 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-sonnet-5 forced 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-sonnet-5 high forced 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-sonnet-5 high forced 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of("balanced, older", AiSettingsFixture.create().withTier(ModelTier.BALANCED), OLDER, """
-                        1 x submit_cv_review claude-opus-5 forced 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-opus-5 forced 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-opus-5 high forced 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-opus-5 high forced 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of("by hand", AiSettingsFixture.create().withModels(OPUS_5_5, HAIKU_5_5), NEWEST, """
-                        1 x submit_cv_review claude-haiku-5-5 forced 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-haiku-5-5 forced 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-haiku-5-5 medium forced 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-haiku-5-5 medium forced 16000 [guide CV_FIT | The text of the*]
                         """),
                 Arguments.of(
                         "by hand, not in the table",
                         AiSettingsFixture.create().withModels(HAIKU_5_5, NOT_IN_TABLE),
                         List.of(NOT_IN_TABLE),
                         """
-                        1 x submit_cv_review claude-sonnet-5-9 forced 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-sonnet-5-9 forced 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-sonnet-5-9 default forced 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-sonnet-5-9 default forced 16000 [guide CV_FIT | The text of the*]
                         """));
     }
 
@@ -99,6 +99,19 @@ class CvAdviceRequestsTest extends CvAdviceHarness {
     }
 
     @Test
+    void start_anotherChoiceForEachTask_asksEachItsOwn() {
+        offers(NEWEST);
+        settings.save(AiSettingsFixture.differentPerTask().build());
+
+        reviewAndFit();
+
+        assertThat(recorder.requests()).isEqualTo("""
+                        1 x submit_cv_review claude-opus-5-5 xhigh asked 32000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-opus-5-5 medium asked 16000 [guide CV_FIT | The text of the*]
+                        """);
+    }
+
+    @Test
     void start_otherSwitchesOff_asksTheSame() {
         offers(NEWEST);
         settings.save(AiSettingsFixture.create()
@@ -110,8 +123,8 @@ class CvAdviceRequestsTest extends CvAdviceHarness {
         reviewAndFit();
 
         assertThat(recorder.requests()).isEqualTo("""
-                        1 x submit_cv_review claude-opus-5-5 asked 16000 [guide CV_REVIEW | The text of the*]
-                        1 x submit_cv_fit claude-opus-5-5 asked 16000 [guide CV_FIT | The text of the*]
+                        1 x submit_cv_review claude-opus-5-5 medium asked 16000 [guide CV_REVIEW | The text of the*]
+                        1 x submit_cv_fit claude-opus-5-5 medium asked 16000 [guide CV_FIT | The text of the*]
                         """);
     }
 

@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
@@ -26,7 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The model of the server over a provider that answers every task in shape and keeps each request as one line: the
- * tool, the model, how the tool is asked for, the limit of tokens, the web searches, the system blocks, a guide by its
+ * tool, the model, its effort, how the tool is asked for, the limit of tokens, the web searches, the system blocks, a guide by its
  * parts and another block by its first words, {@code *} after a cached one, and how many items the message has. It rejects the vacancies whose role contains
  * {@value #REJECTED_ROLE} and rates the rest green.
  */
@@ -73,10 +74,13 @@ public final class RequestRecorder {
                 .map(block -> nameOf(block.text()) + (block.cached() ? "*" : ""))
                 .collect(Collectors.joining(" | "));
         Integer searches = request.webSearches();
-        return "%s %s %s %d%s [%s]%s"
+        return "%s %s %s %s %d%s [%s]%s"
                 .formatted(
                         request.tool().name(),
                         request.model(),
+                        request.effort() == null
+                                ? "default"
+                                : request.effort().name().toLowerCase(Locale.ROOT),
                         request.tool().forced() ? "forced" : "asked",
                         request.maxTokens(),
                         searches == null ? "" : " searches " + searches,

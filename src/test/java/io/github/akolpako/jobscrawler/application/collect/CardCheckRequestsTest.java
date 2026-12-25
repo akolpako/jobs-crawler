@@ -54,22 +54,22 @@ class CardCheckRequestsTest extends CollectHarness {
     static Stream<Arguments> choices() {
         return Stream.of(
                 Arguments.of("economy", AiSettingsFixture.create().withTier(ModelTier.ECONOMY), NEWEST, """
-                        1 x submit_card_check claude-haiku-5-5 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-haiku-5-5 medium forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of("balanced", AiSettingsFixture.create().withTier(ModelTier.BALANCED), NEWEST, """
-                        1 x submit_card_check claude-haiku-5-5 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-haiku-5-5 medium forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of("quality", AiSettingsFixture.create().withTier(ModelTier.QUALITY), NEWEST, """
-                        1 x submit_card_check claude-sonnet-5-5 asked 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-sonnet-5-5 high asked 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of("balanced, older", AiSettingsFixture.create().withTier(ModelTier.BALANCED), OLDER, """
-                        1 x submit_card_check claude-haiku-4-5-20251001 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-haiku-4-5-20251001 default forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of("quality, older", AiSettingsFixture.create().withTier(ModelTier.QUALITY), OLDER, """
-                        1 x submit_card_check claude-sonnet-5 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-sonnet-5 high forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of("by hand", AiSettingsFixture.create().withModels(SONNET_5, OPUS_5_5), OLDER, """
-                        1 x submit_card_check claude-sonnet-5 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-sonnet-5 high forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """),
                 Arguments.of(
                         "by hand, not in the table",
@@ -88,6 +88,15 @@ class CardCheckRequestsTest extends CollectHarness {
     }
 
     @Test
+    void start_anotherChoiceForEachTask_sendsCardsToTheirOwn() {
+        collect(AiSettingsFixture.differentPerTask(), NEWEST);
+
+        assertThat(recorder.requests()).isEqualTo("""
+                        1 x submit_card_check claude-haiku-5-5 medium forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        """);
+    }
+
+    @Test
     void start_switchesOfTheOtherTasksOff_sendsCardsStill() {
         collect(
                 AiSettingsFixture.create()
@@ -98,7 +107,7 @@ class CardCheckRequestsTest extends CollectHarness {
                 NEWEST);
 
         assertThat(recorder.requests()).isEqualTo("""
-                        1 x submit_card_check claude-haiku-5-5 forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        1 x submit_card_check claude-haiku-5-5 medium forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
                         """);
     }
 

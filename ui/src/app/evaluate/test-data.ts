@@ -9,7 +9,15 @@ export const HAIKU = 'claude-haiku-5-5';
 export const SONNET = 'claude-sonnet-5-5';
 
 function runTask(task: RunTask['task'], model: string): RunTask {
-  return { task, provider: 'anthropic', model, fallback: false, insteadOf: null, problem: null };
+  return {
+    task,
+    provider: 'anthropic',
+    model,
+    effort: model === SONNET ? 'high' : 'medium',
+    fallback: false,
+    insteadOf: null,
+    problem: null,
+  };
 }
 
 /** What a built-in run of the tier Balanced did: 12 through the filter, 7 through the rating, two models used. */

@@ -45,11 +45,11 @@ public final class ModelTableFixture {
 
     private ModelTableFixture() {}
 
-    /** The effort a model of the table works at by default; {@code null} for one that knows no levels. */
+    /** The effort a model Anthropic offers works at by default; {@code null} for one that knows no levels. */
     public static @Nullable Effort effortOf(String model) {
         return switch (model) {
-            case HAIKU, OPUS -> Effort.MEDIUM;
-            case SONNET -> Effort.HIGH;
+            case HAIKU, OPUS, "claude-opus-5-6" -> Effort.MEDIUM;
+            case SONNET, "claude-sonnet-5" -> Effort.HIGH;
             default -> null;
         };
     }

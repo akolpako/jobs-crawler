@@ -136,7 +136,7 @@ class TaskModelsTest {
             "CARD_CHECK,      claude-haiku-5-5,          MEDIUM",
             "HARD_RULES,      claude-haiku-5-5,          LOW",
             "REJECTION_CHECK, claude-haiku-5-5,          HIGH",
-            "RATING,          claude-opus-5-5,           MEDIUM",
+            "RATING,          claude-sonnet-5-5,         HIGH",
             "COMPANY_BRIEFS,  claude-sonnet-5-5,         LOW",
             "TRANSLATION,     claude-haiku-4-5-20251001,",
             "CV_REVIEW,       claude-opus-5-5,           XHIGH",

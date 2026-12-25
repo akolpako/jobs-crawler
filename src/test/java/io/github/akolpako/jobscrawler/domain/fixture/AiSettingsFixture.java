@@ -38,18 +38,18 @@ public final class AiSettingsFixture {
     }
 
     /**
-     * A different choice for each of the eight tasks: the tiers for the check of the cards, the rating and the
-     * recommendations, models chosen by hand with their own efforts for the others.
+     * Another choice for each of the eight tasks, and with it another pair of model and effort: a tier each for the
+     * check of the cards, the rating and the recommendations for a vacancy, models by hand for the others.
      */
     public static AiSettingsFixture differentPerTask() {
         return create().with(AiTask.CARD_CHECK, new TaskChoice.Preset(ModelTier.ECONOMY))
                 .withModel(AiTask.HARD_RULES, ModelTableFixture.HAIKU, Effort.LOW)
                 .withModel(AiTask.REJECTION_CHECK, ModelTableFixture.HAIKU, Effort.HIGH)
-                .with(AiTask.RATING, new TaskChoice.Preset(ModelTier.QUALITY))
+                .with(AiTask.RATING, new TaskChoice.Preset(ModelTier.BALANCED))
                 .withModel(AiTask.COMPANY_BRIEFS, ModelTableFixture.SONNET, Effort.LOW)
                 .withModel(AiTask.TRANSLATION, ModelTableFixture.HAIKU_OLD, null)
                 .withModel(AiTask.CV_REVIEW, ModelTableFixture.OPUS, Effort.XHIGH)
-                .with(AiTask.CV_FIT, new TaskChoice.Preset(ModelTier.BALANCED));
+                .with(AiTask.CV_FIT, new TaskChoice.Preset(ModelTier.QUALITY));
     }
 
     /** Every task gets the model of the tier; the switched off ones stay off. */

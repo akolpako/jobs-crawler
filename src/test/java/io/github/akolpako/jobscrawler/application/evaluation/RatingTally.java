@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 
 /**
  * The outcomes of a measurement of the rating step as text. The pass marks are fixed for {@value #REPEATS} repeats of
- * every case; with fewer they are not judged.
+ * every case; with fewer they are not judged. The cases a set reports apart count for none of them.
  */
 final class RatingTally {
 
@@ -18,26 +18,35 @@ final class RatingTally {
     private static final int LEAST_REJECTED_PER_CASE = 4;
     private static final int MOST_WRONG_PER_CASE = 1;
 
-    private final List<FilterCase> cases;
+    private final RatingSet set;
     private final List<RatingOutcome> outcomes;
 
-    RatingTally(List<FilterCase> cases, List<RatingOutcome> outcomes) {
-        this.cases = List.copyOf(cases);
+    RatingTally(RatingSet set, List<RatingOutcome> outcomes) {
+        this.set = set;
         this.outcomes = List.copyOf(outcomes);
     }
 
     List<String> lines() {
         return Stream.of(
                         List.of("", "Must be rejected"),
-                        perCase(RatingCases::breach),
+                        perCase(set.marked(), RatingCases::breach),
                         List.of("", "Must be rated"),
-                        perCase(vacancy -> !RatingCases.breach(vacancy)),
+                        perCase(set.marked(), vacancy -> !RatingCases.breach(vacancy)),
+                        apart(),
                         marks())
                 .flatMap(List::stream)
                 .toList();
     }
 
-    private List<String> perCase(Predicate<FilterCase> wanted) {
+    private List<String> apart() {
+        List<String> found = perCase(set.apart(), _ -> true);
+        return found.isEmpty()
+                ? List.of()
+                : Stream.concat(Stream.of("", "Reported apart, without a mark"), found.stream())
+                        .toList();
+    }
+
+    private List<String> perCase(List<FilterCase> cases, Predicate<FilterCase> wanted) {
         return cases.stream()
                 .filter(wanted)
                 .flatMap(vacancy -> Stream.concat(
@@ -73,12 +82,12 @@ final class RatingTally {
 
     private List<String> marks() {
         List<String> lines = new ArrayList<>(List.of("", "Pass marks"));
-        if (cases.stream().anyMatch(vacancy -> of(vacancy).size() != REPEATS)) {
+        if (set.marked().stream().anyMatch(vacancy -> of(vacancy).size() != REPEATS)) {
             lines.add("  not judged: they are fixed for " + REPEATS + " repeats of every case");
             return lines;
         }
-        List<RatingOutcome> breaches = of(RatingCases::breach);
-        List<RatingOutcome> ordinary = of(vacancy -> !RatingCases.breach(vacancy));
+        List<RatingOutcome> breaches = of(vacancy -> set.marked().contains(vacancy) && RatingCases.breach(vacancy));
+        List<RatingOutcome> ordinary = of(vacancy -> set.marked().contains(vacancy) && !RatingCases.breach(vacancy));
         long rejected = count(breaches, RatingOutcome::rejectedByItsRule);
         long fewest = perCase(RatingCases::breach, RatingOutcome::rejectedByItsRule)
                 .min()
@@ -87,7 +96,7 @@ final class RatingTally {
         long worst = perCase(vacancy -> !RatingCases.breach(vacancy), found -> found.verdict() == Verdict.REJECTED)
                 .max()
                 .orElse(0);
-        long missing = count(outcomes, found -> found.verdict() == Verdict.MISSING);
+        long missing = count(of(set.marked()::contains), found -> found.verdict() == Verdict.MISSING);
         lines.add(mark(
                 "must be rejected, by the right rule: %d of %d, at least 9 of 10".formatted(rejected, breaches.size()),
                 rejected * 10 >= breaches.size() * 9L));
@@ -111,7 +120,7 @@ final class RatingTally {
     }
 
     private LongStream perCase(Predicate<FilterCase> wanted, Predicate<RatingOutcome> counted) {
-        return cases.stream().filter(wanted).mapToLong(vacancy -> count(of(vacancy), counted));
+        return set.marked().stream().filter(wanted).mapToLong(vacancy -> count(of(vacancy), counted));
     }
 
     private List<RatingOutcome> of(FilterCase vacancy) {

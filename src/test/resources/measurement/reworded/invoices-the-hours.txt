@@ -1,0 +1,29 @@
+Example Harbour Tickets AG sells tickets for boats, funiculars and mountain railways. Behind a very small button in our app there is a surprisingly large system: it knows more than four hundred timetables, checks discounts, talks to the gates at the landing stages and settles the income with every operator at the end of the month. We work in Zurich, a short walk from the lake.
+
+What this is about
+
+Our settlement service is reliable but slow, and the number of operators is growing. We are looking for an experienced backend engineer who takes it apart with us and puts it together again in a better way. You will talk to our finance colleagues, find out which rules are still needed, and turn them into services that can be read and tested.
+
+Your tasks
+
+- Design and build services with Java 21, Spring Boot and PostgreSQL
+- Replace the monthly batch run with a settlement that is always up to date
+- Make sure that every amount can be traced back to a ticket
+- Review the code of the team and explain your own decisions
+- Look after what you have built when it runs in production
+
+What you bring
+
+You have developed and run backend systems for many years, ideally some that dealt with money. You know how to change a running system in small steps, and you write tests because you want to sleep well. You are comfortable in English, our language at work, and German is useful when an operator calls but not required.
+
+The people you will work with
+
+The team has seven members: five engineers, a designer and a product manager who used to work on a boat. We plan every two weeks, keep our meetings short and write down what we decide. Nobody here has to stay late in order to be noticed.
+
+How we work together
+
+You can work from home as often as you like, and we meet in the Zurich office on Thursdays. You plan your days yourself and use your own laptop. At the end of each month you send us an invoice for the hours you have worked, at a daily rate that we agree on beforehand, and you look after your own pension, accident insurance and holidays. A desk by the window, good coffee and a free pass for the boats on the lake are waiting for you all the same.
+
+Interested?
+
+Tell us in a few lines what you have built and when you could begin, and add your CV. Write to hello@harbourtickets.example.com. We will talk on the phone first, and afterwards you will meet two engineers and look at a piece of our settlement code together. You will hear from us within a week, whatever we decide.

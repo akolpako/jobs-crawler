@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.evaluation.CardVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
@@ -36,7 +37,12 @@ class ModelEvaluationCardTest {
             .discovered()
             .build();
     private static final ModelTarget TARGET = new ModelTarget(
-            ProviderKind.ANTHROPIC, ModelKeyFixture.create().build().key(), ModelTableFixture.HAIKU, true);
+            ProviderKind.ANTHROPIC,
+            ModelKeyFixture.create().build().key(),
+            ModelTableFixture.HAIKU,
+            true,
+            false,
+            CallCancel.NEVER);
 
     private final RecordingClient client = new RecordingClient();
     private final ModelEvaluation evaluation = new ModelEvaluation(new ProviderClients(List.of(client)), JSON);

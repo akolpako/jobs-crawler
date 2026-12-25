@@ -1,0 +1,29 @@
+Example Tram Signals AG develops software that helps trams and buses to get a green light at the right moment. Our services know where every vehicle is, how late it is running and which crossing it will reach next. More than a dozen cities use them, and passengers only notice us when something goes wrong, which is how we like it.
+
+The role
+
+We are looking for a senior backend engineer in Zurich who will take responsibility for the services that receive vehicle positions. You will decide with the team how they should develop, you will write a good part of the code yourself, and you will explain to our customers why a second can be a long time at a crossing.
+
+Your work
+
+- Build services in Java 21 with Spring Boot, Kafka and PostgreSQL
+- Bring the delay between a vehicle and the traffic light down further
+- Simulate a whole city in our test environment
+- Improve monitoring and alerts together with our operations team
+- Help other engineers with design questions and reviews
+
+Your experience
+
+You have worked on demanding backend systems for a good number of years, and events that arrive late, twice or in the wrong order do not frighten you. You write readable code and good tests. You are used to leading a technical topic without having to be the loudest person in the room. We speak English in the team, and some German makes conversations with the city authorities easier.
+
+How we work
+
+Our three teams have six people each. We plan for two weeks, deliver when something is ready and look back honestly at what did not work. Once a quarter everybody spends a day in the control centre of a customer and listens. The best ideas of the past years came from those days.
+
+What we offer
+
+We offer a competitive salary, five weeks of holiday, flexible hours and up to three days a week at home. Our office is in Zurich West, right above a tram stop, so you can watch your software at work through the window. The start date and the workload, between 80 and 100 percent, are up to you to propose, and whether the contract is open-ended or limited in time is something we have not decided yet and would like to discuss with you. There is a yearly budget for courses and conferences, and a workshop with a real traffic light that anybody may program.
+
+How to apply
+
+Send your CV to careers@tramsignals.example.com and tell us in a few sentences what interests you about the job. We will invite you to a video call with the team lead, then to a technical conversation with two engineers, and finally to lunch with everybody. The whole process takes about three weeks, and we will keep you informed at every step.

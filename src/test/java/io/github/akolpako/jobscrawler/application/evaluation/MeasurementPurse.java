@@ -7,10 +7,11 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.util.List;
 
 /**
- * The money of a measurement, shared by the calls that run side by side. No call starts once the limit is spent; those
+ * The money and the longest call of a measurement, shared by the calls that run side by side. No call starts once the limit is spent; those
  * under way at that moment are paid on top of it.
  */
 final class MeasurementPurse implements MeasuredModel.Purse {
@@ -19,6 +20,7 @@ final class MeasurementPurse implements MeasuredModel.Purse {
     private final BigDecimal limit;
     private BigDecimal spent = BigDecimal.ZERO;
     private TokenUsage usage = TokenUsage.NONE;
+    private Duration longest = Duration.ZERO;
     private int answered;
     private int failed;
     private int refused;
@@ -37,15 +39,21 @@ final class MeasurementPurse implements MeasuredModel.Purse {
     }
 
     @Override
-    public synchronized void paid(String model, TokenUsage used) {
+    public synchronized void paid(String model, TokenUsage used, Duration took) {
         spent = spent.add(prices.costOfCall(model, used).orElseThrow());
         usage = usage.plus(used);
         answered++;
+        timed(took);
     }
 
     @Override
-    public synchronized void failed() {
+    public synchronized void failed(Duration took) {
         failed++;
+        timed(took);
+    }
+
+    private void timed(Duration took) {
+        longest = took.compareTo(longest) > 0 ? took : longest;
     }
 
     synchronized List<String> lines() {
@@ -54,6 +62,7 @@ final class MeasurementPurse implements MeasuredModel.Purse {
                         .formatted(answered, failed, refused),
                 "Tokens: input %d, output %d, cache write %d, cache read %d"
                         .formatted(usage.input(), usage.output(), usage.cacheWrite(), usage.cacheRead()),
+                "Longest call: %d s".formatted(Math.ceilDiv(longest.toMillis(), 1000L)),
                 "Cost: $%s, limit $%s%s"
                         .formatted(
                                 spent.setScale(4, RoundingMode.HALF_UP),

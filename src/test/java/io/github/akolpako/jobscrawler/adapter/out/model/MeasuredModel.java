@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
@@ -56,10 +57,11 @@ public final class MeasuredModel {
         /** Called before a call; throws when there is no money left for it. */
         void open(String model);
 
-        void paid(String model, TokenUsage usage);
+        /** @param took how long the answer took, with the repeats the client made on its own */
+        void paid(String model, TokenUsage usage, Duration took);
 
         /** The call opened last gave no answer, so what it cost is not known. */
-        void failed();
+        void failed(Duration took);
     }
 
     /**
@@ -98,19 +100,24 @@ public final class MeasuredModel {
         @Override
         public ProviderReply send(ApiKey key, ProviderRequest request) {
             purse.open(request.model());
+            long start = System.nanoTime();
             boolean answered = false;
             try {
                 ProviderReply reply = delegate.send(key, request);
                 answered = true;
-                purse.paid(request.model(), reply.usage());
+                purse.paid(request.model(), reply.usage(), since(start));
                 exchanges.add(new Exchange(
                         request.tool().name(), request.turns().getFirst().text(), reply.toolInput()));
                 return reply;
             } finally {
                 if (!answered) {
-                    purse.failed();
+                    purse.failed(since(start));
                 }
             }
+        }
+
+        private static Duration since(long start) {
+            return Duration.ofNanos(System.nanoTime() - start);
         }
     }
 }

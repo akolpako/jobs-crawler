@@ -1,0 +1,34 @@
+Example School Planner AG develops timetable software for schools. Every summer our program puts teachers, classes, rooms and wishes into an order that works, and during the year it finds a substitute when somebody is ill. Around nine hundred schools all over Switzerland plan with it.
+
+About the position
+
+For our office in Zurich we are looking for an experienced backend engineer. You will be in charge of the services that check and publish timetables, and you will work closely with the colleagues who develop the planning algorithm. The next big step is an open interface through which cantons can fetch their statistics on their own.
+
+Your responsibilities
+
+- Develop services in Java and Spring Boot and keep them up to date
+- Design the open interface and accompany its introduction
+- Make the publication of timetables faster and more robust
+- Support our operations team when the load is high in August
+- Bring your ideas to the product and to the way we work
+
+What makes us different
+
+We are owned by the people who work here. After two years you can become a partner, but you do not have to. Decisions are made by those who have to live with the consequences, and they are written down for everybody to read. Our teams are small, our meetings are short, and in July, when schools are closed, the office is almost empty.
+
+Your qualifications
+
+- Several years of experience in developing backend systems, preferably with Java
+- Solid knowledge of SQL and of designing interfaces
+- A careful way of working and an eye for special cases
+- English as our common language in the development team
+- French is required
+- Experience in education or in public administration is welcome
+
+What you can look forward to
+
+A permanent position with a workload between 60 and 100 percent, six weeks of holiday and working hours that go well with a family. Up to three days a week you can work at home, and for the rest of the time there is a desk for you in Zurich Oerlikon. We pay half of your public transport pass and set aside five days each year for your training. On your birthday you have the day off, whether you want to celebrate or not.
+
+Application
+
+We look forward to receiving your CV and your references at team@schoolplanner.example.com. Our answer will reach you within ten days. In a first conversation we will tell you more about the company, and you will tell us more about yourself. Then two engineers will talk with you about an interface that you know well, and at the end you will be introduced to the whole team over coffee and cake.

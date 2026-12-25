@@ -1,0 +1,29 @@
+Exemple Billetterie Numérique SA conçoit la plateforme qui vend des billets pour des concerts, des musées et des festivals. Lorsqu'une grande tournée est annoncée, des dizaines de milliers de personnes se connectent dans la même minute, et chacune doit être servie correctement. C'est ce défi qui rend notre travail passionnant.
+
+Le poste
+
+Pour notre équipe de Zurich, nous cherchons une personne expérimentée qui développera avec nous le cœur du système de vente. Vous travaillerez sur la réservation des places, sur les files d'attente virtuelles et sur les paiements. Vous prendrez part aux décisions d'architecture et vous aurez la liberté de proposer d'autres chemins que ceux que nous avons suivis jusqu'ici.
+
+Vos missions
+
+- Développer des services en Java et Kotlin avec Spring Boot
+- Préparer la plateforme aux pics de charge et vérifier sa tenue par des tests réguliers
+- Simplifier les parties du système qui ont grandi trop vite
+- Suivre vos services en production et réagir aux alertes
+- Accompagner les collègues par des revues de code attentives
+
+Notre façon de travailler
+
+L'équipe est composée de sept personnes venues de cinq pays. Nous publions de petites modifications chaque jour, nous écrivons nos décisions et nous préférons une bonne question à une réponse rapide. Les vendredis après-midi sont réservés à l'apprentissage et aux expériences. Le service de piquet est partagé équitablement et rémunéré en plus du salaire.
+
+Ce que vous apportez
+
+Vous développez des systèmes en Java depuis plusieurs années et vous connaissez bien PostgreSQL, Redis et Kafka. Vous avez déjà vu une application céder sous la charge et vous savez comment l'éviter. Vous aimez expliquer vos idées et vous écoutez celles des autres. La langue de travail de l'équipe est l'anglais, que vous parlez et écrivez couramment ; des connaissances de français sont un avantage, mais ne sont pas nécessaires pour ce poste. Une formation en informatique est utile, sans être une condition.
+
+Ce que nous proposons
+
+Un poste stable à durée indéterminée, à un taux de 80 à 100 %, dans des bureaux lumineux à deux pas de la gare de Zurich Hardbrücke. Vous pouvez travailler trois jours par semaine à domicile. Nous offrons cinq semaines de vacances, une participation à votre abonnement de transports publics, un budget de formation et, naturellement, des billets pour les événements que nous vendons.
+
+Comment postuler
+
+Envoyez votre curriculum vitae à l'adresse equipe@billetterie.example.com et indiquez à partir de quand vous seriez disponible. Un premier échange de trente minutes se fait en ligne. Nous vous invitons ensuite à une discussion technique avec deux membres de l'équipe, puis à un repas avec tout le monde. Nous vous donnons une réponse claire dans les deux semaines qui suivent le dernier entretien.

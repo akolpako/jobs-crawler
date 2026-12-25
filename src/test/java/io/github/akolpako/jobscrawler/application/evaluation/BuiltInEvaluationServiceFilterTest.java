@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarge
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
@@ -259,7 +260,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             ProviderKind.ANTHROPIC,
                             ModelKeyFixture.create().build().key(),
                             ModelTableFixture.HAIKU,
-                            true));
+                            true,
+                            false,
+                            CallCancel.NEVER));
             assertThat(call.batch().criteria()).isEqualTo(Journey.CRITERIA);
             assertThat(call.corrections()).isEmpty();
         }

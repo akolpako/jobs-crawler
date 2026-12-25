@@ -1,0 +1,33 @@
+Example Library Systems AG develops the software behind public and university libraries. Our products lend out books, find them again and remind their readers kindly. More than four hundred libraries use them, from a village library with one shelf of crime novels to an institution with seven million volumes.
+
+The opportunity
+
+Our search service answers thirty million queries a month and is due for a new foundation. We are looking for an experienced backend engineer in Zurich to take the lead on this work. You will compare approaches, build a first version with the team and bring it to our customers step by step, without a single day on which readers cannot find their books.
+
+Key responsibilities
+
+- Design the new search service and develop it in Java and Spring Boot
+- Move existing catalogues over without interrupting operations
+- Measure the quality of search results and improve it with our librarians
+- Take care of deployment, monitoring and documentation
+- Pass on your knowledge in reviews and in our internal talks
+
+Your profile
+
+- Many years of professional experience in backend development with Java
+- Practical knowledge of a search engine and of relational databases
+- A good sense of when to build something and when to buy it
+- Clear and friendly communication in English
+- Respect for people who love books, even if you prefer films
+
+How we work
+
+There are twenty-five of us, and nobody has to go through three levels to get a decision. Teams plan their own work and present it to the whole company once a month. We use merge requests for everything, including our holiday calendar. We are proud that customers often stay with us for decades, and we treat our code accordingly.
+
+Terms
+
+We offer you a permanent employment contract with a probation period of three months, a transparent salary system in which everyone knows the bands, and five weeks of holiday, which grow to six when you turn fifty. You can work from home on three days a week. The office is in Zurich Wiedikon, above a bakery, which explains why most of us come in rather early. We support further education with money and with time, and you can take unpaid leave for longer journeys.
+
+How to reach us
+
+Please send your CV to jobs@library.example.com and add a few lines about the search problem that has kept you busiest so far. We read everything ourselves and answer within a week. The first interview takes place by video, the second in our office, where you will work on a small design together with two colleagues. You will not be asked to write code on a whiteboard, and you will meet everyone you would be working with before you decide.

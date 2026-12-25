@@ -1,0 +1,29 @@
+Die Beispiel Gemeindeportal AG macht den Gang aufs Amt überflüssig. Über unsere Plattform melden sich Menschen an ihrem neuen Wohnort an, bestellen Parkkarten und reservieren die Waldhütte für das nächste Fest. Mehr als hundertfünfzig Gemeinden setzen unsere Software ein, und jeden Monat kommen neue dazu.
+
+Deine Mission
+
+Wir suchen eine erfahrene Persönlichkeit für unser Backend-Team in Zürich. Du entwickelst die Dienste weiter, die Anträge entgegennehmen, prüfen und an die Fachanwendungen der Gemeinden übergeben. Du denkst in Lösungen, die auch in fünf Jahren noch verständlich sind, und übernimmst Verantwortung für die technische Richtung deines Bereichs.
+
+Das machst du bei uns
+
+- Du konzipierst und entwickelst Dienste mit Java 21 und Spring Boot
+- Du baust Schnittstellen zu Registern und Fachanwendungen
+- Du sorgst dafür, dass persönliche Daten jederzeit geschützt sind
+- Du überwachst deine Dienste im Betrieb und verbesserst sie laufend
+- Du unterstützt andere im Team mit Rat und mit sorgfältigen Reviews
+
+Wie wir zusammenarbeiten
+
+Unser Team zählt acht Personen aus Entwicklung, Gestaltung und Test. Wir liefern jede Woche aus, sprechen offen über Fehler und halten Besprechungen kurz. Einmal pro Quartal besuchen wir eine Gemeinde und schauen am Schalter zu, wie unsere Software benutzt wird. Was wir dort sehen, landet oft schon in der nächsten Version.
+
+Was du mitbringst
+
+Du hast mehrere Jahre Erfahrung in der Entwicklung von Webanwendungen und Schnittstellen mit Java, kennst dich mit PostgreSQL und Docker aus und schreibst Tests, weil sie dir helfen, und nicht, weil jemand danach fragt. Sicherheit und Datenschutz sind für dich keine lästigen Pflichten. Da du mit den Verantwortlichen in den Gemeinden Anforderungen klärst und Schulungen durchführst, sprichst und schreibst du fliessend Deutsch. Technische Texte liest du auch auf Englisch.
+
+Was du von uns bekommst
+
+Eine unbefristete Stelle mit einem Pensum von 70 bis 100 Prozent, fünf Wochen Ferien und einen Arbeitsort, der sich deinem Leben anpasst: Du arbeitest bis zu drei Tage pro Woche zu Hause und an den übrigen Tagen in unserem Büro beim Bahnhof Zürich-Stadelhofen. Wir beteiligen uns an deinem Abonnement für den öffentlichen Verkehr und stellen dir jedes Jahr Zeit und Geld für deine Weiterbildung zur Verfügung. Zum Mittagessen kochen wir am Donnerstag gemeinsam, wer mag, bringt Rezepte mit.
+
+Dein nächster Schritt
+
+Sende uns deinen Lebenslauf und erzähle uns in wenigen Sätzen, welches Projekt dich zuletzt begeistert hat. Schreib dafür an jobs@gemeindeportal.example.com. Wir melden uns innerhalb von fünf Arbeitstagen und laden dich zu einem ersten Gespräch per Video ein. Beim zweiten Treffen lernst du das Team kennen und besprichst mit uns eine Aufgabe aus unserem Alltag.

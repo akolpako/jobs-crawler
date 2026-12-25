@@ -1,0 +1,29 @@
+Exemple Réseaux d'Eau SA développe à Zurich des logiciels pour les services des eaux. Nos applications surveillent les réservoirs, calculent la consommation des prochains jours et signalent les fuites avant que la chaussée ne s'affaisse. Une centaine de communes utilisent nos outils, et la plupart d'entre elles nous téléphonent encore quand elles sont contentes.
+
+Le contexte
+
+Depuis quinze ans, une application centrale reçoit les mesures de tous les réservoirs. Elle a bien servi, mais plus personne n'ose la modifier. Nous transférons ses fonctions une à une vers de nouveaux services, et nous cherchons une personne expérimentée pour renforcer l'équipe qui s'en charge. Nos langues de travail sont l'allemand et l'anglais, et cette annonce existe dans plusieurs langues.
+
+Vos tâches
+
+- Concevoir et développer des services en Java et Spring Boot
+- Transférer les données historiques sans perdre une seule mesure
+- Comparer les résultats de l'ancienne application et des nouveaux services
+- Écrire des tests automatisés et participer aux revues de code
+- Documenter les règles que personne n'a jamais écrites
+
+Votre profil
+
+Vous avez une longue expérience du développement backend en Java et vous avez déjà remplacé un système en service. Vous connaissez PostgreSQL et un outil de messagerie comme Kafka. Vous aimez comprendre du code ancien avant de le juger. Vous vous exprimez avec aisance en anglais ou en allemand, et vous savez expliquer un choix technique à quelqu'un qui n'est pas du métier.
+
+L'équipe
+
+Vous travaillerez avec cinq développeuses et développeurs, une responsable de produit et un collègue de l'exploitation qui connaît chaque réservoir par son nom. L'équipe se réunit dix minutes le matin et décide elle-même de l'ordre de ses travaux. Les livraisons ont lieu en semaine et pendant la journée, car nous tenons à nos nuits.
+
+Ce que nous vous proposons
+
+Vous commencez en février, avec un horaire souple, cinq semaines de vacances par an et la possibilité de travailler trois jours par semaine à domicile. Votre engagement prend fin le jour où nous éteignons l'ancienne application, soit le 31 octobre, et d'ici là vous disposez d'un bureau clair près de la gare de Zurich Hardbrücke, d'un ordinateur de votre choix et d'un abonnement de transport. Nous prenons aussi en charge les cours et les livres dont vous avez besoin pour votre travail.
+
+Votre candidature
+
+Envoyez votre curriculum vitae à l'adresse emploi@reseauxdeau.example.com. Un premier entretien par vidéo dure environ une demi-heure. Vous rencontrez ensuite l'équipe dans nos bureaux et vous discutez avec elle d'un problème tiré de notre quotidien. Nous donnons une réponse dans les deux semaines, et nous expliquons toujours nos raisons.

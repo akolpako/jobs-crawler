@@ -68,6 +68,12 @@ class ModelEvaluation implements EvaluationModel {
     /** The most tokens of a rating answer; a batch keeps a company together, so it may hold more than ten. */
     static final int RATING_MAX_TOKENS = 8_000;
 
+    /**
+     * For a model that thinks only to rate: its thinking counts as output too, and a cut answer is asked for and paid
+     * again.
+     */
+    static final int THINKING_RATING_MAX_TOKENS = 24_000;
+
     /** The most tokens of a brief besides what the searches bring in. */
     static final int BRIEF_MAX_TOKENS = 4_000;
 
@@ -110,9 +116,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
-                                List.of(
-                                        new SystemBlock(call.guide(), false),
-                                        new SystemBlock(RatingPrompt.criteria(call, json), true)),
+                                ratingSystem(call),
                                 turns(RatingPrompt.batch(call, json), call.corrections()),
                                 new ReplyTool(
                                         SUBMIT_RATING,
@@ -121,9 +125,9 @@ class ModelEvaluation implements EvaluationModel {
                                                 ratingSchema,
                                                 "ratings",
                                                 call.batch().criteria().criteria()),
-                                        target.forcedToolChoice()),
+                                        target.ratingForcedToolChoice()),
                                 null,
-                                RATING_MAX_TOKENS,
+                                target.thinksOnlyToRate() ? THINKING_RATING_MAX_TOKENS : RATING_MAX_TOKENS,
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
@@ -146,6 +150,14 @@ class ModelEvaluation implements EvaluationModel {
         } catch (JacksonException e) {
             return malformedRating(notInSchema(SUBMIT_RATING, e), reply, answer);
         }
+    }
+
+    private List<SystemBlock> ratingSystem(RatingCall call) {
+        SystemBlock guide = new SystemBlock(call.guide(), false);
+        SystemBlock criteria = new SystemBlock(RatingPrompt.criteria(call, json), true);
+        return call.target().thinksOnlyToRate()
+                ? List.of(guide, new SystemBlock(RatingPrompt.PLAIN_BREACH, false), criteria)
+                : List.of(guide, criteria);
     }
 
     /**

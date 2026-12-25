@@ -1,0 +1,29 @@
+Example Festival Technics AG makes the software that runs behind the stage. Our products plan the delivery of equipment, the shifts of the crews and the order in which everything is set up and taken down again. Festivals, theatres and trade fairs in the whole country work with them, and some of them could not open their doors without them.
+
+What this is about
+
+You will become part of our backend team in Zurich and work on the scheduling service. It knows who has to be where at what time, and it finds a solution when a lorry is stuck in traffic. The service is written in Java and has been in use for four years. It works well, but there are many ideas for making it better.
+
+What you will do
+
+- Develop new functions for the scheduling service with Java and Spring Boot
+- Write automated tests and keep the existing ones in good order
+- Look into problems reported by crews and propose solutions
+- Improve the interfaces to the systems of our partners
+- Present results to the team and to selected customers
+
+Our technology
+
+We use Java 21, Spring Boot, PostgreSQL and a message broker, and we deliver through an automated pipeline. Our code lives in one repository that everybody can change. Each change is read by a second person before it goes out. Once a quarter we clean up for a week, and it is surprisingly popular.
+
+Who fits in with us
+
+You like programming in Java and want to understand how things are connected. You work carefully, you say so when you are stuck, and you are glad when you can help somebody else. You speak and write good English, which is the language of our team. Whether you come from a university, an apprenticeship or another profession does not matter to us.
+
+What we offer
+
+The position is permanent, with a workload of 80 to 100 percent and five weeks of holiday. You can work at home up to three days a week, and our office in Zurich West is easy to reach by train and by bicycle. You get a modern laptop, a contribution to your public transport pass and a budget for courses. And of course there are tickets for events that run on our software, in most cases with a look behind the scenes.
+
+How it goes on
+
+Send your CV to backstage@festivaltechnics.example.com and tell us when you could start. We will call you within a week to answer your first questions. After that we invite you to our office, where you will meet the team and look at a piece of our code together with one of the engineers. If both sides are happy, you will have an offer in your hands a few days later. We are looking forward to hearing from you.

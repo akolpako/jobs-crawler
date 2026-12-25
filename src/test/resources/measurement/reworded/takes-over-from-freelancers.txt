@@ -1,0 +1,29 @@
+Example Orchard Weather AG warns fruit growers of frost, hail and drought. Thousands of small sensors stand between apple trees and send us temperatures and soil moisture, and our software turns them into advice that a farmer can follow at four in the morning. We are based in Zurich and have been growing steadily, like our customers' trees.
+
+Your role
+
+As a senior software engineer you will take over the service that decides when a warning is sent. It is the heart of our product. You will improve its design, add new sources of data and make sure that a warning arrives in time, even when half of the sensors are covered in mud.
+
+What you will work on
+
+- Backend services in Java and Kotlin with Spring Boot
+- A rule engine that our agronomists can change without your help
+- The connection to weather services in several formats
+- Tests that replay the frost nights of the past ten years
+- Operation of the services in the cloud, shared fairly within the team
+
+What we are looking for
+
+You have many years of experience with backend development on the JVM and have been responsible for a service that people depend on. You can bring order into code that has grown quickly. You like to ask why before you ask how. English is our common language, and you will get along with German on a visit to an orchard, but it is not a condition.
+
+Life at the company
+
+We are eighteen people, among them six engineers and three agronomists. In spring there is a lot to do, in winter we tidy up and try out new things. We write down our decisions, say what we think and share the office with two very relaxed dogs.
+
+What we offer
+
+The service was written by two freelancers on temporary contracts, who will hand it over to you during your first four weeks, because from now on we want it to be looked after by our own staff. You will be a permanent employee with a pension plan, five weeks of holiday and a share in the profit of the company. You may work from home up to three days a week, and our office near Zurich Tiefenbrunnen station always has a basket of apples on the table. We also pay for training and give you the time for it.
+
+Apply now
+
+Write to jobs@orchardweather.example.com and enclose your CV. Tell us about a piece of software that you have taken over from somebody else, and what you changed first. We will answer within a week. After a video call and a visit to the team we usually know, on both sides, whether we suit each other.

@@ -45,6 +45,7 @@ final class Measurement {
     private static final String REPEATS = "--repeats=";
     private static final String LIMIT = "--limit=";
     private static final String TIER = "--tier=";
+    private static final String SET = "--set=";
 
     private Measurement() {}
 
@@ -52,12 +53,22 @@ final class Measurement {
      * What a measurement does unless its arguments say otherwise.
      *
      * @param anyTier whether the tier can be chosen
+     * @param sets    the names of the sets of cases to choose from, the first unless given; empty when there is no choice
      * @param usage   the answer to arguments it does not know
      */
-    record Defaults(int repeats, BigDecimal limit, boolean anyTier, String usage) {}
+    record Defaults(int repeats, BigDecimal limit, boolean anyTier, List<String> sets, String usage) {
 
-    /** A measurement to make: with which models, how often each case and paid from which purse. */
-    record Order(Access access, int repeats, MeasurementPurse purse) {}
+        private String set() {
+            return sets.isEmpty() ? "" : sets.getFirst();
+        }
+    }
+
+    /**
+     * A measurement to make: with which models, how often each case and paid from which purse.
+     *
+     * @param set the name of the set of cases; empty when the measurement has only one
+     */
+    record Order(Access access, String set, int repeats, MeasurementPurse purse) {}
 
     /** The program of a measurement: its report goes to the output, and the log of the server stays silent. */
     static void print(Supplier<List<String>> report) {
@@ -86,6 +97,7 @@ final class Measurement {
                 .orElseThrow();
         return new Order(
                 new Access(key, models(plan.tier(), table), table),
+                plan.set(),
                 plan.repeats(),
                 new MeasurementPurse(table, plan.limit()));
     }
@@ -128,9 +140,10 @@ final class Measurement {
         }
     }
 
-    private record Plan(int repeats, BigDecimal limit, ModelTier tier) {
+    private record Plan(String set, int repeats, BigDecimal limit, ModelTier tier) {
 
         static Optional<Plan> of(List<String> args, Defaults defaults) {
+            String set = defaults.set();
             int repeats = defaults.repeats();
             BigDecimal limit = defaults.limit();
             ModelTier tier = ModelTier.BALANCED;
@@ -143,6 +156,8 @@ final class Measurement {
                     } else if (defaults.anyTier() && argument.startsWith(TIER)) {
                         tier = ModelTier.valueOf(
                                 argument.substring(TIER.length()).toUpperCase(Locale.ROOT));
+                    } else if (argument.startsWith(SET) && defaults.sets().contains(argument.substring(SET.length()))) {
+                        set = argument.substring(SET.length());
                     } else if (argument.startsWith("--")) {
                         return Optional.empty();
                     }
@@ -150,7 +165,9 @@ final class Measurement {
             } catch (IllegalArgumentException e) {
                 return Optional.empty();
             }
-            return repeats > 0 && limit.signum() > 0 ? Optional.of(new Plan(repeats, limit, tier)) : Optional.empty();
+            return repeats > 0 && limit.signum() > 0
+                    ? Optional.of(new Plan(set, repeats, limit, tier))
+                    : Optional.empty();
         }
     }
 }

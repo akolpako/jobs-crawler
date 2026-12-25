@@ -39,6 +39,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
@@ -66,6 +67,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -1094,6 +1096,55 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
             RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasStopReason(StopReason.KEY_REJECTED);
             assertThat(vacancies.get(posting).lease()).isNull();
+        }
+    }
+
+    @Nested
+    class ForcedToolChoice {
+
+        @Test
+        void run_economy_leavesHaikuToThinkAtTheRating() {
+            settings.save(
+                    ModelSettingsFixture.create().withTier(ModelTier.ECONOMY).build());
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).isNotEmpty().allSatisfy(call -> {
+                assertThat(call.target().model()).isEqualTo(ModelTableFixture.HAIKU);
+                assertThat(call.target().thinksOnlyToRate()).isTrue();
+            });
+        }
+
+        @ParameterizedTest
+        @EnumSource(names = {"BALANCED", "QUALITY"})
+        void run_otherTiers_rateAsTheyAnswerEveryOtherCall(ModelTier tier) {
+            settings.save(ModelSettingsFixture.create().withTier(tier).build());
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).isNotEmpty().allSatisfy(call -> {
+                assertThat(call.target().forcedToolChoice()).isFalse();
+                assertThat(call.target().ratingForcedToolChoice()).isFalse();
+            });
+        }
+
+        @Test
+        void run_unknownModelChosenByHand_isMadeToCallToolAtTheRating() {
+            settings.save(ModelSettingsFixture.create()
+                    .withModels(ModelTableFixture.HAIKU, "claude-haiku-9")
+                    .withLimits(100, "0")
+                    .build());
+            catalog.offers(List.of(
+                    HAIKU,
+                    OfferedModelFixture.of("claude-haiku-9", "Claude Haiku 9", "haiku")
+                            .build()));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls())
+                    .isNotEmpty()
+                    .allSatisfy(call ->
+                            assertThat(call.target().ratingForcedToolChoice()).isTrue());
         }
     }
 

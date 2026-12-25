@@ -1,0 +1,29 @@
+Example Meter Cloud AG collects readings from smart electricity meters and turns them into bills, forecasts and warnings. Utilities use our platform to see how much power their customers need tomorrow, and to find out quickly where something in the grid is wrong. We are forty people in Zurich, half of them engineers.
+
+Your mission
+
+The amount of data we receive has doubled in the past two years, and it will double again. As a senior backend engineer you will help us get the ingestion pipeline ready for that. You will look at where it is slow today, propose what to change, and then change it together with the team. The pipeline is written in Java, runs on Kubernetes and stores its data in PostgreSQL and object storage.
+
+Your responsibilities
+
+- Redesign the services that receive and validate meter readings
+- Introduce back pressure where a slow consumer can stop everything today
+- Define service levels with the product team and make them visible
+- Write tests that show how the system behaves under load
+- Share what you learn in reviews and short internal talks
+
+Your background
+
+You have several years of experience with Java and Spring Boot in production, and you have already dealt with systems that process large volumes of data. You know Kafka or a similar broker from daily work and not only from a tutorial. You communicate clearly in English, which is the language of our team. German helps in the coffee corner but is not needed for the job. A degree in computer science is fine, and so is any other road that brought you here.
+
+Working with us
+
+We work in small teams that decide for themselves how they reach their goals. Every team has an engineer, a product manager and somebody from customer support at the same table, so questions are answered within minutes. We keep our services simple, document decisions in the repository and do not celebrate long hours.
+
+What you can expect
+
+You get five weeks of holiday, a yearly training budget of two thousand francs, a contribution to your public transport pass, and an engagement that runs for nine months from your first day, with a good laptop, a height-adjustable desk and free access to the climbing hall next door. You can work from home up to three days a week, and on the other days you will find us in a former printing house close to Zurich main station, where the kitchen is always the loudest room.
+
+Next steps
+
+Apply with your CV and, if you like, a link to something you have written. We answer every application within five working days. The interviews consist of a call with the team lead, a technical discussion about a design problem and an afternoon in the office. If anything is unclear, write to talent@metercloud.example.com and an engineer will reply to you.

@@ -1,0 +1,29 @@
+Example Vineyard Software AG makes life easier for people who make wine. Our application keeps track of plots, harvests, barrels and bottles, and it warns the cellar master when a tank becomes too warm. What started as a student project is now used by six hundred wineries and has a team of twenty behind it.
+
+The role
+
+We would like to add a senior backend engineer to our product team in Zurich. You will be responsible for the services that collect sensor data, calculate forecasts and feed our web application. You will have a lot of freedom in how you do that, and a product owner who can tell you exactly why something is needed.
+
+What you will do
+
+- Develop and run services written in Java and Kotlin with Spring Boot
+- Build a new forecast service together with our data scientist
+- Make our interfaces ready for partners who want to connect their own tools
+- Look for the causes of incidents and remove them for good
+- Contribute to a healthy engineering culture with reviews and good questions
+
+What we would like to see
+
+You have spent many years building backend applications and are confident with Java, SQL databases and cloud platforms. You know how to keep a system running that people rely on during the few weeks of the year that count. You like to talk to users and do not hide behind tickets. You do not have to know anything about wine, although you will after a few months.
+
+Working with our customers
+
+Most of the wineries we work with are in Ticino, and you will visit some of them once or twice a year to see the software in use. The working language is English, in the office as well as with our customers, and no other language is required for this position. Visits are planned long in advance and count as working time, and lunch is usually excellent.
+
+What is in it for you
+
+We offer a permanent position between 80 and 100 percent with five weeks of holiday, a fair and transparent salary and shares in the company after two years. You can work from home up to three days per week. Our office is a former workshop in Zurich Binz with high ceilings, plants and a table tennis table that sees serious competition. There is a budget for your training, and we will gladly send you to a conference as a speaker.
+
+Getting in touch
+
+Send your CV to cellar@vineyard.example.com. We do not need a cover letter, but we would like to know which part of the job appeals to you most. The first conversation is by video with the product owner and one engineer. Then you will spend an afternoon with the team, working through a real problem from last year's harvest. You will get an answer no later than a week afterwards, and feedback in any case.

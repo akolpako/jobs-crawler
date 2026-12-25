@@ -1,0 +1,27 @@
+Die Beispiel Klinikplan AG in Zürich macht Software, mit der Spitäler ihre Operationssäle, Betten und Teams planen. Über sechzig Häuser arbeiten täglich mit unserer Lösung. Wenn sie gut funktioniert, warten Patientinnen und Patienten weniger lang, und das Personal hat verlässlichere Dienstpläne.
+
+Worum es geht
+
+Unser Team «Planung» kümmert sich um den Kern der Anwendung: die Regeln, nach denen Säle und Personal zugeteilt werden, und die Schnittstellen zu den Systemen der Spitäler. Du arbeitest an Diensten in Java und Spring Boot, führst Gespräche mit den Fachleuten auf Kundenseite und übersetzt ihre Wünsche in tragfähige technische Lösungen. Du bringst Ideen für die Architektur ein und hilfst mit, unsere Anwendung Schritt für Schritt in die Cloud zu bringen.
+
+Was du mitbringst
+
+- Mehrere Jahre Erfahrung als Softwareentwickler:in mit Schwerpunkt Backend
+- Fundierte Kenntnisse in Java, Spring Boot und relationalen Datenbanken
+- Erfahrung mit automatisierten Tests und kontinuierlicher Auslieferung
+- Eine strukturierte Arbeitsweise und Freude am Austausch mit Menschen aus anderen Berufen
+- Sehr gutes Deutsch, dazu Englisch zum Lesen technischer Texte
+
+Kenntnisse im Gesundheitswesen sind schön, aber keine Voraussetzung. Was du über Spitäler wissen musst, lernst du bei uns, unter anderem an einem Tag, an dem du eine Pflegeleitung bei ihrer Arbeit begleitest.
+
+Dein Umfeld
+
+Du kommst in ein eingespieltes Team von sechs Personen aus Architektur, Entwicklung, Test, Gestaltung und Produktverantwortung. Entscheidungen treffen wir dort, wo das Wissen liegt, und nicht dort, wo der Titel am längsten ist. Wir legen Wert auf ruhiges, konzentriertes Arbeiten und auf pünktliche Feierabende. Das Pensum beträgt 80 bis 100 Prozent, zwei bis drei Tage pro Woche kannst du von zu Hause aus arbeiten.
+
+Was dich erwartet
+
+Du startest nach Vereinbarung und wirst in den ersten Wochen sorgfältig eingearbeitet, denn die Kollegin, die du während ihrer Elternzeit bis zum 30. September vertrittst, übergibt dir ihre Themen persönlich und nimmt sich dafür ausreichend Zeit. Dazu kommen fünf Wochen Ferien, Beiträge an dein Abonnement für den öffentlichen Verkehr und ein Arbeitsplatz fünf Minuten vom Bahnhof Stadelhofen, mit einer Terrasse, auf der wir im Sommer oft zu Mittag essen.
+
+Deine Bewerbung
+
+Wir freuen uns auf deinen Lebenslauf und deine Arbeitszeugnisse. Schreib uns auch, wann du beginnen könntest und welches Pensum du dir wünschst. Nach einem ersten Gespräch per Video laden wir dich zu einem halben Tag bei uns ein, an dem du mit dem Team an einer kleinen Aufgabe arbeitest. Fragen zur Stelle beantwortet unsere Personalabteilung unter jobs@klinikplan.example.com. Dossiers von Personalvermittlungen berücksichtigen wir nicht.

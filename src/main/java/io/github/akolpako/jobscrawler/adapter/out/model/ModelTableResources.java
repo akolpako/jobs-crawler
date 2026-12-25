@@ -96,16 +96,20 @@ public class ModelTableResources implements ModelTables {
         }
     }
 
+    /** @param ratingForcedToolChoice {@code null} when the model rates the way it answers every other call */
     private record ModelEntry(
             String id,
             String name,
             String line,
             TokenPrice price,
             @Nullable LongPrompt longPrompt,
-            boolean forcedToolChoice) {
+            boolean forcedToolChoice,
+            @Nullable Boolean ratingForcedToolChoice) {
 
         KnownModel toDomain() {
-            return new KnownModel(id, name, line, price, longPrompt, forcedToolChoice);
+            Boolean rating = ratingForcedToolChoice;
+            return new KnownModel(
+                    id, name, line, price, longPrompt, forcedToolChoice, rating == null ? forcedToolChoice : rating);
         }
     }
 

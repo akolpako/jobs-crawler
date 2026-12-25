@@ -50,10 +50,10 @@ Whether the rating step filters out a vacancy that breaks a hard rule and rates 
 ```sh
 mvn -q spring-boot:test-run \
     -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.RatingMeasurement \
-    -Dspring-boot.run.arguments="/path/to/key-file --tier=economy --repeats=1 --limit=0.10"
+    -Dspring-boot.run.arguments="/path/to/key-file --tier=economy --set=postings --repeats=1 --limit=0.10"
 ```
 
-`--tier` is `economy`, `balanced` (unless given) or `quality`, `--repeats` is 5 unless given, the number its pass marks are fixed for, and `--limit` is 0.50 dollars unless given. The report has for every vacancy (`RatingCases`) what was stored, the verdict of the first answer, the number of corrections and what was refused. The answers of a scripted model in the tests cannot show how a real one fills the schema: after a change of `submit_rating.json`, of the rating guide or of a tier's large model run it on every tier the change reaches.
+`--tier` is `economy`, `balanced` (unless given) or `quality`. `--set` is `short` (unless given: `RatingCases`, vacancies of a few lines that say plainly what decides), `postings` (`PostingCases`, made-up postings of 350 to 600 words that say it once, late and in passing) or `reworded` (`RewordedCases`, eight more of that length, where a breach is told in other words than the rule's and an ordinary vacancy uses its words); a tier has to meet the pass marks on each set alone. Two of the postings leave the verdict open by the rules themselves: they are reported apart and count for no mark. `--repeats` is 5 unless given, the number its pass marks are fixed for, and `--limit` is 0.50 dollars unless given. The report has for every vacancy what was stored, the verdict of the first answer, the number of corrections and what was refused, and at the end the longest call in seconds, to compare with the read timeout of 5 minutes. The answers of a scripted model in the tests cannot show how a real one fills the schema: after a change of `submit_rating.json`, of the rating guide, of the instruction only Claude Haiku 5.5 gets (`RatingPrompt.PLAIN_BREACH`) or of a tier's large model run it, on every set, on every tier the change reaches. The sets are small and made up: met marks show that a change did no harm on them, not how often a real posting is judged wrong.
 
 ## End-to-end tests
 

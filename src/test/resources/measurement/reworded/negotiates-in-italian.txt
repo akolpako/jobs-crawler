@@ -1,0 +1,29 @@
+Die Beispiel Tunnelfunk AG in Zürich entwickelt Software für die Sicherheit in Strassen- und Bahntunneln. Unsere Systeme sammeln Messwerte von Lüftungen, Kameras und Notrufsäulen, erkennen ungewöhnliche Lagen und sagen der Leitstelle, was als Nächstes zu tun ist. Gebaut wird bei uns in kleinen Teams, die ihre Arbeit von der ersten Skizze bis zum Betrieb verantworten.
+
+Deine Rolle
+
+Als erfahrene Backend-Entwicklerin oder erfahrener Backend-Entwickler gestaltest du die Dienste, die Messwerte entgegennehmen und auswerten. Du bringst deine Meinung zur Architektur ein, begleitest neue Funktionen bis in die Leitstelle und bleibst dabei, bis sie dort im Alltag funktionieren. Bei einem Alarm zählen Sekunden, deshalb achten wir auf einfache Abläufe und auf Code, den auch nachts um drei jemand versteht.
+
+Deine Aufgaben
+
+- Entwicklung von Diensten mit Java 21, Spring Boot und Kafka
+- Anbindung neuer Sensoren und älterer Steuerungen
+- Automatisierte Tests, auch für Situationen, die hoffentlich nie eintreten
+- Analyse von Störungen gemeinsam mit dem Betrieb
+- Pflege der technischen Dokumentation
+
+Unsere Arbeitsweise
+
+Wir planen in kurzen Abschnitten, liefern jede Woche aus und besprechen offen, was nicht gut gelaufen ist. Code wird immer zu zweit angeschaut. Im Team sprechen wir Deutsch, die technische Dokumentation schreiben wir auf Englisch. Einmal im Jahr verbringen wir eine Nacht in einem gesperrten Tunnel und testen dort alles, was wir im Büro nur simulieren können.
+
+Das bringst du mit
+
+Du entwickelst seit vielen Jahren Software in Java und hast Systeme betreut, die nicht ausfallen dürfen. Du kennst dich mit relationalen Datenbanken aus und findest dich in fremdem Code zurecht. Unsere grösste Auftraggeberin betreibt Tunnel im Süden des Landes, und mit ihr verhandelst du die Anforderungen und die Abnahmen allein und ohne Übersetzung auf Italienisch, am Tisch wie im Schriftverkehr. Dazu kommt Freude daran, komplizierte Dinge so zu erklären, dass am Ende alle dasselbe verstanden haben.
+
+Das bieten wir dir
+
+Du erhältst eine unbefristete Anstellung mit einem Pensum von 80 bis 100 Prozent, fünf Wochen Ferien und eine gute Pensionskasse. Zwei bis drei Tage pro Woche arbeitest du zu Hause, wenn du möchtest. Unser Büro liegt in Zürich-Altstetten, gleich beim Bahnhof, und hat eine Werkstatt, in der ausrangierte Lüftungssteuerungen auf ihre zweite Karriere warten. Für Kurse und Konferenzen gibt es ein eigenes Budget.
+
+So geht es weiter
+
+Sende deinen Lebenslauf und deine Zeugnisse an jobs@tunnelfunk.example.com. Nach einem kurzen Telefongespräch lernst du zwei Personen aus dem Team kennen und besprichst mit ihnen eine technische Frage. Danach verbringst du einen halben Tag bei uns. Spätestens eine Woche später weisst du, wie wir uns entschieden haben.

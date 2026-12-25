@@ -76,6 +76,17 @@ class ModelTableTest {
     }
 
     @Test
+    void ratingForcedToolChoice_differsFromTheOtherCallsForHaiku55Alone() {
+        assertThat(ANTHROPIC.models())
+                .filteredOn(model -> model.ratingForcedToolChoice() != model.forcedToolChoice())
+                .singleElement()
+                .satisfies(model -> {
+                    assertThat(model.id()).isEqualTo("claude-haiku-5-5");
+                    assertThat(model.ratingForcedToolChoice()).isFalse();
+                });
+    }
+
+    @Test
     void forcedToolChoice_isOffForModelsThatAlwaysThink() {
         assertThat(ANTHROPIC.models())
                 .filteredOn(model -> !model.forcedToolChoice())

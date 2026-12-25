@@ -72,6 +72,13 @@ class RatingMeasurementTest {
         }
 
         @Test
+        void report_setReworded_measuresItInOneBatchPerRepeat() throws IOException {
+            assertThat(report(rejecting, keyFile(), "--set=reworded", "--repeats=1", "--limit=100"))
+                    .contains("Set reworded", "Model claude-sonnet-5-5, repeats 1, vacancies 8 in 1 batches")
+                    .doesNotContain("Reported apart, without a mark");
+        }
+
+        @Test
         void report_rejectionWithRuleAndQuote_isStoredWithThem() throws IOException {
             assertThat(report(rejecting, keyFile(), "--repeats=1", "--limit=100"))
                     .containsSequence(

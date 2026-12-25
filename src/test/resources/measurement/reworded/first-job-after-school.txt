@@ -1,0 +1,29 @@
+Example Glacier Maps AG makes digital maps for people who go into the mountains. Rescue teams, hut wardens and hikers use our app to see where a path has slipped away, where snow is still lying and how long the way down will take. Our office is in Zurich, and our data comes from satellites, weather stations and a few hundred volunteers with muddy boots.
+
+The team
+
+You will join the group that looks after our route service. Six people work there on software that calculates walking times and warns of closed paths. The service is written in Java with Spring Boot, stores its data in PostgreSQL and answers several million requests on a sunny Saturday. On rainy Saturdays we have time to improve it.
+
+What you will do
+
+- Develop new features of the route service together with a colleague
+- Write automated tests and keep the existing ones healthy
+- Find out why a route looks strange and correct the cause
+- Take part in code reviews and planning meetings
+- Try your features outdoors and report what you noticed
+
+How we work
+
+We release small changes several times a week. Every change is read by a second person, and we would rather ask one question too many than one too few. Meetings take place in the morning, and the afternoon belongs to concentrated work. Our language in the office is English, with some German at lunch.
+
+What we are looking for
+
+You like Java, you have written programs that somebody other than you has used, and you want to know how things work underneath. Maps should interest you, although nobody expects you to know their mathematics. We have created this position for somebody who has just finished their education and has not yet worked in the profession, so please do not look for years of practice in this advertisement, there are none. You can explain your ideas in English and are happy to hear those of others.
+
+What you can expect
+
+You will have an open-ended contract, five weeks of holiday and an experienced colleague at your side who takes time for your questions every day. You can work from home two days a week. The office is close to Zurich Wipkingen station, with a large table for maps made of paper, which we still like best. We pay for courses and books, and once a year everybody spends three days in a mountain hut.
+
+Your application
+
+Please send us your CV and a link to a program you have written, no matter how small it is, to jobs@glaciermaps.example.com. We will arrange a call to get to know you, and then invite you to spend half a day with the team. We will not set you any riddles. You will receive our answer within ten days.

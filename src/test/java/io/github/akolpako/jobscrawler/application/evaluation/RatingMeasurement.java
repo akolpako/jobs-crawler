@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 public final class RatingMeasurement {
 
     static final String USAGE = "Nothing was measured: the arguments are <key file> [--tier=economy|balanced|quality]"
-            + " [--set=short|postings] [--repeats=5] [--limit=0.50].";
+            + " [--set=short|postings|reworded] [--repeats=5] [--limit=0.50].";
 
     private static final Measurement.Defaults DEFAULTS =
             new Measurement.Defaults(RatingTally.REPEATS, new BigDecimal("0.50"), true, RatingSet.names(), USAGE);

@@ -13,16 +13,18 @@ record RatingSet(List<FilterCase> marked, List<FilterCase> apart) {
 
     private static final String SHORT = "short";
     private static final String POSTINGS = "postings";
+    private static final String REWORDED = "reworded";
 
     /** The names to choose by, the default first. */
     static List<String> names() {
-        return List.of(SHORT, POSTINGS);
+        return List.of(SHORT, POSTINGS, REWORDED);
     }
 
     static RatingSet named(String name) {
         return switch (name) {
             case SHORT -> new RatingSet(RatingCases.all(), List.of());
             case POSTINGS -> new RatingSet(PostingCases.marked(), PostingCases.apart());
+            case REWORDED -> new RatingSet(RewordedCases.all(), List.of());
             default -> throw new IllegalArgumentException("No set is named " + name);
         };
     }

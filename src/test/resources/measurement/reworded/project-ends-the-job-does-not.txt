@@ -1,0 +1,29 @@
+Die Beispiel Archivwerk AG in Zürich entwickelt Software für Archive, Museen und Bibliotheken. Mit unseren Programmen werden alte Akten, Fotos und Tonbänder erschlossen, damit man sie finden kann, ohne tagelang in einem Keller zu sitzen. Über achtzig Häuser arbeiten mit unserer Lösung, vom kleinen Gemeindearchiv bis zur grossen Sammlung.
+
+Deine neue Aufgabe
+
+Wir bauen eine Plattform, auf der mehrere Archive ihre Bestände gemeinsam zugänglich machen. Du übernimmst als erfahrene Person im Backend eine tragende Rolle: Du entwirfst Schnittstellen, triffst mit dem Team Entscheidungen zur Architektur und sorgst dafür, dass die Suche auch bei vielen Millionen Dokumenten schnell bleibt.
+
+Was du tust
+
+- Dienste mit Java 21, Spring Boot und Elasticsearch entwickeln
+- Daten aus sehr unterschiedlichen Archivsystemen übernehmen
+- Automatisierte Tests schreiben und die Auslieferung verbessern
+- Mit Archivarinnen und Archivaren klären, was sie wirklich brauchen
+- Kolleginnen und Kollegen bei technischen Fragen beraten
+
+Was du mitbringst
+
+Du hast viele Jahre Erfahrung in der Entwicklung von Backend-Systemen mit Java und kennst dich mit Datenbanken und Suchmaschinen aus. Du denkst gern über Daten nach, die älter sind als jeder Computer. Du sprichst sehr gut Deutsch und liest Englisch ohne Mühe. Ein Studium der Informatik ist willkommen, ebenso jeder andere Weg, der dich zum Programmieren gebracht hat.
+
+Unser Team
+
+Wir sind fünfundzwanzig Personen, neun davon in der Entwicklung. Entscheidungen fallen im Gespräch, und wer eine bessere Idee hat, darf sie auch am Tag vor der Auslieferung noch sagen. Einmal im Monat führt uns ein Archiv durch seine Räume. Das ist lehrreich und im Sommer angenehm kühl.
+
+Was dich erwartet
+
+Die gemeinsame Plattform wird von einer Stiftung bis zum 30. Juni bezahlt, und dann endet dieses Projekt. Deine Anstellung ist davon nicht betroffen, sie ist unbefristet, und danach arbeitest du an unseren anderen Produkten weiter. Du hast fünf Wochen Ferien, eine gute Pensionskasse und ein Pensum zwischen 70 und 100 Prozent. Bis zu drei Tage pro Woche kannst du zu Hause arbeiten, an den übrigen Tagen sitzt du in einem hellen Büro in Zürich-Wiedikon.
+
+Deine Bewerbung
+
+Schick uns deinen Lebenslauf und deine Zeugnisse an stellen@archivwerk.example.com. Ein Motivationsschreiben brauchst du nicht, drei Sätze genügen. Wir melden uns innerhalb einer Woche und vereinbaren ein erstes Gespräch per Video. Anschliessend laden wir dich ein, mit dem Team eine Aufgabe aus unserem Alltag zu besprechen, und zeigen dir dabei das älteste Dokument im Haus.

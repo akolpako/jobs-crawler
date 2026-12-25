@@ -1,0 +1,29 @@
+Example Parcel Lockers AG runs the software behind the yellow and grey boxes at railway stations, where people collect their parcels at any time of day. Our services open doors, count free compartments and tell couriers where to go. Several hundred lockers all over the country are connected, and each of them has its own ideas about the internet.
+
+What you will do
+
+We are looking for a senior backend engineer for our Zurich team. You will work on the services that talk to the lockers. Doors must open even when the connection is poor, and nobody should ever receive the parcel of somebody else. You will design solutions for this, build them and watch them prove themselves in everyday life.
+
+Your tasks in detail
+
+- Develop services in Java 21 with Spring Boot, MQTT and PostgreSQL
+- Make updates of the locker software safe and repeatable
+- Analyse faults that occur only in winter or only on Mondays
+- Define interfaces with courier companies
+- Support colleagues with reviews and technical advice
+
+What you should bring
+
+You have long experience in backend development with Java and have worked on distributed systems before. You know that networks fail, and you design for it. You write tests as a matter of course and express yourself clearly in English, since everything in our team is said and written in English.
+
+Your surroundings
+
+The engineering team has eight members from six countries. We work in pairs when a task is difficult and alone when it is not. Decisions are made by those who have to live with them. There is a locker in our kitchen that has been opened more than a hundred thousand times and still has not given up.
+
+What else you should know
+
+Our customer support shares the floor with us, and because most callers live around Lausanne and Geneva, you will hear a lot of French on the phone there. Your own work does not depend on it, the support colleagues write their tickets for you in English. You will have a permanent contract, five weeks of holiday, flexible working hours and the choice of working from home on three days a week. The office is a few minutes from Zurich Oerlikon station. Every year you have five days and a fixed amount of money for your own training.
+
+Your application
+
+We are looking forward to your CV at people@parcellockers.example.com. Please mention when you could start. We will first call you for about twenty minutes, then invite you to a technical discussion with two engineers. If both sides are still curious, you will spend a morning with the team and have lunch with us. You can expect a decision within two weeks.

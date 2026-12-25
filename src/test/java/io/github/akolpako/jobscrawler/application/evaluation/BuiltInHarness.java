@@ -34,7 +34,9 @@ import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
@@ -118,6 +120,11 @@ abstract class BuiltInHarness {
         return service(runsOn, vacanciesOf, journal);
     }
 
+    /** The service of the harness over another model and other tables of models. */
+    BuiltInEvaluationService serviceOver(EvaluationModel modelOf, ModelTables tablesOf) {
+        return service(executor, vacancies, journal, modelOf, tablesOf);
+    }
+
     /** The service of the harness writing the calls to a model to another journal. */
     BuiltInEvaluationService serviceWith(ModelCallJournal calls) {
         return service(executor, vacancies, new BuiltInJournal(runs, resets, clock, calls));
@@ -125,17 +132,26 @@ abstract class BuiltInHarness {
 
     private BuiltInEvaluationService service(
             Executor runsOn, FakeVacancyRepository vacanciesOf, BuiltInJournal journalOf) {
+        return service(runsOn, vacanciesOf, journalOf, model, tables);
+    }
+
+    private BuiltInEvaluationService service(
+            Executor runsOn,
+            FakeVacancyRepository vacanciesOf,
+            BuiltInJournal journalOf,
+            EvaluationModel modelOf,
+            ModelTables tablesOf) {
         ModelKeyService keyModels = new ModelKeyService(
                 keys,
                 new ModelSettingsService(settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
                 catalog,
-                new UnknownModelsLine(tables),
+                new UnknownModelsLine(tablesOf),
                 clock);
         return new BuiltInEvaluationService(
-                new ModelAccess(settings, keys, tables, keyModels),
+                new ModelAccess(settings, keys, tablesOf, keyModels),
                 new BuiltInSteps(
                         new WaitingWork(evaluationOf(vacanciesOf), spellingsOf(vacanciesOf)),
-                        model,
+                        modelOf,
                         new EvaluationGuides(),
                         new StepSaving(
                                 new CompanyService(

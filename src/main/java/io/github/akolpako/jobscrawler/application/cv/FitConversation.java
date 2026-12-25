@@ -45,6 +45,9 @@ final class FitConversation {
                 vacancy.role(), vacancy.text(), translation == null ? null : translation.sourceLanguage());
         List<ModelCorrection> corrections = new ArrayList<>();
         while (true) {
+            if (!corrections.isEmpty()) {
+                call.logCorrection(corrections.size());
+            }
             CvFitReply reply = parts.model()
                     .fit(new CvFitCall(
                             call.target(),

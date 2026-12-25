@@ -1669,7 +1669,7 @@ export const en = {
       price: (cost: string) => `About ${cost} (Settings → AI)`,
       running: 'Claude is reading your CV…',
       busy: 'Claude is reading your CV, started in another tab…',
-      runningTip: 'Running: about half a minute; you can leave the page',
+      runningTip: 'Running: from half a minute to two minutes; you can leave the page',
       failedLabel: 'Failed',
       interruptedLabel: 'Interrupted',
       limitedLabel: 'Limited',

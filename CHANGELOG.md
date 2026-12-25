@@ -6,6 +6,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 ## Unreleased
 
+- **Advice on the CV states a more honest time and price, and a long answer is paid once.** The running line says from half a minute to two minutes, and the estimate in the bubble of the button counts the model's thinking, so it is higher than before. The limit of an answer is higher, so a long one is no longer cut and asked again. The server log says when an answer was asked again or sent back for a correction. Nothing to do.
 - **A country with words about remote work or several places is accepted as the place of a spelling:** "Suisse (télétravail)", "Switzerland, multiple locations", "Diverse Standorte, Schweiz". The server used to refuse the country your agent or the built-in evaluation answered for them. A spelling that was answered "unsure" for this reason stays so: set its place in Settings → Places, under Unrecognised places.
 - **A collection that found only vacancies you already have says so:** "all 307 already known" under the site in Collect → Runs and in the list of runs, where it used to read "0 new" and looked broken.
 - **Russia can be chosen as a country,** with its search words and title words, and its regions and towns are found in Russian as well as in English. Its sites are hh.ru and LinkedIn, which is blocked in Russia and has almost no vacancies for the country.

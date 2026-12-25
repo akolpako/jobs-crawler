@@ -54,7 +54,7 @@ class ModelCvAdviceTest {
                 .extracting(ProviderTurn::text)
                 .asString()
                 .contains("ru");
-        assertThat(request.maxTokens()).isEqualTo(6_000);
+        assertThat(request.maxTokens()).isEqualTo(16_000);
         assertThat(request.tool().name()).isEqualTo("submit_cv_review");
         assertThat(request.tool().schema()).isEqualTo(Schemas.read("submit_cv_review"));
     }

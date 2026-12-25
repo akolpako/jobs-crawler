@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One call for recommendations once its model is chosen: the CV as it was when the call started, the model and the
@@ -20,6 +22,8 @@ record AdviceCall(String runId, Cv cv, ModelTarget target, MainLanguage language
 
     /** How many times an answer goes back to the model for a correction before its faulty items are dropped. */
     static final int MAX_CORRECTIONS = 2;
+
+    private static final Logger log = LoggerFactory.getLogger(AdviceCall.class);
 
     AdviceCall {
         Objects.requireNonNull(runId, "runId");
@@ -33,6 +37,11 @@ record AdviceCall(String runId, Cv cv, ModelTarget target, MainLanguage language
     static ModelCorrection correction(String answer, List<AdviceChecks.Problem> problems) {
         return new ModelCorrection(
                 answer, problems.stream().map(AdviceChecks.Problem::correction).collect(Collectors.joining("; ")));
+    }
+
+    /** Says in the log that an answer goes back, as each time is paid; no word of the CV or the answer. */
+    void logCorrection(int number) {
+        log.info("CV advice run {}: correction {} of at most {} sent", runId, number, MAX_CORRECTIONS);
     }
 
     /** Records the items dropped in the errors of the run, and keeps the others in their order. */

@@ -591,6 +591,50 @@ class AnthropicClientTest extends ProviderClientContract {
 
     @Nested
     @ExtendWith(OutputCaptureExtension.class)
+    class PaidRepeats {
+
+        @Test
+        void send_cutAnswer_logsBothLimitsWithoutText(CapturedOutput output) {
+            givenCutThenToolCall("submit_filter");
+
+            client.send(KEY, request("submit_filter", true));
+
+            assertThat(output)
+                    .contains("Answer of claude-haiku-5-5 cut at 4000 tokens: asked again with 8000")
+                    .doesNotContain("Judge the batch.");
+        }
+
+        @Test
+        void send_schemaFailed_logsRepeat(CapturedOutput output) {
+            server.expect(requestTo(MESSAGES)).andRespond(json("message-schema-failed.json"));
+            server.expect(requestTo(MESSAGES)).andRespond(toolCall("submit_filter"));
+
+            client.send(KEY, request("submit_filter", true));
+
+            assertThat(output).contains("did not fit the schema of submit_filter: asked again");
+        }
+
+        @Test
+        void send_noCallWhenNotForced_logsAskForCall(CapturedOutput output) {
+            givenTextThenToolCall("submit_filter");
+
+            client.send(KEY, request("submit_filter", false));
+
+            assertThat(output).contains("came without a call of submit_filter: asked for the call");
+        }
+
+        @Test
+        void send_answeredAtOnce_logsNoRepeat(CapturedOutput output) {
+            givenToolCall("submit_filter");
+
+            client.send(KEY, request("submit_filter", true));
+
+            assertThat(output).doesNotContain("asked again", "asked for the call");
+        }
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
     class KeyStaysSecret {
 
         private final Logger web = (Logger) LoggerFactory.getLogger("org.springframework.web.client");

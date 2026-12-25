@@ -1,5 +1,8 @@
 package io.github.akolpako.jobscrawler.application.collect;
 
+import io.github.akolpako.jobscrawler.application.model.ModelLists;
+import io.github.akolpako.jobscrawler.application.model.TaskModel;
+import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
@@ -14,16 +17,12 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyReposi
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.evaluation.CardVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
-import io.github.akolpako.jobscrawler.domain.model.KnownModel;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
-import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
-import io.github.akolpako.jobscrawler.domain.model.ModelTable;
-import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
@@ -41,13 +40,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Asks the small model which of the source's cards waiting for their text the active hard rules reject, before any
+ * Asks a model which of the source's cards waiting for their text the active hard rules reject, before any
  * text is downloaded. A card is judged once per filter of the criteria: a mark under a version that filters like the
  * active one stands, and a card the user returned is never sent. The step runs only when the source has it switched
  * on and a key is stored, within the limits of {@link CardBudget}. Whatever goes wrong with the model, the step ends
@@ -102,30 +100,19 @@ final class CardScreening {
             return CardCheckOutcome.DONE;
         }
         run.progress().requireNotStopped();
-        Set<String> offered;
+        ModelLists lists;
         try {
-            offered = parts.models().keyModels().refreshModels(provider, key).stream()
-                    .map(OfferedModel::id)
-                    .collect(Collectors.toUnmodifiableSet());
+            lists = ModelLists.of(
+                    provider,
+                    parts.models().keyModels().refreshModels(provider, key),
+                    parts.model().searchesWeb(provider));
         } catch (ProviderException e) {
             return failed(CardCheckOutcome.PROVIDER_ERROR, e.getMessage());
         }
-        ModelTable table = parts.models().tables().table(provider).orElse(null);
-        String model = smallModel(settings.choice(), table, offered);
-        if (model == null) {
-            return failed(CardCheckOutcome.MODEL_UNAVAILABLE, unavailable(settings.choice(), provider));
-        }
-        KnownModel known = table == null ? null : table.find(model).orElse(null);
-        if (table == null || known == null) {
-            return failed(
-                    CardCheckOutcome.PRICE_UNKNOWN,
-                    "no price of the model " + model + " is known, so no card was sent");
-        }
-        run.progress().cardModel(model);
-        ModelTarget target = new ModelTarget(provider, key, model, known.forcedToolChoice());
-        Batches batches =
-                new Batches(target, table, filter, parts.guides().part(GuidePart.CARD_CHECK), new CardBudget(start));
-        return judge(cards, batches);
+        return switch (parts.models().tasks().resolve(AiTask.CARD_CHECK, provider, settings.choice(), lists)) {
+            case TaskModel.Blocked blocked -> failed(CardCheckOutcome.MODEL_UNAVAILABLE, lowerCased(blocked.detail()));
+            case TaskModel.Ready ready -> judge(cards, ready.model(), key, filter, new CardBudget(start));
+        };
     }
 
     /** The cards of the source with no mark that still holds, freshest first. */
@@ -147,26 +134,22 @@ final class CardScreening {
         };
     }
 
-    private @Nullable String smallModel(ModelChoice choice, @Nullable ModelTable table, Set<String> offered) {
-        return switch (choice) {
-            case ModelChoice.Auto auto ->
-                Optional.ofNullable(table)
-                        .map(found ->
-                                ModelChooser.choose(auto.tier(), found, offered).small())
-                        .map(RoleChoice::model)
-                        .orElse(null);
-            case ModelChoice.Manual manual -> offered.contains(manual.smallModel()) ? manual.smallModel() : null;
-        };
+    /** The sentence as the rest of a line. */
+    private static String lowerCased(String sentence) {
+        return sentence.substring(0, 1).toLowerCase(Locale.ROOT) + sentence.substring(1);
     }
 
-    private static String unavailable(ModelChoice choice, ProviderKind provider) {
-        return switch (choice) {
-            case ModelChoice.Auto auto ->
-                "no model of the tier " + auto.tier().name().toLowerCase(Locale.ROOT) + " is available to the key of "
-                        + provider.display();
-            case ModelChoice.Manual manual ->
-                "model " + manual.smallModel() + " is not available to the key of " + provider.display();
-        };
+    private CardCheckOutcome judge(
+            List<Vacancy> cards, ModelRef model, ApiKey key, ActiveFilter filter, CardBudget budget) {
+        TaskModels tasks = parts.models().tasks();
+        if (tasks.known(model).isEmpty()) {
+            return failed(
+                    CardCheckOutcome.PRICE_UNKNOWN,
+                    "no price of the model " + model.model() + " is known, so no card was sent");
+        }
+        run.progress().cardModel(model);
+        ModelTarget target = tasks.target(model, key, () -> false);
+        return judge(cards, new Batches(target, filter, parts.guides().part(GuidePart.CARD_CHECK), budget));
     }
 
     private CardCheckOutcome judge(List<Vacancy> cards, Batches batches) {
@@ -239,8 +222,12 @@ final class CardScreening {
                         batch,
                         places,
                         corrections));
-        String model = batches.target().model();
-        BigDecimal cost = batches.table().costOfCall(model, reply.usage()).orElse(BigDecimal.ZERO);
+        ModelRef model = batches.target().ref();
+        BigDecimal cost = parts.models()
+                .tables()
+                .table(model.provider())
+                .flatMap(table -> table.costOfCall(model.model(), reply.usage()))
+                .orElse(BigDecimal.ZERO);
         run.progress().cardUsed(model, reply.usage(), cost);
         batches.budget().spent(cost);
         return reply;
@@ -330,6 +317,5 @@ final class CardScreening {
     }
 
     /** What every call of one step shares. */
-    private record Batches(
-            ModelTarget target, ModelTable table, ActiveFilter filter, String guide, CardBudget budget) {}
+    private record Batches(ModelTarget target, ActiveFilter filter, String guide, CardBudget budget) {}
 }

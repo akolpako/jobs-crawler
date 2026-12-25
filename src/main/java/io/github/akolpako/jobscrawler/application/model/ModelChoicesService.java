@@ -7,7 +7,6 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ModelChoicesQuer
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
-import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
@@ -18,8 +17,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,9 +52,8 @@ public class ModelChoicesService implements ModelChoicesQuery {
                     models.stream().map(ModelChoicesService::unknown).toList());
         }
         ModelTable table = found.get();
-        Set<String> available = offered == null
-                ? table.models().stream().map(KnownModel::id).collect(Collectors.toSet())
-                : models.stream().map(OfferedModel::id).collect(Collectors.toSet());
+        TaskModels tasks = new TaskModels(tables);
+        ModelLists lists = offered == null ? ModelLists.NOT_ASKED : ModelLists.of(provider, models, true);
         return new ModelChoices(
                 provider,
                 !table.tiers().isEmpty(),
@@ -65,7 +61,7 @@ public class ModelChoicesService implements ModelChoicesQuery {
                 table.pricesAsOf(),
                 table.profile(),
                 Arrays.stream(ModelTier.values())
-                        .map(tier -> ModelChooser.choose(tier, table, available))
+                        .map(tier -> tasks.tier(tier, provider, lists))
                         .toList(),
                 models(table, offered));
     }

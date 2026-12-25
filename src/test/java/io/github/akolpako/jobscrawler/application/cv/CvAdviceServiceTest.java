@@ -4,26 +4,11 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.akolpako.jobscrawler.application.fake.FakeCvAdviceLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvAdviceModel;
-import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
-import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingCvFitRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
-import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
-import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
-import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningException;
@@ -40,9 +25,6 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
-import io.github.akolpako.jobscrawler.domain.cv.CvChecks;
-import io.github.akolpako.jobscrawler.domain.cv.CvSection;
-import io.github.akolpako.jobscrawler.domain.cv.SectionDictionary;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
@@ -54,7 +36,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
@@ -63,7 +44,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -78,12 +58,9 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -94,11 +71,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-class CvAdviceServiceTest {
+class CvAdviceServiceTest extends CvAdviceHarness {
 
-    private static final Instant NOW = Instant.parse("2026-12-06T10:00:00Z");
-    private static final SectionDictionary SECTIONS = new SectionDictionary(Arrays.stream(CvSection.values())
-            .collect(Collectors.toMap(Function.identity(), section -> List.of(section.name()))));
     private static final String INVENTED_PHONE = "+41 79 " + "000 00 00";
     private static final String CONTACTS_CV = "Alex Example\nalex@example.com, " + INVENTED_PHONE + "\n"
             + "https://www.linkedin.com/in/alex-example\nSenior Java Engineer at Example Systems AG\n";
@@ -106,19 +80,6 @@ class CvAdviceServiceTest {
     private static final String NOT_IN_CV = "Lead Architect at Made Up Corp";
     private static final String INVENTED_METRIC = "Say you cut the build time by 40%";
 
-    private final MutableClock clock = new MutableClock(NOW);
-    private final FakeCvRepository records = new FakeCvRepository();
-    private final FakeCvFitRepository fits = new FakeCvFitRepository();
-    private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
-    private final FakeRunRepository runs = new FakeRunRepository();
-    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
-    private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
-    private final FakeModelTables tables =
-            new FakeModelTables(ModelTableFixture.create().build());
-    private final FakeModelCatalog catalog = new FakeModelCatalog();
-    private final FakeCvAdviceLock lock = new FakeCvAdviceLock();
-    private final QueuedExecutor executor = new QueuedExecutor();
-    private final FakeCvAdviceModel model = new FakeCvAdviceModel();
     private final CvAdviceService service = serviceOver(runs);
 
     private CvAdviceService serviceOver(RunRepository journalRuns) {
@@ -127,40 +88,6 @@ class CvAdviceServiceTest {
 
     private CvAdviceService serviceOver(RunRepository journalRuns, CvFitRepository storedFits) {
         return serviceOver(journalRuns, storedFits, records);
-    }
-
-    private CvAdviceService serviceOver(RunRepository journalRuns, CvFitRepository storedFits, CvRepository storedCvs) {
-        return new CvAdviceService(
-                new CvAdviceParts(
-                        new ModelAccess(
-                                settings,
-                                keys,
-                                tables,
-                                new ModelKeyService(
-                                        keys,
-                                        new ModelSettingsService(
-                                                settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                                        catalog,
-                                        new UnknownModelsLine(tables),
-                                        clock)),
-                        model,
-                        new CvGuides(),
-                        new CvChecks(SECTIONS)),
-                new CvAdviceStores(storedCvs, storedFits, vacancies, new FakeSettingsRepository()),
-                new CvAdviceJournal(journalRuns, clock),
-                lock,
-                executor);
-    }
-
-    @BeforeEach
-    void keyModelsAndCv() {
-        keys.save(ModelKeyFixture.create().build());
-        catalog.offers(List.of(
-                OfferedModelFixture.of(ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
-                        .build(),
-                OfferedModelFixture.of(ModelTableFixture.SONNET, "Claude Sonnet 5.5", "sonnet")
-                        .build()));
-        records.save(CvFixture.create().build());
     }
 
     private Run reviewedAndRun() {

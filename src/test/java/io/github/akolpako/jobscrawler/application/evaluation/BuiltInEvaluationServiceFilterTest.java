@@ -7,6 +7,7 @@ import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationMode
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.reject;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.wrongRole;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -89,7 +90,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
     private static final TokenUsage FOUR_CALLS = THREE_CALLS.plus(FakeEvaluationModel.USAGE);
     private static final BigDecimal HAIKU_CALL = new BigDecimal("0.0002");
     private static final ModelUsage SONNET_RATING =
-            new ModelUsage(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
+            new ModelUsage(anthropic(ModelTableFixture.SONNET), FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
     private static final TokenUsage NINE_TENTHS_OF_A_CENT_ON_HAIKU = new TokenUsage(90_000, 0, 0, 0, 0);
 
@@ -271,7 +272,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         void run_call_recordsUsageWithCost() {
             RunAssert.assertThat(startedAndRun())
                     .hasUsage(
-                            new ModelUsage(ModelTableFixture.HAIKU, TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)),
+                            new ModelUsage(anthropic(ModelTableFixture.HAIKU), TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)),
                             SONNET_RATING);
         }
 
@@ -440,7 +441,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .hasRefused()
                     .hasUsage(
                             new ModelUsage(
-                                    ModelTableFixture.HAIKU, THREE_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(3))),
+                                    anthropic(ModelTableFixture.HAIKU),
+                                    THREE_CALLS,
+                                    HAIKU_CALL.multiply(BigDecimal.valueOf(3))),
                             SONNET_RATING);
         }
 
@@ -849,7 +852,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 1))
                     .hasUsage(
                             new ModelUsage(
-                                    ModelTableFixture.HAIKU, FOUR_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(4))),
+                                    anthropic(ModelTableFixture.HAIKU),
+                                    FOUR_CALLS,
+                                    HAIKU_CALL.multiply(BigDecimal.valueOf(4))),
                             SONNET_RATING);
         }
 
@@ -1389,7 +1394,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             .build()));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasUsage(new ModelUsage("claude-haiku-9", TWO_CALLS, null), SONNET_RATING);
+                    .hasUsage(new ModelUsage(anthropic("claude-haiku-9"), TWO_CALLS, null), SONNET_RATING);
             assertThat(model.calls().getFirst().target().forcedToolChoice()).isTrue();
         }
     }

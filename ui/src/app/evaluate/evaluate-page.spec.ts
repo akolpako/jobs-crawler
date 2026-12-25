@@ -1423,6 +1423,7 @@ describe('EvaluatePage', () => {
             ratingRejected: 0,
             usage: [
               {
+                provider: 'anthropic',
                 model: 'claude-haiku-5-5',
                 inputTokens: 4800,
                 outputTokens: 700,
@@ -1462,8 +1463,8 @@ describe('EvaluatePage', () => {
           {},
           {
             usage: [
-              { ...usage, model: 'claude-haiku-5-5' },
-              { ...usage, model: 'claude-sonnet-5-5', webSearches: 3 },
+              { ...usage, provider: 'anthropic', model: 'claude-haiku-5-5' },
+              { ...usage, provider: 'anthropic', model: 'claude-sonnet-5-5', webSearches: 3 },
             ],
           },
         ),

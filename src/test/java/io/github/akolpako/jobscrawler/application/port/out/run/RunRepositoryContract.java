@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.out.run;
 
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -10,12 +11,14 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
@@ -68,9 +71,13 @@ public abstract class RunRepositoryContract {
                         .withLimits(20, "1.50")
                         .startedAt(STARTED_AT)
                         .build());
-        run.chooseModels(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", null, "claude-opus-5-5"));
-        run.used("claude-haiku-5-5", new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"));
-        run.used("claude-x", new TokenUsage(10, 1, 0, 0, 2), null);
+        run.chooseModels(RunTasksFixture.create()
+                .with(AiTask.RATING, "claude-sonnet-5-5", "claude-opus-5-5")
+                .withProblem(AiTask.COMPANY_BRIEFS, TaskProblem.NO_WEB_SEARCH)
+                .with(AiTask.TRANSLATION, "claude-haiku-5-5")
+                .build());
+        run.used(anthropic("claude-haiku-5-5"), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"));
+        run.used(anthropic("claude-x"), new TokenUsage(10, 1, 0, 0, 2), null);
         run.counted(new BuiltInCounters(3, 2, 1, 2, 0, 0, 0, 0, 2));
         run.refused(new RefusedVacancy(
                 "vacancy-1",
@@ -95,7 +102,7 @@ public abstract class RunRepositoryContract {
         RunAssert.assertThat(repository().findById(stored.id()).orElseThrow())
                 .hasSameStateAs(stored)
                 .isGoing(false)
-                .hasModelsChosen(null);
+                .hasTasks(List.of());
     }
 
     @Test

@@ -19,4 +19,9 @@ public record ModelAccess(
         Objects.requireNonNull(tables, "tables");
         Objects.requireNonNull(keyModels, "keyModels");
     }
+
+    /** Gives each task its model. */
+    public TaskModels tasks() {
+        return new TaskModels(tables);
+    }
 }

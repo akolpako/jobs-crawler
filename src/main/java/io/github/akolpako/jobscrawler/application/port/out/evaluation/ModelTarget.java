@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.port.out.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.Objects;
 
@@ -36,6 +37,11 @@ public record ModelTarget(
     /** A call nobody gives up. */
     public ModelTarget(ProviderKind provider, ApiKey key, String model, boolean forcedToolChoice) {
         this(provider, key, model, forcedToolChoice, CallCancel.NEVER);
+    }
+
+    /** The model without the key. */
+    public ModelRef ref() {
+        return new ModelRef(provider, model);
     }
 
     public ModelTarget withCancel(CallCancel cancel) {

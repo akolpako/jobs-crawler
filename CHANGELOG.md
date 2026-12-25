@@ -28,6 +28,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **Two real towns with similar names are no longer offered for merging** in Settings → Places, such as Urdorf in Zürich and Aadorf in Thurgau, or Buchs in Aargau and Buchs in St. Gallen. A misspelt name, or one town stored twice, is still offered. [The rule](docs/configuration.md#places-that-look-alike).
 - **A refused filter submission of your agent says what was stored.** The answers on places in the call stay stored when its verdicts are refused; the agent now reads which were stored and which refused, and that only the verdicts are to be sent again, where it used to read that nothing was stored and sent the places once more.
 - **The towns of a country that is not yours are no longer downloaded for one vacancy abroad.** The server downloads them by itself only for the countries of the sites that are switched on and of their locations; one vacancy in India used to fetch all its towns, which made the database and every backup several times larger. A place you add yourself in Settings → Places brings the towns of its country as before. A country without its towns now says in Settings → Places that only its larger cities are found, and has a Download button. [Places data](docs/configuration.md#places-data).
+- **The journal of runs says which model did what:** `GET /api/runs` names for each task of a built-in evaluation the provider and the model, and the provider next to the tokens and in the check of the cards. The app shows a run as before.
 
 ### Updating
 

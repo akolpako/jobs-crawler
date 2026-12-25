@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.noTranslation;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.rated;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -98,8 +99,10 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
             assertThat(run.builtIn().orElseThrow().usage())
                     .extracting(ModelUsage::model, ModelUsage::tokens)
                     .containsExactly(
-                            tuple(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)),
-                            tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE));
+                            tuple(
+                                    anthropic(ModelTableFixture.HAIKU),
+                                    FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)),
+                            tuple(anthropic(ModelTableFixture.SONNET), FakeEvaluationModel.USAGE));
         }
     }
 

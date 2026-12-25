@@ -6,6 +6,7 @@ import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationMode
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.rated;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.refusedBrief;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -1381,11 +1382,13 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .extracting(ModelUsage::model, ModelUsage::tokens)
                     .containsExactly(
                             tuple(
-                                    ModelTableFixture.HAIKU,
+                                    anthropic(ModelTableFixture.HAIKU),
                                     FakeEvaluationModel.USAGE
                                             .plus(FakeEvaluationModel.USAGE)
                                             .plus(FakeEvaluationModel.USAGE)),
-                            tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)));
+                            tuple(
+                                    anthropic(ModelTableFixture.SONNET),
+                                    FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)));
         }
     }
 

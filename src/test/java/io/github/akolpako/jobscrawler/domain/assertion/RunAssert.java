@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
+import io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
@@ -7,7 +8,6 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
@@ -20,10 +20,12 @@ import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.RunTask;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import org.assertj.core.api.AbstractObjectAssert;
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactory;
@@ -224,7 +226,7 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     public RunAssert hasCardModel(@Nullable String expected) {
         Assertions.assertThat(cardCheck().model())
                 .as("card model of %s", subject())
-                .isEqualTo(expected);
+                .isEqualTo(expected == null ? null : ModelRefFixture.anthropic(expected));
         return this;
     }
 
@@ -234,7 +236,7 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
                 .as("card usage of %s", subject())
                 .singleElement()
                 .satisfies(
-                        usage -> Assertions.assertThat(usage.model()).isEqualTo(model),
+                        usage -> Assertions.assertThat(usage.model()).isEqualTo(ModelRefFixture.anthropic(model)),
                         usage -> Assertions.assertThat(usage.tokens()).isEqualTo(tokens),
                         usage -> Assertions.assertThat(usage.costUsd()).isEqualByComparingTo(costUsd));
         return this;
@@ -311,9 +313,9 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
-    /** A run of the built-in evaluation that chose these models; none when {@code null}. */
-    public RunAssert hasModelsChosen(@Nullable ChosenModels expected) {
-        Assertions.assertThat(builtIn().chosen()).as("models of %s", subject()).isEqualTo(expected);
+    /** A run of the built-in evaluation whose tasks work with exactly this; none before it chose its models. */
+    public RunAssert hasTasks(List<RunTask> expected) {
+        Assertions.assertThat(builtIn().tasks()).as("tasks of %s", subject()).isEqualTo(expected);
         return this;
     }
 

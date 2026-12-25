@@ -3,8 +3,14 @@ import { Run } from '../api/run';
 import { run } from '../collect/test-data';
 import { BuiltInRun } from './built-in-run';
 
+type RunTask = BuiltInRun['tasks'][number];
+
 export const HAIKU = 'claude-haiku-5-5';
 export const SONNET = 'claude-sonnet-5-5';
+
+function runTask(task: RunTask['task'], model: string): RunTask {
+  return { task, provider: 'anthropic', model, fallback: false, insteadOf: null, problem: null };
+}
 
 /** What a built-in run of the tier Balanced did: 12 through the filter, 7 through the rating, two models used. */
 export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
@@ -18,6 +24,13 @@ export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
     largeFallback: false,
     smallInsteadOf: null,
     largeInsteadOf: null,
+    tasks: [
+      runTask('hard_rules', HAIKU),
+      runTask('rejection_check', HAIKU),
+      runTask('rating', SONNET),
+      runTask('company_briefs', SONNET),
+      runTask('translation', HAIKU),
+    ],
     limits: { vacanciesPerStage: 100, costUsd: 2 },
     passed: 7,
     filtered: 5,
@@ -31,6 +44,7 @@ export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
     refused: [],
     usage: [
       {
+        provider: 'anthropic',
         model: HAIKU,
         inputTokens: 61840,
         outputTokens: 4120,
@@ -40,6 +54,7 @@ export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
         costUsd: 0.0136,
       },
       {
+        provider: 'anthropic',
         model: SONNET,
         inputTokens: 88400,
         outputTokens: 9310,

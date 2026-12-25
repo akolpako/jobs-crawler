@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.answered;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformed;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -40,7 +41,7 @@ class BuiltInEvaluationServiceCallsTest extends BuiltInHarness {
     private static final TokenUsage TWO_CALLS = FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE);
     private static final BigDecimal HAIKU_CALL = new BigDecimal("0.0002");
     private static final ModelUsage SONNET_RATING =
-            new ModelUsage(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
+            new ModelUsage(anthropic(ModelTableFixture.SONNET), FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
     private static final String WHOLE_PROBLEM = "The field verdict is missing";
     private static final String TEXT_WITHOUT_TOOL_CALL = "a text without the tool call";
 
@@ -100,7 +101,7 @@ class BuiltInEvaluationServiceCallsTest extends BuiltInHarness {
                     .hasStopReason(StopReason.DONE)
                     .hasErrors()
                     .hasUsage(
-                            new ModelUsage(ModelTableFixture.HAIKU, TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)),
+                            new ModelUsage(anthropic(ModelTableFixture.HAIKU), TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)),
                             SONNET_RATING);
             assertThat(modelCalls.calls()).isEmpty();
         }

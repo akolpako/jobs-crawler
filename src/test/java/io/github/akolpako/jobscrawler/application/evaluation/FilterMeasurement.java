@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.MeasuredModel;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -48,7 +49,7 @@ public final class FilterMeasurement {
         return Stream.of(
                         List.of("Model %s, repeats %d, vacancies %d in %d batches"
                                 .formatted(
-                                        order.access().models().small(),
+                                        order.access().model(AiTask.HARD_RULES).model(),
                                         order.repeats(),
                                         outcomes.size(),
                                         results.size())),

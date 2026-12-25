@@ -2718,6 +2718,17 @@ components:
       - running
       - done
       - failed
+    AiTask:
+      type: string
+      enum:
+      - card_check
+      - hard_rules
+      - rejection_check
+      - company_briefs
+      - rating
+      - translation
+      - cv_review
+      - cv_fit
     AliasStateAliasKind:
       type: string
       enum:
@@ -3278,6 +3289,10 @@ components:
           - type: "null"
         stopRequested:
           type: boolean
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunTaskBody"
         tier:
           oneOf:
           - $ref: "#/components/schemas/ModelTier"
@@ -3311,6 +3326,7 @@ components:
       - smallInsteadOf
       - stopReason
       - stopRequested
+      - tasks
       - tier
       - translated
       - usage
@@ -3505,6 +3521,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/CardCheckOutcome"
           - type: "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
         rejected:
           type: integer
           format: int32
@@ -3521,6 +3541,7 @@ components:
       - judged
       - model
       - outcome
+      - provider
       - rejected
       - unanswered
       - usage
@@ -7511,6 +7532,36 @@ components:
       - running
       - ok
       - failed
+    RunTaskBody:
+      type: object
+      properties:
+        fallback:
+          type: boolean
+        insteadOf:
+          type:
+          - string
+          - "null"
+        model:
+          type:
+          - string
+          - "null"
+        problem:
+          oneOf:
+          - $ref: "#/components/schemas/TaskProblem"
+          - type: "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
+        task:
+          $ref: "#/components/schemas/AiTask"
+      required:
+      - fallback
+      - insteadOf
+      - model
+      - problem
+      - provider
+      - task
     RunTrigger:
       type: string
       enum:
@@ -7540,6 +7591,8 @@ components:
         outputTokens:
           type: integer
           format: int64
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
         webSearches:
           type: integer
           format: int32
@@ -7550,6 +7603,7 @@ components:
       - inputTokens
       - model
       - outputTokens
+      - provider
       - webSearches
     ScheduleBody:
       type: object
@@ -8171,6 +8225,11 @@ components:
       - model_unavailable
       - interrupted
       - fault
+    TaskProblem:
+      type: string
+      enum:
+      - model_unavailable
+      - no_web_search
     TextChunkKind:
       type: string
       enum:

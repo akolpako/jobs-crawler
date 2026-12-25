@@ -46,7 +46,7 @@ final class BuiltInBriefs {
     private boolean outOfMoney;
 
     /**
-     * @param target the large model; {@code null} when the provider or the model cannot search the web, so that every
+     * @param target the model of the briefs; {@code null} when the provider or the model cannot search the web, so that every
      *     needed brief is skipped
      * @param wanted whether the user wants briefs; without, none is written and none counted as skipped
      */
@@ -107,7 +107,7 @@ final class BuiltInBriefs {
     /** Whether the money left pays for the next brief; one that makes no call costs nothing. */
     private boolean affordable() {
         ModelTarget model = target;
-        return model == null || refused || meter.affordable(model.model(), CostProfile::brief, 1) > 0;
+        return model == null || refused || meter.affordable(model.ref(), CostProfile::brief, 1) > 0;
     }
 
     private Optional<Company> brief(Company company, @Nullable String city) {

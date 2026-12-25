@@ -2,36 +2,30 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
+import io.github.akolpako.jobscrawler.application.model.ModelLists;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
+import io.github.akolpako.jobscrawler.application.model.TaskModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
-import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
-import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
-import io.github.akolpako.jobscrawler.domain.model.ModelTable;
-import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
-import io.github.akolpako.jobscrawler.domain.model.TierChoice;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,30 +93,39 @@ final class BuiltInRun implements Runnable {
     }
 
     private void evaluate() {
-        List<OfferedModel> offeredModels = models.keyModels().refreshModels(provider, key);
-        Set<String> offered = offeredModels.stream().map(OfferedModel::id).collect(Collectors.toUnmodifiableSet());
-        ChosenModels chosen = switch (choice) {
-            case ModelChoice.Auto auto -> byTier(auto, offered, models.tables());
-            case ModelChoice.Manual manual -> byHand(manual, offered);
-        };
-        if (chosen == null) {
+        ModelLists lists = ModelLists.of(
+                provider,
+                models.keyModels().refreshModels(provider, key),
+                steps.model().searchesWeb(provider));
+        TaskModel hardRules = resolve(AiTask.HARD_RULES, lists);
+        TaskModel rejectionCheck = resolve(AiTask.REJECTION_CHECK, lists);
+        TaskModel rating = resolve(AiTask.RATING, lists);
+        List<TaskModel> needed = List.of(hardRules, rejectionCheck, rating);
+        Optional<TaskModel.Blocked> blocked = needed.stream()
+                .filter(TaskModel.Blocked.class::isInstance)
+                .map(TaskModel.Blocked.class::cast)
+                .findFirst();
+        if (blocked.isPresent()) {
+            journal.end(runId, StopReason.MODEL_UNAVAILABLE, blocked.get().detail());
             return;
         }
-        journal.change(runId, found -> found.chooseModels(chosen));
-        ModelTable table = models.tables().table(provider).orElse(null);
-        RunMeter meter = new RunMeter(runId, journal, limits, table);
+        record(needed);
+        RunMeter meter = new RunMeter(runId, journal, limits, models.tables());
         ModelCallRecorder calls = journal.recorder(runId);
-        CallCancel stop = meter::stopRequested;
         PassedInRun passed = new PassedInRun();
         StopReason filtered = new BuiltInFilter(
-                        meter, steps, target(table, chosen.small(), stop), scope(RunStage.FILTER, passed, calls))
+                        meter,
+                        steps,
+                        target(hardRules, meter),
+                        target(rejectionCheck, meter),
+                        scope(RunStage.FILTER, passed, calls))
                 .run()
                 .orElse(null);
         journal.end(
                 runId,
                 afterFilter(
                         filtered,
-                        () -> rate(meter, table, chosen, offeredModels, scope(RunStage.RATING, passed, calls))),
+                        () -> rate(meter, target(rating, meter), lists, scope(RunStage.RATING, passed, calls))),
                 null);
     }
 
@@ -137,24 +140,23 @@ final class BuiltInRun implements Runnable {
         return rating.get().orElse(filtered == null ? StopReason.DONE : filtered);
     }
 
-    private Optional<StopReason> rate(
-            RunMeter meter,
-            @Nullable ModelTable table,
-            ChosenModels chosen,
-            List<OfferedModel> offered,
-            StepScope scope) {
-        CallCancel stop = meter::stopRequested;
-        String model = chosen.large();
-        ModelTarget large = target(table, model, stop);
-        boolean searches = steps.model().searchesWeb(provider)
-                && offered.stream()
-                        .filter(found -> found.id().equals(model))
-                        .noneMatch(found -> Boolean.FALSE.equals(found.webSearch()));
+    /** The switches of the briefs and the translation count as they are now, after the filter. */
+    private Optional<StopReason> rate(RunMeter meter, ModelTarget rating, ModelLists lists, StepScope scope) {
         ModelSettings wanted = models.settings().find().orElse(ModelSettings.DEFAULT);
+        TaskModel briefs = resolve(AiTask.COMPANY_BRIEFS, lists);
+        TaskModel translation = resolve(AiTask.TRANSLATION, lists);
+        record(Stream.concat(
+                        wanted.briefs() ? Stream.of(briefs) : Stream.empty(),
+                        wanted.translate() ? Stream.of(translation) : Stream.empty())
+                .toList());
         RatingFollowUps followUps = new RatingFollowUps(
-                new BuiltInBriefs(meter, steps, searches ? large : null, wanted.briefs()),
-                new BuiltInTranslations(meter, steps, target(table, chosen.small(), stop), wanted.translate()));
-        return new BuiltInRating(meter, steps, large, scope, followUps).run();
+                new BuiltInBriefs(
+                        meter,
+                        steps,
+                        briefs instanceof TaskModel.Ready ? target(briefs, meter) : null,
+                        wanted.briefs()),
+                new BuiltInTranslations(meter, steps, target(translation, meter), wanted.translate()));
+        return new BuiltInRating(meter, steps, rating, scope, followUps).run();
     }
 
     /** Leaves out the vacancies runs of the stage gave up on lately with the active criteria, since the last reset. */
@@ -167,50 +169,25 @@ final class BuiltInRun implements Runnable {
         return new StepScope(excluded, passed, calls);
     }
 
-    /**
-     * A model the table does not know is one the user chose by hand; it is made to call the tool of its answer. A
-     * call waiting to retry is given up once the user asks the run to stop.
-     */
-    private ModelTarget target(@Nullable ModelTable table, String model, CallCancel stop) {
-        return Optional.ofNullable(table)
-                .flatMap(known -> known.find(model))
-                .map(known -> new ModelTarget(
-                        provider, key, model, known.forcedToolChoice(), known.ratingForcedToolChoice(), stop))
-                .orElseGet(() -> new ModelTarget(provider, key, model, true, stop));
+    private TaskModel resolve(AiTask task, ModelLists lists) {
+        return models.tasks().resolve(task, provider, choice, lists);
     }
 
-    private @Nullable ChosenModels byTier(ModelChoice.Auto auto, Set<String> offered, ModelTables tables) {
-        TierChoice tier = tables.table(provider)
-                .map(table -> ModelChooser.choose(auto.tier(), table, offered))
-                .orElse(new TierChoice(auto.tier(), null, null));
-        RoleChoice small = tier.small();
-        RoleChoice large = tier.large();
-        if (small == null || large == null) {
-            journal.end(
+    private void record(List<TaskModel> tasks) {
+        if (!tasks.isEmpty()) {
+            journal.change(
                     runId,
-                    StopReason.MODEL_UNAVAILABLE,
-                    "No model of the tier " + auto.tier().name().toLowerCase(Locale.ROOT)
-                            + " is available to the key of " + provider.display());
-            return null;
+                    run -> run.chooseModels(
+                            tasks.stream().map(TaskModel::recorded).toList()));
         }
-        return new ChosenModels(
-                small.model(),
-                large.model(),
-                small.fallback() ? small.preferred() : null,
-                large.fallback() ? large.preferred() : null);
     }
 
-    private @Nullable ChosenModels byHand(ModelChoice.Manual manual, Set<String> offered) {
-        for (String model : List.of(manual.smallModel(), manual.largeModel())) {
-            if (!offered.contains(model)) {
-                journal.end(
-                        runId,
-                        StopReason.MODEL_UNAVAILABLE,
-                        "Model " + model + " is not available to the key of " + provider.display());
-                return null;
-            }
-        }
-        return new ChosenModels(manual.smallModel(), manual.largeModel(), null, null);
+    /** A call waiting to retry is given up once the user asks the run to stop. */
+    private ModelTarget target(TaskModel task, RunMeter meter) {
+        return switch (task) {
+            case TaskModel.Ready ready -> models.tasks().target(ready.model(), key, meter::stopRequested);
+            case TaskModel.Blocked blocked -> throw new IllegalStateException(blocked.detail());
+        };
     }
 
     private static StopReason reasonOf(ProviderFailure failure) {

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -89,7 +90,7 @@ public record CvAdviceRun(
                 kind, vacancyId, cvId, provider, choice, Objects.requireNonNull(chosen), fallback, usage, stopReason);
     }
 
-    CvAdviceRun used(String used, TokenUsage tokens, @Nullable BigDecimal cost) {
+    CvAdviceRun used(ModelRef used, TokenUsage tokens, @Nullable BigDecimal cost) {
         List<ModelUsage> changed = ModelUsage.add(usage, used, tokens, cost);
         return new CvAdviceRun(kind, vacancyId, cvId, provider, choice, model, modelFallback, changed, stopReason);
     }

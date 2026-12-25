@@ -56,9 +56,11 @@ export function run(overrides: Partial<Run> = {}): Run {
 /** A card check that judged every card it had. */
 export function cardCheck(overrides: Partial<CardCheck> = {}): CardCheck {
   return {
+    provider: 'anthropic',
     model: 'claude-haiku-4-5',
     usage: [
       {
+        provider: 'anthropic',
         model: 'claude-haiku-4-5',
         inputTokens: 9000,
         outputTokens: 900,

@@ -44,6 +44,8 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -103,6 +105,8 @@ abstract class CollectHarness {
             new FakeModelTables(ModelTableFixture.create().build());
     final FakeModelCatalog catalog = new FakeModelCatalog();
     final FakeEvaluationModel model = new FakeEvaluationModel();
+    EvaluationModel modelInUse = model;
+    ModelTables tablesInUse = tables;
     SettingsRepository settingsInUse = settings;
     PlaceRepository placesInUse = places;
     DuplicateDecisionRepository decisionsInUse = decisions;
@@ -168,11 +172,11 @@ abstract class CollectHarness {
                 keys,
                 new ModelSettingsService(modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
                 catalog,
-                new UnknownModelsLine(tables),
+                new UnknownModelsLine(tablesInUse),
                 clock);
         return new CardScreeningParts(
-                new ModelAccess(modelSettings, keys, tables, keyModels),
-                model,
+                new ModelAccess(modelSettings, keys, tablesInUse, keyModels),
+                modelInUse,
                 new EvaluationGuides(),
                 new CityPlacesService(placesInUse));
     }

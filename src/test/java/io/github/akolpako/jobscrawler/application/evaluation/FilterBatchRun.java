@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.MeasurementStores.A
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,8 +46,8 @@ final class FilterBatchRun {
         Optional<String> failure = stores.run(
                 model,
                 access,
-                access.models().small(),
-                (meter, steps, target, scope) -> new BuiltInFilter(meter, steps, target, scope).run());
+                AiTask.HARD_RULES,
+                (meter, steps, target, scope) -> new BuiltInFilter(meter, steps, target, target, scope).run());
         List<FilterOutcome> outcomes = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {
             outcomes.add(outcome(batch.get(i), stores.vacancy(ids.get(i))));

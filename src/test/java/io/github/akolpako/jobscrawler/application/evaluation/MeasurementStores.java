@@ -20,7 +20,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
+import io.github.akolpako.jobscrawler.application.model.ModelLists;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
+import io.github.akolpako.jobscrawler.application.model.TaskModel;
+import io.github.akolpako.jobscrawler.application.model.TaskModels;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SourceCountries;
@@ -36,12 +39,14 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
-import io.github.akolpako.jobscrawler.domain.model.KnownModel;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
-import io.github.akolpako.jobscrawler.domain.model.ModelTable;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
-import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -85,8 +90,15 @@ final class MeasurementStores {
                 .firstVersion(NOW));
     }
 
-    /** The key, the models a run of the built-in evaluation chose, and what the table says of them. */
-    record Access(ApiKey key, ChosenModels models, ModelTable table) {}
+    /** The key and the tier whose models a run of the built-in evaluation takes for its tasks. */
+    record Access(ApiKey key, ModelTier tier, TaskModels models) {
+
+        ModelRef model(AiTask task) {
+            TaskModel found =
+                    models.resolve(task, ProviderKind.ANTHROPIC, new ModelChoice.Auto(tier), ModelLists.NOT_ASKED);
+            return ((TaskModel.Ready) found).model();
+        }
+    }
 
     /** The step that is measured. */
     interface Step {
@@ -124,18 +136,12 @@ final class MeasurementStores {
      *
      * @return why the step ended early; empty when it went through the batch
      */
-    Optional<String> run(MeasuredModel model, Access access, String modelId, Step step) {
-        Run run = RunFixture.builtIn().withModelsChosen(access.models()).build();
+    Optional<String> run(MeasuredModel model, Access access, AiTask task, Step step) {
+        Run run = RunFixture.builtIn().withModelsChosen().build();
         String runId = Objects.requireNonNull(journal.insert(run).id());
-        RunMeter meter = new RunMeter(runId, journal, ModelLimits.DEFAULT, access.table());
-        KnownModel known = access.table().find(modelId).orElseThrow();
-        ModelTarget target = new ModelTarget(
-                model.provider(),
-                access.key(),
-                modelId,
-                known.forcedToolChoice(),
-                known.ratingForcedToolChoice(),
-                meter::stopRequested);
+        RunMeter meter = new RunMeter(
+                runId, journal, ModelLimits.DEFAULT, access.models().tables());
+        ModelTarget target = access.models().target(access.model(task), access.key(), meter::stopRequested);
         StepScope scope = new StepScope(new HashSet<>(), new PassedInRun(), journal.recorder(runId));
         try {
             return step.run(meter, steps(model.evaluation()), target, scope).map(Enum::name);

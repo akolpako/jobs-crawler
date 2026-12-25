@@ -18,6 +18,10 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import io.github.akolpako.jobscrawler.application.model.TaskModels;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelTable;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.shared.Localized;
 import java.util.Arrays;
 import java.util.Collection;
@@ -123,6 +127,22 @@ class ArchitectureTest {
             .dependOnClassesThat()
             .resideInAPackage(WIRING)
             .because("only the component scan finds the configurations; see docs/architecture.md");
+
+    @ArchTest
+    static final ArchRule only_task_models_picks_a_model = noClasses()
+            .that()
+            .resideInAPackage(APPLICATION)
+            .and()
+            .doNotHaveFullyQualifiedName(TaskModels.class.getName())
+            .should()
+            .callMethod(ModelTable.class, "tier", ModelTier.class)
+            .orShould()
+            .callMethod(ModelChoice.Manual.class, "smallModel")
+            .orShould()
+            .callMethod(ModelChoice.Manual.class, "largeModel")
+            .orShould()
+            .callMethod(ModelTier.class, "stepUp")
+            .because("the model of a task comes from TaskModels; see docs/architecture.md");
 
     @ArchTest
     static final ArchRule beans_have_only_final_fields = fields().that()

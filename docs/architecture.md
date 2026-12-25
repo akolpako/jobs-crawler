@@ -44,7 +44,7 @@ A resource that outgrows one package splits into sub-packages named after its pa
 
 ## The model of an AI task
 
-What the server asks a model for is one of the eight tasks of `AiTask`: the card check, the hard rules, the check of their rejections, the company briefs, the rating, the translation, the review of the CV and its fit to a vacancy. `TaskModels` is the only place that turns the settings into the model of a task (`ArchitectureTest`): the services ask it for a task and never pick a model themselves. A model is always a `ModelRef`, the provider and the name together, and a run records what each of its tasks worked with (`RunTask`).
+What the server asks a model for is one of the eight tasks of `AiTask`: the card check, the hard rules, the check of their rejections, the company briefs, the rating, the translation, the review of the CV and its fit to a vacancy. `TaskModels` is the only place that turns the settings into the model of a task (`ArchitectureTest`): the services ask it for a task and never pick a model themselves. A model is always a `ModelRef`, the provider and the name together, and goes with the effort to ask it with (`Effort`, none for a model without levels); a run records what each of its tasks worked with (`RunTask`). The settings hold one `TaskChoice` for each task (`AiSettings`): a preset, a model by hand, off, or not chosen yet. The older settings with one tier or two models (`ModelSettings`) are only a view of them for `/api/model/settings`.
 
 ## Changing the stored documents
 

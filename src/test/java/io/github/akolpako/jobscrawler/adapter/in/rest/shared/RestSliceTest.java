@@ -1,7 +1,5 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
-import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
-import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
@@ -30,7 +28,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCrite
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.QueryModelCallsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;

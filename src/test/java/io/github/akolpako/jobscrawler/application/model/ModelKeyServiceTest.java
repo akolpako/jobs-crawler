@@ -15,19 +15,19 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreacha
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
-import io.github.akolpako.jobscrawler.domain.model.AiSettings;
-import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -66,8 +66,7 @@ class ModelKeyServiceTest {
 
     @Test
     void saveKey_planSaved_leavesIt() {
-        AiSettings plan =
-                settings.save(AiSettingsFixture.differentPerTask().build());
+        AiSettings plan = settings.save(AiSettingsFixture.differentPerTask().build());
 
         service.saveKey(NEW_KEY);
 

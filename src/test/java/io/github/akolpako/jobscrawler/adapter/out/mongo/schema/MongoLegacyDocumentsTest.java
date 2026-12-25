@@ -1,9 +1,5 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
-import java.util.Map;
-import org.junit.jupiter.params.provider.CsvSource;
-import java.util.Date;
-import org.bson.types.Decimal128;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
@@ -58,10 +54,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.bson.Document;
+import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -72,6 +71,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
@@ -826,7 +826,9 @@ class MongoLegacyDocumentsTest {
         }
 
         private static Document fixedWithoutEffort(String model) {
-            return new Document("choice", "fixed").append("provider", "anthropic").append("model", model);
+            return new Document("choice", "fixed")
+                    .append("provider", "anthropic")
+                    .append("model", model);
         }
 
         private static Document everyTask(Document choice) {
@@ -877,9 +879,7 @@ class MongoLegacyDocumentsTest {
 
             documents
                     .assertThat(SETTINGS, "model")
-                    .hasField(
-                            "tasks",
-                            tasks(fixed("claude-haiku-5-5", "medium"), fixed("claude-sonnet-5-5", "high")))
+                    .hasField("tasks", tasks(fixed("claude-haiku-5-5", "medium"), fixed("claude-sonnet-5-5", "high")))
                     .hasField("limits", limits(20, "1.50"))
                     .hasNoFields("mode", "smallModel", "largeModel");
         }

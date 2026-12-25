@@ -5,21 +5,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.StageWorker;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
-import org.junit.jupiter.api.Nested;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.Set;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ModelSettingsServiceTest {
@@ -110,8 +110,9 @@ class ModelSettingsServiceTest {
 
         @Test
         void saveSettings_otherModels_putsEveryTaskOnOneOfThem() {
-            service.saveSettings(
-                    shownWith().withModels("claude-haiku-5-5", "claude-opus-5-5").build());
+            service.saveSettings(shownWith()
+                    .withModels("claude-haiku-5-5", "claude-opus-5-5")
+                    .build());
 
             assertThat(repository.find())
                     .contains(AiSettingsFixture.create()

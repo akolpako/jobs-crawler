@@ -41,10 +41,7 @@ class ModelPlanServiceTest {
     private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
     private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
     private final ModelPlanService service = new ModelPlanService(
-            settings,
-            keys,
-            new FakeModelTables(ModelTableFixture.create().build()),
-            new FakeEvaluationModel());
+            settings, keys, new FakeModelTables(ModelTableFixture.create().build()), new FakeEvaluationModel());
 
     @Test
     void plan_nothingSaved_hasNoChoice() {
@@ -199,8 +196,8 @@ class ModelPlanServiceTest {
 
         @Test
         void savePlan_modelByHand_isRefusedWithTheTask() {
-            AiSettings plan = AiSettings.EMPTY.with(
-                    AiTask.CARD_CHECK, new TaskChoice.Fixed(anthropic(HAIKU), Effort.LOW));
+            AiSettings plan =
+                    AiSettings.EMPTY.with(AiTask.CARD_CHECK, new TaskChoice.Fixed(anthropic(HAIKU), Effort.LOW));
 
             assertThatThrownBy(() -> service.savePlan(plan))
                     .isInstanceOf(InvalidValueException.class)

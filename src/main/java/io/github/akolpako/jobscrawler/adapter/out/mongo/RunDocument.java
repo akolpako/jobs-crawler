@@ -292,13 +292,10 @@ public record RunDocument(
     }
 
     /**
-     * The part of a run of the built-in evaluation, flat: the choice is {@code mode} with either {@code tier} or both
-     * {@code smallModel} and {@code largeModel}. The models it chose are in {@code tasks}; the six fields from
+     * The part of a run of the built-in evaluation, flat. The models it chose are in {@code tasks}; the six fields from
      * {@code small} to {@code largeInsteadOf} hold them in documents written before that and are not written any more.
      *
-     * @param tier       only with {@code auto}
-     * @param smallModel only with {@code manual}
-     * @param largeModel only with {@code manual}
+     * @param tier       the preset of the run; absent when its tasks do not share one
      * @param tasks      absent in documents with {@code small} and {@code large}
      * @param costUsd    the cost of every call together, kept for the sums of spending; absent when a price is
      *                   unknown
@@ -487,11 +484,12 @@ public record RunDocument(
     }
 
     /**
-     * The part of a call for CV advice, flat as {@link BuiltInDocument}: the choice is {@code mode} with either
-     * {@code tier} or both models.
+     * The part of a call for CV advice, flat as {@link BuiltInDocument}.
      *
      * @param vacancyId  only of the kind {@code vacancy}
+     * @param tier       absent when the model was chosen by name
      * @param model      absent until the call chose it
+     * @param effort     absent for a model without levels and in documents written before it was recorded
      * @param costUsd    kept for the sums of spending; absent when a price is unknown
      * @param stopReason absent while the call goes
      */

@@ -152,7 +152,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .hasTasks(RunTasksFixture.create()
                         .with(AiTask.RATING, OPUS, SONNET)
                         .withoutEfforts()
-.build())
+                        .build())
                 .hasUsage(
                         new ModelUsage(anthropic(HAIKU), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12")),
                         new ModelUsage(anthropic(OPUS), new TokenUsage(10, 1, 0, 0, 2), null))
@@ -169,7 +169,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                         .withFallback(AiTask.REJECTION_CHECK, SONNET)
                         .withFallback(AiTask.RATING, OPUS)
                         .withoutEfforts()
-.build());
+                        .build());
     }
 
     @Test
@@ -181,7 +181,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                         .withFilter(SONNET, HAIKU)
                         .with(AiTask.RATING, OPUS)
                         .withoutEfforts()
-.build());
+                        .build());
     }
 
     @Test
@@ -253,9 +253,14 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .hasField(
                         "builtIn.tasks",
                         List.of(
-                                chosen("hard_rules", HAIKU).append("effort", "medium").append("fallback", false),
-                                chosen("rejection_check", HAIKU).append("effort", "medium").append("fallback", false),
-                                chosen("rating", OPUS).append("effort", "medium")
+                                chosen("hard_rules", HAIKU)
+                                        .append("effort", "medium")
+                                        .append("fallback", false),
+                                chosen("rejection_check", HAIKU)
+                                        .append("effort", "medium")
+                                        .append("fallback", false),
+                                chosen("rating", OPUS)
+                                        .append("effort", "medium")
                                         .append("insteadOf", SONNET)
                                         .append("fallback", true),
                                 new Document("task", "company_briefs").append("problem", "no_web_search")))

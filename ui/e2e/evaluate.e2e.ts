@@ -145,6 +145,25 @@ test.describe('Evaluate', () => {
     await expectAccessible(page, 'app-evaluate-page');
   });
 
+  test('filtered: the numbers in the menu are those of the lists they open, the card ones too', async ({
+    page,
+  }) => {
+    const { rows } = screen(page);
+    await page.goto('/evaluate?view=filtered');
+    const menu = page.locator('app-evaluate-page');
+
+    for (const [entry, count] of [
+      ['Filtered', 2],
+      ['Language', 2],
+      ['Level', 1],
+    ] as const) {
+      const button = menu.getByRole('button', { name: new RegExp(`^${entry} ${count}$`) });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-current', /.+/);
+      await expect(rows).toHaveCount(count);
+    }
+  });
+
   test('filtered by the card: the rule, its quote and no text, and back in the queue for the text', async ({
     page,
   }) => {

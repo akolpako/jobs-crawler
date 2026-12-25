@@ -275,7 +275,7 @@ class PipelineServiceTest {
                             1,
                             0,
                             null,
-                            3,
+                            4,
                             Map.of("language", 2, "level", 1),
                             Map.of("green", 6, "yellow", 2, "red", 1, "watch", 1),
                             new BuiltInStatus(
@@ -433,7 +433,7 @@ class PipelineServiceTest {
 
             assertThat(service.pipeline().evaluate())
                     .extracting(Pipeline.Evaluate::filtered, Pipeline.Evaluate::filteredByCriterion)
-                    .containsExactly(2, Map.of("language", 2, "employment", 1));
+                    .containsExactly(3, Map.of("language", 2, "employment", 1));
         }
 
         @Test
@@ -921,6 +921,25 @@ class PipelineServiceTest {
                     .startsWith(
                             tuple(StepKey.FOUND, 2, Map.of(BranchKey.CARD_FILTERED, 1)),
                             tuple(StepKey.LOADED, 1, Map.of(BranchKey.FILTERED, 1)));
+        }
+
+        @Test
+        void pipeline_filteredByTextCardAndBlockedCompany_countsAllInEvaluateAndApartInTheFunnel() {
+            store(vacancies, VacancyFixture.create().filteredByCard("language", "German C1", 1));
+            store(vacancies, journeys.discovered(WEEK_AGO).filtered("language"));
+            store(vacancies, journeys.discovered(WEEK_AGO).companyBlocked());
+
+            Pipeline pipeline = service.pipeline();
+
+            assertThat(pipeline.evaluate())
+                    .extracting(Pipeline.Evaluate::filtered, Pipeline.Evaluate::filteredByCriterion)
+                    .containsExactly(3, Map.of("language", 2));
+            assertThat(pipeline.collect().companyBlocked()).isOne();
+            assertThat(pipeline.funnel().steps())
+                    .extracting(Funnel.Step::key, step -> nonZero(step.branches()))
+                    .startsWith(
+                            tuple(StepKey.FOUND, Map.of(BranchKey.CARD_FILTERED, 1, BranchKey.COMPANY_BLOCKED, 1)),
+                            tuple(StepKey.LOADED, Map.of(BranchKey.FILTERED, 1)));
         }
 
         @Test

@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -427,6 +428,24 @@ class MongoVacancyFinderTest {
         assertThat(items)
                 .extracting(VacancySummary::role, VacancySummary::ruleKeys)
                 .containsExactly(tuple("Contract in German", List.of("employment", "language")));
+    }
+
+    @Test
+    void search_filtered_listsEveryVacancyCountFilteredByRulesCounts() {
+        storedAsIs(VacancyFixture.create().withIdAndSource("f1").filteredBy("language", "German C1", 1));
+        storedAsIs(VacancyFixture.create().withIdAndSource("f2").filteredByCard("language", "German C1", 1));
+        storedAsIs(VacancyFixture.create().withIdAndSource("f3").companyBlocked());
+
+        Map<List<String>, Integer> counts = repository.countFilteredByRules();
+
+        assertThat(counts)
+                .containsExactlyInAnyOrderEntriesOf(Map.of(List.of("language"), 2, List.of("company_blocked"), 1));
+        assertThat(finder.search(filtered(null), FIRST_PAGE).total()).isEqualTo(3);
+        assertThat(finder.search(filtered("language"), FIRST_PAGE).total()).isEqualTo(2);
+    }
+
+    private static VacancySearch filtered(@Nullable String criterion) {
+        return new VacancySearch(Set.of(VacancyStatus.FILTERED), null, null, null, null, null, criterion, null, false);
     }
 
     @Test

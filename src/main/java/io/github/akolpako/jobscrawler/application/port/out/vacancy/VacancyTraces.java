@@ -21,8 +21,8 @@ public interface VacancyTraces {
 
     /**
      * How many {@code filtered} vacancies failed each list of hard rules, by the keys of the rules in their stored
-     * order; a vacancy without rules counts under the empty list. Those rejected by their card belong to the collect
-     * stage and are not counted, see {@link #countFilteredByCard}.
+     * order; a vacancy without rules counts under the empty list. Those rejected by their card and those of blocked
+     * companies are among them.
      */
     Map<List<String>, Integer> countFilteredByRules();
 

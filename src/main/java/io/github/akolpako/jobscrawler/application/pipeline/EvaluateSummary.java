@@ -116,17 +116,17 @@ public final class EvaluateSummary {
         return byGroup;
     }
 
-    /** Vacancies the hard rules filtered out, each once; those of blocked companies belong to the collect stage. */
+    /**
+     * Every {@code filtered} vacancy, each once, as the list of Evaluate shows them: those rejected by their card and
+     * those of blocked companies too.
+     */
     private static int filtered(Map<List<String>, Integer> filteredByRules) {
-        return filteredByRules.entrySet().stream()
-                .filter(rules -> !rules.getKey().equals(List.of(HardRule.COMPANY_BLOCKED)))
-                .mapToInt(Map.Entry::getValue)
-                .sum();
+        return filteredByRules.values().stream().mapToInt(Integer::intValue).sum();
     }
 
     /**
-     * Vacancies filtered by each hard rule, most first; a vacancy counts under every rule it fails. Those of blocked
-     * companies belong to the collect stage.
+     * Vacancies filtered by each hard rule, by their card or their text, most first; a vacancy counts under every
+     * rule it fails. A blocked company is no rule of the criteria and gets no entry.
      */
     private static Map<String, Integer> byCriterion(Map<List<String>, Integer> filteredByRules) {
         Map<String, Integer> counts = new HashMap<>();

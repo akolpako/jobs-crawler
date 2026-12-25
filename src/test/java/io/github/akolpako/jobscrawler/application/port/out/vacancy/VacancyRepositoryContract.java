@@ -529,13 +529,13 @@ public abstract class VacancyRepositoryContract {
     }
 
     @Test
-    void countFilteredByRules_rejectedByCard_leavesItToTheCollect() {
+    void countFilteredByRules_rejectedByCard_countsItUnderItsRules() {
         stored(VacancyFixture.create().filteredByCard("level", "Senior", 1));
         stored(VacancyFixture.create().filteredBy("language", "German C1", 1));
 
         Map<List<String>, Integer> counts = traces().countFilteredByRules();
 
-        assertThat(counts).containsExactlyEntriesOf(Map.of(List.of("language"), 1));
+        assertThat(counts).containsExactlyInAnyOrderEntriesOf(Map.of(List.of("level"), 1, List.of("language"), 1));
     }
 
     @Test

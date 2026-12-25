@@ -3148,7 +3148,7 @@ export interface components {
             readonly task: components["schemas"]["AiTask"];
         };
         /** @enum {string} */
-        readonly TaskProblem: "no_choice" | "model_unavailable" | "no_web_search";
+        readonly TaskProblem: "no_choice" | "model_unavailable" | "no_web_search" | "price_unknown";
         /** @enum {string} */
         readonly TextChunkKind: "common" | "own" | "skipped";
         readonly TierChoiceBody: {

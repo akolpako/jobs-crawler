@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -156,10 +157,20 @@ final class BuiltInRun implements Runnable {
         return new BuiltInRating(meter, steps, rating, scope, followUps).run();
     }
 
-    /** The task on the model of the start of the run; one switched on since then has only the choice of now. */
+    /**
+     * The task on the model of the start of the run; one switched on since then has only the choice of now, whose
+     * price the start did not check.
+     */
     private TaskModel resolveNow(AiTask task, AiSettings now, ModelLists lists) {
         AiSettings chosen = now.isOff(task) || settings.isOff(task) ? now : settings;
-        return models.tasks().resolve(task, chosen, lists);
+        TaskModel found = models.tasks().resolve(task, chosen, lists);
+        if (found instanceof TaskModel.Ready ready && !models.tasks().keepsTo(limits, ready.model())) {
+            return new TaskModel.Blocked(
+                    task,
+                    TaskProblem.PRICE_UNKNOWN,
+                    "The server knows no price of model " + ready.model().model());
+        }
+        return found;
     }
 
     /** {@code null} when the user does not want the check: the rejections are stored as the filter gave them. */

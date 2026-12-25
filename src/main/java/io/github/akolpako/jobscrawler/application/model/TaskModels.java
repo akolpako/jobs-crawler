@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
+import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
@@ -72,6 +73,11 @@ public record TaskModels(ModelTables tables) {
     /** What a client that knows two models shows of a tier: the model of the hard rules and the one of the rating. */
     public TierChoice tier(ModelTier tier, ModelLists lists) {
         return new TierChoice(tier, preset(AiTask.HARD_RULES, tier, lists), preset(AiTask.RATING, tier, lists));
+    }
+
+    /** Whether a run with these limits can count the model against its limit by money; one without a limit needs no price. */
+    public boolean keepsTo(ModelLimits limits, ModelRef model) {
+        return limits.costUsd().signum() == 0 || known(model).isPresent();
     }
 
     /** The levels the model can work at: those of the table, or what the provider says of a model it does not have. */

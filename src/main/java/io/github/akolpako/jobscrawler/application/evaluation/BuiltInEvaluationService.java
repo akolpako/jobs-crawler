@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiStage;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
@@ -29,6 +30,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -270,19 +272,17 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
     }
 
     /**
-     * A model chosen by hand the server has no price of, while the run has a limit by money: such a run could not
-     * keep to it. A tier picks only priced models.
+     * A model chosen by hand for any task of the run the server has no price of, while the run has a limit by money:
+     * one call without a price leaves the spend of the whole run unknown. A tier picks only priced models.
      */
     private Optional<String> unpriced(AiSettings settings) {
-        if (settings.limits().costUsd().signum() == 0) {
-            return Optional.empty();
-        }
         TaskModels tasks = models.tasks();
-        return Stream.of(AiTask.HARD_RULES, AiTask.RATING)
+        return Arrays.stream(AiTask.values())
+                .filter(task -> task.stage() == AiStage.EVALUATE)
                 .map(task -> tasks.resolve(task, settings, ModelLists.NOT_ASKED))
                 .filter(TaskModel.Ready.class::isInstance)
                 .map(found -> ((TaskModel.Ready) found).model())
-                .filter(model -> tasks.known(model).isEmpty())
+                .filter(model -> !tasks.keepsTo(settings.limits(), model))
                 .map(ModelRef::model)
                 .findFirst();
     }

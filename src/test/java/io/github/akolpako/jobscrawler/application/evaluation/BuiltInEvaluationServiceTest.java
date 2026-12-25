@@ -28,8 +28,12 @@ import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
+import java.util.Objects;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
@@ -196,6 +200,58 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
     }
 
     @Nested
+    class SwitchedOnAfterTheStart {
+
+        @BeforeEach
+        void unknownModelOffered() {
+            catalog.offers(List.of(HAIKU, SONNET, OPUS, UNKNOWN_SONNET));
+        }
+
+        @ParameterizedTest
+        @EnumSource(names = {"COMPANY_BRIEFS", "TRANSLATION"})
+        void run_modelWithoutPriceAndLimitByMoney_goesOnWithoutTheTask(AiTask task) {
+            Run run = switchedOnAfterTheStart(task, "0.75");
+
+            RunAssert.assertThat(run)
+                    .hasStopReason(StopReason.DONE)
+                    .hasTasks(RunTasksFixture.create()
+                            .withProblem(task, TaskProblem.PRICE_UNKNOWN)
+                            .build());
+            assertThat(run.modelCostUsd()).isNotNull();
+        }
+
+        @ParameterizedTest
+        @EnumSource(names = {"COMPANY_BRIEFS", "TRANSLATION"})
+        void run_modelWithoutPriceAndNoLimitByMoney_takesIt(AiTask task) {
+            RunAssert.assertThat(switchedOnAfterTheStart(task, "0"))
+                    .hasStopReason(StopReason.DONE)
+                    .hasTasks(RunTasksFixture.create()
+                            .with(task, "claude-sonnet-5-7")
+                            .build());
+        }
+
+        private Run switchedOnAfterTheStart(AiTask task, String costUsd) {
+            long firstVersion = Objects.requireNonNull(
+                    settings.save(bothOff(costUsd).build()).version());
+            String runId = service.start();
+            settings.save(bothOff(costUsd)
+                    .withModel(task, "claude-sonnet-5-7", null)
+                    .withVersion(firstVersion)
+                    .build());
+            executor.runAll();
+            return runs.get(runId);
+        }
+
+        private AiSettingsFixture bothOff(String costUsd) {
+            return AiSettingsFixture.create()
+                    .withTier(ModelTier.BALANCED)
+                    .withBriefs(false)
+                    .withTranslate(false)
+                    .withLimits(50, costUsd);
+        }
+    }
+
+    @Nested
     class Refused {
 
         @Test
@@ -218,6 +274,30 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("The server knows no price of model claude-sonnet-5-7: leave the money limit empty "
                             + "or choose another model");
+        }
+
+        @ParameterizedTest
+        @EnumSource(names = {"HARD_RULES", "REJECTION_CHECK", "COMPANY_BRIEFS", "RATING", "TRANSLATION"})
+        void start_oneTaskWithoutPriceAndLimitByMoney_isRefused(AiTask task) {
+            settings.save(AiSettingsFixture.create()
+                    .withModel(task, "claude-sonnet-5-7", null)
+                    .build());
+
+            assertThatThrownBy(service::start)
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("The server knows no price of model claude-sonnet-5-7: leave the money limit empty "
+                            + "or choose another model");
+            assertThat(service.status().unpricedModel()).isEqualTo("claude-sonnet-5-7");
+        }
+
+        @ParameterizedTest
+        @EnumSource(names = {"CARD_CHECK", "CV_REVIEW", "CV_FIT"})
+        void start_taskOfAnotherStageWithoutPrice_starts(AiTask task) {
+            settings.save(AiSettingsFixture.create()
+                    .withModel(task, "claude-sonnet-5-7", null)
+                    .build());
+
+            assertThat(service.start()).isNotBlank();
         }
 
         @Test

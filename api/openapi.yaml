@@ -8619,6 +8619,7 @@ components:
       - no_choice
       - model_unavailable
       - no_web_search
+      - price_unknown
     TextChunkKind:
       type: string
       enum:

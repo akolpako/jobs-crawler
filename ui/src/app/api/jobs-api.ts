@@ -14,7 +14,16 @@ import { Company, CompanyEdit } from './company';
 import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaSave, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
-import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
+import {
+  ModelChoices,
+  ModelKey,
+  ModelOptions,
+  ModelPlan,
+  ModelSettings,
+  ModelUsage,
+  ProviderKind,
+  ProviderOption,
+} from './model';
 import { ModelAnswer, ModelCalls } from './model-calls';
 import {
   OnboardedResponse,
@@ -262,6 +271,54 @@ export class JobsApi {
   /** The AI settings of this machine; the defaults until they are saved. */
   modelSettings() {
     return httpResource<ModelSettings>(() => '/api/model/settings');
+  }
+
+  /** The providers, their models, the tasks and the presets a plan is made of; no call to a provider. */
+  modelOptions() {
+    return httpResource<ModelOptions>(() => '/api/model/options');
+  }
+
+  /** The stored choice for each AI task; `version` is null until one is saved. */
+  modelPlan() {
+    return httpResource<ModelPlan>(() => '/api/model/plan');
+  }
+
+  /** The options as they are now, after a key was changed. */
+  readModelOptions(): Promise<ModelOptions> {
+    return firstValueFrom(this.http.get<ModelOptions>('/api/model/options'));
+  }
+
+  /** The plan as stored now. */
+  readModelPlan(): Promise<ModelPlan> {
+    return firstValueFrom(this.http.get<ModelPlan>('/api/model/plan'));
+  }
+
+  /** Rejects with a 409 on an old `version` and a 400 that names the refused task in `task`. */
+  saveModelPlan(plan: ModelPlan): Promise<ModelPlan> {
+    return firstValueFrom(this.http.put<ModelPlan>('/api/model/plan', plan));
+  }
+
+  /** Checks a key at its provider and stores it; a 400 when refused, and an unreachable provider stores it unchecked. */
+  saveProviderKey(provider: ProviderKind, key: string): Promise<ProviderOption> {
+    return firstValueFrom(
+      this.http.put<ProviderOption>(`/api/model/providers/${provider}`, { key }),
+    );
+  }
+
+  /** Asks the provider about the stored key again; a 400 when it refuses the key, a 503 when it does not answer. */
+  checkProvider(provider: ProviderKind): Promise<ProviderOption> {
+    return firstValueFrom(
+      this.http.post<ProviderOption>(`/api/model/providers/${provider}/check`, null),
+    );
+  }
+
+  /** A 409 names the `tasks` that use the provider, unless `release` leaves them without a model. */
+  deleteProvider(provider: ProviderKind, release: boolean): Promise<void> {
+    return firstValueFrom(
+      this.http.delete<void>(`/api/model/providers/${provider}`, {
+        params: release ? { release: true } : {},
+      }),
+    );
   }
 
   /** The runs of the built-in evaluation of the last 30 days and what they cost. */

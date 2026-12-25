@@ -39,3 +39,12 @@ export function isProblemOfType(error: unknown, type: string): boolean {
   const body: unknown = error.error;
   return typeof body === 'object' && body !== null && 'type' in body && body.type === type;
 }
+
+/** A property the server added to the problem of a failed request, such as `task`; `undefined` when it has none. */
+export function problemProperty(error: unknown, name: string): unknown {
+  if (!(error instanceof HttpErrorResponse)) return undefined;
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null
+    ? (body as Readonly<Record<string, unknown>>)[name]
+    : undefined;
+}

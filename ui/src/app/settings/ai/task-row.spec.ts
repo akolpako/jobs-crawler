@@ -119,10 +119,10 @@ describe('TaskRow', () => {
   });
 
   it('names in its bubble the model a preset stands in for', () => {
-    const tasks = [{ task: 'rating', model: SONNET.id, insteadOf: 'Claude Sonnet 6' }];
+    const tasks = [{ task: 'rating', model: SONNET.id, insteadOf: 'claude-sonnet-6' }];
     render('rating', { options: { ...OPTIONS, presets: [{ tier: 'balanced', tasks }] } });
 
-    expect(tip()).toMatch(/Stands in for Sonnet 6, which this key does not offer\.$/);
+    expect(tip()).toMatch(/Stands in for claude-sonnet-6, which this key does not offer\.$/);
   });
 
   it('names in its bubble where the card check stops', () => {

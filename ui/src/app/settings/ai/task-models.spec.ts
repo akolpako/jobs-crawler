@@ -32,12 +32,12 @@ describe('the model of a choice', () => {
   });
 
   it('names the model a preset stands in for', () => {
-    const tasks = [{ task: 'rating' as const, model: HAIKU.id, insteadOf: 'Claude Sonnet 5.5' }];
+    const tasks = [{ task: 'rating' as const, model: HAIKU.id, insteadOf: SONNET.id }];
     const options = { ...OPTIONS, presets: [{ tier: 'balanced' as const, tasks }] };
 
     const chosen = chosenModel(options, 'rating', { kind: 'preset', tier: 'balanced' });
 
-    expect(chosen?.insteadOf).toBe('Sonnet 5.5');
+    expect(chosen?.insteadOf).toBe('claude-sonnet-5-5');
   });
 
   it('is none when the preset has no model for the task', () => {

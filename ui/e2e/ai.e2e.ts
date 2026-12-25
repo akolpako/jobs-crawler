@@ -217,7 +217,7 @@ test.describe('Settings, AI', () => {
     await page.getByRole('list', { name: 'Evaluate' }).getByText('Rating', { exact: true }).hover();
 
     await expect(page.locator('.tip-bubble')).toContainText(
-      'Stands in for Sonnet 5.5, which this key does not offer.',
+      'Stands in for claude-sonnet-5-5, which this key does not offer.',
     );
   });
 
@@ -365,6 +365,9 @@ test.describe('Settings, AI', () => {
         await page.getByLabel(COST_LIMIT).fill('-1');
 
         await expect(page.locator('#ai-cost-error')).toBeVisible();
+        await page.locator('app-ai-page app-save-bar').hover();
+        await page.mouse.wheel(0, 5000);
+        await expect(page.locator('#ai-cost-error')).toBeInViewport({ ratio: 1 });
         await expect(page.locator('app-ai-page .limits')).toHaveScreenshot(
           `ai-limits-errors-${theme}.png`,
         );

@@ -76,6 +76,10 @@ li + li {
   gap: 14px;
   padding-top: 14px;
 }
+/* A field reached by the keyboard and the error below it stay above the sticky save bar. */
+.limits .field {
+  scroll-margin-bottom: 140px;
+}
 .limit {
   display: grid;
   flex: 0 1 auto;

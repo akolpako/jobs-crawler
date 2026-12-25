@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelLists;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.model.TaskModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
@@ -11,9 +10,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -30,9 +27,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * One run of the built-in evaluation in the background. It asks the provider for the models of the key again, chooses
+ * One run of the built-in evaluation in the background. It asks each provider in use for its models again, chooses
  * the model of each task and records it before the first batch; a run that lacks one it needs ends without a single
- * call to a model. The choices are those of its start, whatever is saved meanwhile.
+ * call to a model, and one that lacks a brief or a translation goes on without them. The choices are those of its start, whatever is saved meanwhile.
  * It holds the lock of the evaluation until it ends.
  */
 final class BuiltInRun implements Runnable {
@@ -43,8 +40,7 @@ final class BuiltInRun implements Runnable {
     static final Duration REFUSED_FOR = Duration.ofDays(7);
 
     private final String runId;
-    private final ProviderKind provider;
-    private final ApiKey key;
+    private final RunProviders providers;
     private final AiSettings settings;
     private final ModelLimits limits;
     private final ModelAccess models;
@@ -52,12 +48,11 @@ final class BuiltInRun implements Runnable {
     private final BuiltInJournal journal;
     private final EvaluateLock.Held held;
 
-    BuiltInRun(Run run, AiSettings settings, ApiKey key, RunParts service, EvaluateLock.Held held) {
+    BuiltInRun(Run run, AiSettings settings, RunProviders providers, RunParts service, EvaluateLock.Held held) {
         this.runId = Objects.requireNonNull(run.id(), "stored run has no id");
-        this.provider = run.builtIn().orElseThrow().provider();
         this.settings = settings;
         this.limits = run.builtIn().orElseThrow().limits();
-        this.key = key;
+        this.providers = providers;
         this.models = service.models();
         this.steps = service.steps();
         this.journal = service.journal();
@@ -79,6 +74,14 @@ final class BuiltInRun implements Runnable {
         }
     }
 
+    /**
+     * Whether the evaluation ends when the task has no model or its provider fails: it does not work without the task,
+     * or, for the rejection check, would store rejections the user wants checked.
+     */
+    static boolean endsTheRun(AiTask task) {
+        return !task.optional() || task == AiTask.REJECTION_CHECK;
+    }
+
     String runId() {
         return runId;
     }
@@ -93,20 +96,16 @@ final class BuiltInRun implements Runnable {
     }
 
     private void evaluate() {
-        ModelLists lists = ModelLists.of(
-                provider,
-                models.keyModels().refreshModels(provider, key),
-                steps.model().searchesWeb(provider));
-        TaskModel hardRules = resolve(AiTask.HARD_RULES, lists);
-        TaskModel rejectionCheck = resolve(AiTask.REJECTION_CHECK, lists);
-        TaskModel rating = resolve(AiTask.RATING, lists);
+        TaskModel hardRules = providers.resolve(AiTask.HARD_RULES, settings);
+        TaskModel rejectionCheck = providers.resolve(AiTask.REJECTION_CHECK, settings);
+        TaskModel rating = providers.resolve(AiTask.RATING, settings);
         List<TaskModel> needed = List.of(hardRules, rejectionCheck, rating);
         Optional<TaskModel.Blocked> blocked = needed.stream()
                 .filter(TaskModel.Blocked.class::isInstance)
                 .map(TaskModel.Blocked.class::cast)
                 .findFirst();
         if (blocked.isPresent()) {
-            journal.end(runId, StopReason.MODEL_UNAVAILABLE, blocked.get().detail());
+            journal.end(runId, StopReason.MODEL_UNAVAILABLE, lineOf(blocked.get()));
             return;
         }
         record(needed);
@@ -123,9 +122,7 @@ final class BuiltInRun implements Runnable {
                 .orElse(null);
         journal.end(
                 runId,
-                afterFilter(
-                        filtered,
-                        () -> rate(meter, target(rating, meter), lists, scope(RunStage.RATING, passed, calls))),
+                afterFilter(filtered, () -> rate(meter, target(rating, meter), scope(RunStage.RATING, passed, calls))),
                 null);
     }
 
@@ -141,11 +138,13 @@ final class BuiltInRun implements Runnable {
     }
 
     /** Whether the briefs and the translation are wanted counts as it is now, after the filter. */
-    private Optional<StopReason> rate(RunMeter meter, ModelTarget rating, ModelLists lists, StepScope scope) {
+    private Optional<StopReason> rate(RunMeter meter, ModelTarget rating, StepScope scope) {
         AiSettings now = models.current();
-        TaskModel briefs = resolveNow(AiTask.COMPANY_BRIEFS, now, lists);
-        TaskModel translation = resolveNow(AiTask.TRANSLATION, now, lists);
+        TaskModel briefs = resolveNow(AiTask.COMPANY_BRIEFS, now);
+        TaskModel translation = resolveNow(AiTask.TRANSLATION, now);
         record(List.of(briefs, translation));
+        noteLeftOut(briefs);
+        noteLeftOut(translation);
         RatingFollowUps followUps = new RatingFollowUps(
                 new BuiltInBriefs(
                         meter,
@@ -153,7 +152,10 @@ final class BuiltInRun implements Runnable {
                         briefs instanceof TaskModel.Ready ? target(briefs, meter) : null,
                         !(briefs instanceof TaskModel.Off)),
                 new BuiltInTranslations(
-                        meter, steps, translation instanceof TaskModel.Ready ? target(translation, meter) : null));
+                        meter,
+                        steps,
+                        translation instanceof TaskModel.Ready ? target(translation, meter) : null,
+                        !(translation instanceof TaskModel.Off)));
         return new BuiltInRating(meter, steps, rating, scope, followUps).run();
     }
 
@@ -161,9 +163,9 @@ final class BuiltInRun implements Runnable {
      * The task on the model of the start of the run; one switched on since then has only the choice of now, whose
      * price the start did not check.
      */
-    private TaskModel resolveNow(AiTask task, AiSettings now, ModelLists lists) {
+    private TaskModel resolveNow(AiTask task, AiSettings now) {
         AiSettings chosen = now.isOff(task) || settings.isOff(task) ? now : settings;
-        TaskModel found = models.tasks().resolve(task, chosen, lists);
+        TaskModel found = providers.resolve(task, chosen);
         if (found instanceof TaskModel.Ready ready && !models.tasks().keepsTo(limits, ready.model())) {
             return new TaskModel.Blocked(
                     task,
@@ -188,8 +190,18 @@ final class BuiltInRun implements Runnable {
         return new StepScope(excluded, passed, calls);
     }
 
-    private TaskModel resolve(AiTask task, ModelLists lists) {
-        return models.tasks().resolve(task, settings, lists);
+    /** An optional task without a model is left out of the run, which goes on. */
+    private void noteLeftOut(TaskModel task) {
+        if (task instanceof TaskModel.Blocked blocked) {
+            journal.change(runId, run -> run.addError(TaskFailure.off(blocked.task(), blocked.detail())));
+        }
+    }
+
+    private String lineOf(TaskModel.Blocked blocked) {
+        return settings.choice(blocked.task())
+                .provider()
+                .map(provider -> TaskFailure.line(blocked.task(), provider, blocked.detail()))
+                .orElse(blocked.detail());
     }
 
     private void record(List<TaskModel> tasks) {
@@ -205,7 +217,7 @@ final class BuiltInRun implements Runnable {
     /** A call waiting to retry is given up once the user asks the run to stop. */
     private ModelTarget target(TaskModel task, RunMeter meter) {
         return switch (task) {
-            case TaskModel.Ready ready -> models.tasks().target(ready, key, meter::stopRequested);
+            case TaskModel.Ready ready -> providers.target(ready, meter::stopRequested);
             case TaskModel.Blocked blocked -> throw new IllegalStateException(blocked.detail());
             case TaskModel.Off off -> throw new IllegalStateException("The task " + off.task() + " is off");
         };

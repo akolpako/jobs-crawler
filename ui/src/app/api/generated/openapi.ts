@@ -1197,7 +1197,7 @@ export interface components {
         /** @enum {string} */
         readonly AdviceAuthor: "built_in" | "agent";
         /** @enum {string} */
-        readonly AdviceAvailabilityBlocker: "key_missing" | "advice_off" | "no_text";
+        readonly AdviceAvailabilityBlocker: "by_agent" | "key_missing" | "advice_off" | "no_text";
         /** @enum {string} */
         readonly AdvicePriority: "high" | "medium" | "low";
         /** @enum {string} */
@@ -1399,6 +1399,8 @@ export interface components {
             readonly tier: components["schemas"]["ModelTier"] | null;
             /** Format: int32 */
             readonly translated: number;
+            /** Format: int32 */
+            readonly translationsSkipped: number;
             readonly usage: readonly components["schemas"]["RunUsageBody"][];
         };
         readonly BuiltInStageBody: {
@@ -1415,13 +1417,14 @@ export interface components {
             readonly state: components["schemas"]["BuiltInStatusState"];
             /** Format: int32 */
             readonly taken: number;
+            readonly taskWithoutModel: components["schemas"]["AiTask"] | null;
             readonly unpricedModel: string | null;
         };
         readonly BuiltInStartResponse: {
             readonly runId: string;
         };
         /** @enum {string} */
-        readonly BuiltInStatusBlocker: "key_missing" | "nothing_waits" | "price_unknown";
+        readonly BuiltInStatusBlocker: "by_agent" | "key_missing" | "task_without_model" | "nothing_waits" | "price_unknown";
         /** @enum {string} */
         readonly BuiltInStatusState: "idle" | "running" | "stopping";
         /** @enum {string} */

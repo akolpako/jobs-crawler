@@ -62,6 +62,7 @@ class ArchitectureTest {
                     || javaClass.getName().endsWith(".adapter.in.rest.cv.CvFindingBody$Values")
                     || javaClass.getName().endsWith(".adapter.out.model.anthropic.AnthropicConversation")
                     || javaClass.getName().endsWith(".application.evaluation.BuiltInBriefs")
+                    || javaClass.getName().endsWith(".application.evaluation.BuiltInTranslations")
                     || javaClass.getName().endsWith(".application.evaluation.OpenVacancies")
                     || javaClass.getName().endsWith(".application.evaluation.RejectionCheck")
                     || javaClass.getName().endsWith(".application.evaluation.calls.BatchCalls"));

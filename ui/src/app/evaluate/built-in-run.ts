@@ -102,7 +102,7 @@ function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
 }
 
 /** The steps that took something; a batch that was not judged went back to the queue. */
-export function builtInSteps(t: Catalog, f: Formats, builtIn: BuiltInRun): KvPair[] {
+export function builtInSteps(t: Catalog, builtIn: BuiltInRun): KvPair[] {
   const w = t.evaluate.runs;
   const filtered = builtIn.passed + builtIn.filtered;
   const rated = builtIn.rated + builtIn.ratingRejected;
@@ -123,8 +123,11 @@ export function builtInSteps(t: Catalog, f: Formats, builtIn: BuiltInRun): KvPai
   if (builtIn.briefs + builtIn.briefsSkipped > 0) {
     steps.push({ label: w.briefs, value: w.briefsLine(builtIn.briefs, builtIn.briefsSkipped) });
   }
-  if (builtIn.translated > 0) {
-    steps.push({ label: w.translated, value: f.number(builtIn.translated) });
+  if (builtIn.translated + builtIn.translationsSkipped > 0) {
+    steps.push({
+      label: w.translated,
+      value: w.translatedLine(builtIn.translated, builtIn.translationsSkipped),
+    });
   }
   return steps;
 }

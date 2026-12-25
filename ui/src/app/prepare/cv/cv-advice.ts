@@ -39,8 +39,8 @@ interface Retry {
 
 /**
  * The recommendations of the model in one of the states of their call, each one phrase: what stops it (no key, CV
- * advice off) as a row with the button to Settings → AI, not asked yet as the button alone, running as a line, failed
- * as a row with the fix, and done as the recommendations (projected) with the day they were checked, the model and what
+ * advice off) as a row with the button to Settings → AI, Prepare left to the agent as a row with its command, not asked
+ * yet as the button alone, running as a line, failed as a row with the fix, and done as the recommendations (projected) with the day they were checked, the model and what
  * it cost, or the agent that wrote them, and Check again. Done ones stay when a blocker comes later, without the button.
  * The price of the next call is in the bubble of its button.
  */
@@ -155,7 +155,7 @@ export class CvAdvicePart {
   readonly error = input<string | null>(null);
   readonly start = output<void>();
 
-  /** No key or advice switched off: the row with the button to Settings → AI. */
+  /** No key or advice switched off: the row with the button to Settings → AI; Prepare left to the agent: its command. */
   protected readonly blocked = computed((): AttentionItem | null => {
     const w = this.t().cv.advice;
     switch (this.advice().blockedBy) {
@@ -169,6 +169,8 @@ export class CvAdvicePart {
         };
       case 'advice_off':
         return { status: 'idle', label: w.offLabel, text: w.off, fix: w.turnOn, link: SETTINGS_AI };
+      case 'by_agent':
+        return { status: 'idle', label: w.agentLabel, text: w.agentAdvises };
       default:
         return null;
     }

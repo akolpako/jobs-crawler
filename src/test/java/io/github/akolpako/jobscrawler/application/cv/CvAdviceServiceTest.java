@@ -45,6 +45,7 @@ import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.StageWorker;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -212,6 +213,84 @@ class CvAdviceServiceTest extends CvAdviceHarness {
             Run run = reviewedAndRun();
 
             RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasCvAdviceEnded(StopReason.RATE_LIMITED);
+        }
+    }
+
+    @Nested
+    class ByAgent {
+
+        @BeforeEach
+        void agentPrepares() {
+            settings.save(AiSettingsFixture.create()
+                    .withWorkers(StageWorker.API, StageWorker.AGENT)
+                    .build());
+        }
+
+        @Test
+        void startReview_isRefusedWithoutRun() {
+            assertThatThrownBy(service::startReview)
+                    .isInstanceOf(IllegalTransitionException.class)
+                    .hasMessageContaining("/jobs");
+            assertThat(runs.findStartedSince(RunStage.CV, Instant.EPOCH)).isEmpty();
+        }
+
+        @Test
+        void startFit_isRefused() {
+            String vacancyId = shortlisted().id();
+
+            assertThatThrownBy(() -> service.startFit(vacancyId))
+                    .isInstanceOf(IllegalTransitionException.class)
+                    .hasMessageContaining("/jobs");
+        }
+
+        @Test
+        void startAfterUpload_callsNoModel() {
+            service.startAfterUpload();
+            executor.runAll();
+
+            assertThat(model.reviewCalls()).isEmpty();
+            assertThat(runs.findStartedSince(RunStage.CV, Instant.EPOCH)).isEmpty();
+        }
+
+        @Test
+        void availability_noKeyEither_namesTheAgent() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(List.of(service.availability(AiTask.CV_REVIEW, cv), service.availability(AiTask.CV_FIT, cv)))
+                    .extracting(AdviceAvailability::blockedBy)
+                    .containsOnly(AdviceAvailability.Blocker.BY_AGENT);
+        }
+
+        @Test
+        void reviewed_adviceStoredBefore_staysReadable() {
+            CvReview stored = CvReviewFixture.create().build();
+            records.save(CvFixture.create().withReview(stored).withVersion(0L).build());
+
+            assertThat(service.reviewed().orElseThrow().review().review()).isEqualTo(stored);
+        }
+    }
+
+    @Nested
+    class SeparateSwitches {
+
+        @Test
+        void availability_reviewOff_leavesTheAdviceForAVacancy() {
+            settings.save(AiSettingsFixture.create().withOff(AiTask.CV_REVIEW).build());
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(service.availability(AiTask.CV_REVIEW, cv).blockedBy())
+                    .isEqualTo(AdviceAvailability.Blocker.ADVICE_OFF);
+            assertThat(service.availability(AiTask.CV_FIT, cv).blockedBy()).isNull();
+        }
+
+        @Test
+        void startReview_evaluationByAgent_starts() {
+            settings.save(AiSettingsFixture.create()
+                    .withWorkers(StageWorker.AGENT, StageWorker.API)
+                    .build());
+
+            assertThat(service.startReview()).isNotBlank();
         }
     }
 

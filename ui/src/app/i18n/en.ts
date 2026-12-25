@@ -115,9 +115,12 @@ export const en = {
     builtIn: {
       start: 'Start the built-in evaluation',
       noKey: 'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
+      byAgent: 'Run /jobs evaluate in Claude Code: your agent evaluates the vacancies',
+      noModel: (task: string | null) =>
+        `Choose a model for the ${task === 'rating' ? 'rating' : 'hard rules'} in Settings → AI, or run /jobs evaluate in Claude Code`,
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
-        `The price of ${model ?? 'the model'}, chosen under Manual, is unknown: choose another model or a tier, or clear the money limit in Settings → AI`,
+        `The price of ${model ?? 'the model'} is unknown: choose another model or a tier, or clear the money limit in Settings → AI`,
       lastDone: (at: string, n: number, cost: string) =>
         `built-in run done ${at}: ${vacancies(n)} evaluated · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -1659,6 +1662,8 @@ export const en = {
       offLabel: 'Off',
       off: 'CV advice is off: your CV is sent nowhere.',
       turnOn: 'Turn on',
+      agentLabel: 'Agent',
+      agentAdvises: 'Your agent gives the recommendations: run /jobs prepare in Claude Code.',
       noTextLabel: 'No text',
       noText: 'Recommendations need the text of the CV.',
       start: 'Get recommendations',
@@ -2322,6 +2327,8 @@ export const en = {
       briefsLine: (written: number, skipped: number) =>
         `${num(written)} written${skipped > 0 ? `, ${num(skipped)} skipped` : ''}`,
       translated: 'Translated',
+      translatedLine: (translated: number, skipped: number) =>
+        `${num(translated)}${skipped > 0 ? `, ${num(skipped)} skipped` : ''}`,
       refused: 'Skipped',
       refusedNote: `The agent evaluates them; the built-in evaluation tries again after 7 days, with new criteria or after ${EVALUATE_AGAIN}`,
       tokens: 'Tokens and cost',

@@ -412,7 +412,7 @@ class RunControllerTest {
     @Test
     void get_builtInRunRatedWhatItPassed_countsEachVacancyOnce() {
         Run run = RunFixture.builtIn()
-                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4))
+                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0, 4))
                 .build();
         given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
 

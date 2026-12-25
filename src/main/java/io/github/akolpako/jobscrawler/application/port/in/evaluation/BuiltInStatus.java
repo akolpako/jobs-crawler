@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param blockedBy why a run cannot start now; {@code null} when it can or one goes
  * @param unpricedModel the model chosen by hand the server has no price of, when that blocks a start; {@code null}
  *     otherwise
+ * @param taskWithoutModel the task nothing is chosen for, when that blocks a start; {@code null} otherwise
  * @param lastEnded the latest run that has ended; {@code null} while one goes or before the first
  */
 public record BuiltInStatus(
@@ -29,6 +31,7 @@ public record BuiltInStatus(
         int skipped,
         @Nullable Blocker blockedBy,
         @Nullable String unpricedModel,
+        @Nullable AiTask taskWithoutModel,
         @Nullable EndedBuiltInRun lastEnded) {
 
     public BuiltInStatus {
@@ -47,7 +50,11 @@ public record BuiltInStatus(
     }
 
     public enum Blocker {
+        /** The user gave the stage to the agent. */
+        BY_AGENT,
         KEY_MISSING,
+        /** Nothing is chosen for a task the stage does not work without. */
+        TASK_WITHOUT_MODEL,
         NOTHING_WAITS,
         PRICE_UNKNOWN
     }

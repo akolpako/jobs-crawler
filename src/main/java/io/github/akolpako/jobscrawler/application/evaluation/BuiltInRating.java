@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -86,7 +87,7 @@ final class BuiltInRating {
      *
      * @return why the run must end; empty when nothing is left to rate and no brief or translation was left unwritten
      *     for want of money
-     * @throws ProviderException when the provider gave no answer; the batch is put back first
+     * @throws TaskFailure when the provider gave no answer; the batch is put back first
      */
     Optional<StopReason> run() {
         while (true) {
@@ -117,22 +118,14 @@ final class BuiltInRating {
             stop = rate(batch, open);
         } catch (ProviderException e) {
             putBack(batch, open);
-            translateBeforeFailing(e);
+            translateAccepted();
             throw e;
         }
         translateAccepted();
         return stop;
     }
 
-    /** The ratings stored before the failure left the queue, so no later run would translate them. */
-    private void translateBeforeFailing(ProviderException failure) {
-        try {
-            translateAccepted();
-        } catch (ProviderException e) {
-            failure.addSuppressed(e);
-        }
-    }
-
+    /** Also before the run fails: the ratings stored left the queue, so no later run would translate them. */
     private void translateAccepted() {
         List<Vacancy> rated = List.copyOf(accepted);
         accepted.clear();
@@ -346,7 +339,7 @@ final class BuiltInRating {
                 return null;
             }
             if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
-                throw e;
+                throw new TaskFailure(AiTask.RATING, model.provider(), e);
             }
             open.storeKept();
             if (!open.none()) {

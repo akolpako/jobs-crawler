@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,7 +27,8 @@ class CardPromptTest {
                 Journey.CRITERIA,
                 LocatedVacanciesFixture.vacancies(),
                 LocatedVacanciesFixture.located(),
-                List.of());
+                List.of(),
+                Duration.ofSeconds(60));
 
         String sent = CardPrompt.cards(call, JsonMapper.builder().build());
 

@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * One call to the API of Anthropic with its retries. A limit of requests waits as {@code retry-after} says (at most a
  * minute) or 2, 4, 8 seconds, an overload or a failure of the provider 2, 4, 8 seconds, four attempts in all; a call
- * that got no answer is tried once more. A pause is cut short once the caller gives the call up. Nothing here logs
+ * that got no answer is tried once more. A pause is cut short once the caller gives the call up. A call with a deadline
+ * gets for each attempt the time that is left, and no attempt that would start past it. Nothing here logs
  * a header or a body: a line of the log and the text of an exception name the status, the type of the error and the
  * id of the request.
  */
@@ -42,15 +44,15 @@ final class AnthropicHttp {
     private static final Logger log = LoggerFactory.getLogger(AnthropicHttp.class);
     private static final int NETWORK_RETRIES = 1;
 
-    private final RestClient client;
+    private final Clients clients;
     private final JsonMapper json;
     private final Sleeper sleeper;
     private final Duration poll;
     private final Clock clock;
 
     /** @param poll how often a pause asks whether the call was given up */
-    AnthropicHttp(RestClient client, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
-        this.client = client;
+    AnthropicHttp(Clients clients, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
+        this.clients = clients;
         this.json = json;
         this.sleeper = sleeper;
         this.poll = poll;
@@ -58,14 +60,14 @@ final class AnthropicHttp {
     }
 
     JsonNode get(ApiKey key, String path) {
-        return call(key, HttpMethod.GET, path, null, CallCancel.NEVER);
+        return call(key, HttpMethod.GET, path, null, Patience.USUAL);
     }
 
     /** One attempt, for a caller who waits: no answer and a refusal both end it. */
     JsonNode getOnce(ApiKey key, String path) {
         Answer answer;
         try {
-            answer = exchange(key, HttpMethod.GET, path, null);
+            answer = exchange(clients.usual(), key, HttpMethod.GET, path, null);
         } catch (ResourceAccessException | UncheckedIOException e) {
             throw unanswered(path, e);
         }
@@ -75,17 +77,18 @@ final class AnthropicHttp {
         return parse(answer, path);
     }
 
-    JsonNode post(ApiKey key, String path, JsonNode body, CallCancel cancel) {
-        return call(key, HttpMethod.POST, path, json.writeValueAsString(body), cancel);
+    JsonNode post(ApiKey key, String path, JsonNode body, Patience patience) {
+        return call(key, HttpMethod.POST, path, json.writeValueAsString(body), patience);
     }
 
-    private JsonNode call(ApiKey key, HttpMethod method, String path, @Nullable String body, CallCancel cancel) {
+    private JsonNode call(ApiKey key, HttpMethod method, String path, @Nullable String body, Patience patience) {
         int unanswered = 0;
         int attempt = 1;
         while (true) {
+            RestClient client = clientFor(patience, path);
             Answer answer;
             try {
-                answer = exchange(key, method, path, body);
+                answer = exchange(client, key, method, path, body);
             } catch (ResourceAccessException e) {
                 if (unanswered++ == NETWORK_RETRIES) {
                     throw unanswered(path, e);
@@ -98,16 +101,30 @@ final class AnthropicHttp {
             }
             ProviderException failure = failure(answer, path);
             Duration wait = retryWait(answer, attempt);
-            if (wait == null) {
+            if (wait == null || patience.endsWithin(wait, clock.instant())) {
                 throw failure;
             }
             log.warn("{}, trying again in {} s", failure.getMessage(), wait.toSeconds());
-            pause(wait, cancel, path);
+            pause(wait, patience.cancel(), path);
             attempt++;
         }
     }
 
-    private Answer exchange(ApiKey key, HttpMethod method, String path, @Nullable String body) {
+    private RestClient clientFor(Patience patience, String path) {
+        Instant deadline = patience.deadline();
+        if (deadline == null) {
+            return clients.usual();
+        }
+        Duration left = Duration.between(clock.instant(), deadline);
+        if (!left.isPositive()) {
+            throw new ProviderException(
+                    ProviderFailure.UNAVAILABLE, "Anthropic gave no answer to " + path + " in the time of the call");
+        }
+        return clients.within().apply(left);
+    }
+
+    private static Answer exchange(
+            RestClient client, ApiKey key, HttpMethod method, String path, @Nullable String body) {
         RestClient.RequestBodySpec request = client.method(method)
                 .uri(path)
                 .header("x-api-key", key.value())
@@ -229,6 +246,26 @@ final class AnthropicHttp {
 
     static String text(JsonNode node, String fallback) {
         return node.isString() ? node.stringValue() : fallback;
+    }
+
+    /**
+     * @param usual  waits for an answer as long as the settings say
+     * @param within a client that waits no longer than the time given
+     */
+    record Clients(RestClient usual, Function<Duration, RestClient> within) {}
+
+    /**
+     * How long a caller waits for a call with its retries.
+     *
+     * @param deadline {@code null} when each attempt has the usual time
+     */
+    record Patience(CallCancel cancel, @Nullable Instant deadline) {
+
+        static final Patience USUAL = new Patience(CallCancel.NEVER, null);
+
+        boolean endsWithin(Duration wait, Instant now) {
+            return deadline != null && !now.plus(wait).isBefore(deadline);
+        }
     }
 
     private record Answer(int status, HttpHeaders headers, byte[] body) {}

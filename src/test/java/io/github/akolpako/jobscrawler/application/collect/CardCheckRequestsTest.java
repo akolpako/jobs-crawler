@@ -75,7 +75,9 @@ class CardCheckRequestsTest extends CollectHarness {
                         "by hand, not in the table",
                         AiSettingsFixture.create().withModels(NOT_IN_TABLE, OPUS_5_5),
                         List.of(NOT_IN_TABLE, OPUS_5_5),
-                        ""));
+                        """
+                        1 x submit_card_check claude-sonnet-5-9 default forced 8000 [guide CARD_CHECK | The criteria of the*] cards 2
+                        """));
     }
 
     @ParameterizedTest(name = "{0}")

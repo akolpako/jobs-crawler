@@ -115,9 +115,12 @@ export const ru: Catalog = {
     builtIn: {
       start: 'Запустить встроенную оценку',
       noKey: 'Задайте ключ в Настройках → ИИ или запустите /jobs evaluate в Claude Code',
+      byAgent: 'Запустите /jobs evaluate в Claude Code: вакансии оценивает ваш агент',
+      noModel: (task) =>
+        `Выберите модель для ${task === 'rating' ? 'рейтинга' : 'жёстких правил'} в Настройках → ИИ или запустите /jobs evaluate в Claude Code`,
       empty: 'Оценивать нечего: очереди пусты',
       price: (model: string | null) =>
-        `Цена модели${model ? ` ${model}` : ''}, выбранной вручную, неизвестна: выберите другую модель или уровень либо очистите лимит по деньгам в Настройках → ИИ`,
+        `Цена модели${model ? ` ${model}` : ''} неизвестна: выберите другую модель или уровень либо очистите лимит по деньгам в Настройках → ИИ`,
       lastDone: (at: string, count: number, cost: string) =>
         `встроенный запуск закончен в ${at}: ${word(count, 'оценена', 'оценено', 'оценено')} ${n(count, 'вакансия', 'вакансии', 'вакансий')} · ${cost}`,
       lastEnded: (at: string, end: string, count: number, cost: string) =>
@@ -1612,6 +1615,8 @@ export const ru: Catalog = {
       offLabel: 'Выключено',
       off: 'Советы по CV выключены: ваше CV никуда не отправляется.',
       turnOn: 'Включить',
+      agentLabel: 'Агент',
+      agentAdvises: 'Рекомендации даёт ваш агент: запустите /jobs prepare в Claude Code.',
       noTextLabel: 'Нет текста',
       noText: 'Для рекомендаций нужен текст CV.',
       start: 'Получить рекомендации',
@@ -2249,6 +2254,8 @@ export const ru: Catalog = {
       briefsLine: (written: number, skipped: number) =>
         `написано: ${num(written)}${skipped > 0 ? `, пропущено: ${num(skipped)}` : ''}`,
       translated: 'Переведено',
+      translatedLine: (translated, skipped) =>
+        `${num(translated)}${skipped > 0 ? `, пропущено: ${num(skipped)}` : ''}`,
       refused: 'Пропущены',
       refusedNote: `Их оценит агент; встроенная оценка попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}»`,
       tokens: 'Токены и стоимость',

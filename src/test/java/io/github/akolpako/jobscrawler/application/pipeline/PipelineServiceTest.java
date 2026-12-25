@@ -284,6 +284,7 @@ class PipelineServiceTest {
                                     0,
                                     BuiltInStatus.Blocker.KEY_MISSING,
                                     null,
+                                    null,
                                     null)));
             assertThat(pipeline.review())
                     .isEqualTo(new Pipeline.ReviewStage(Map.of("green", 1, "yellow", 0, "red", 1), 1, 1, 1, 0));
@@ -761,6 +762,7 @@ class PipelineServiceTest {
                             new BigDecimal("0.00"),
                             new BigDecimal("2.00"),
                             0,
+                            null,
                             null,
                             null,
                             null));

@@ -108,8 +108,11 @@ export const de: Catalog = {
       noKey:
         'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest oder führen Sie /jobs evaluate in Claude Code aus',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
+      byAgent: 'Führen Sie /jobs evaluate in Claude Code aus: Ihr Agent bewertet die Stellen',
+      noModel: (task) =>
+        `Wählen Sie unter Einstellungen → KI ein Modell für ${task === 'rating' ? 'das Rating' : 'die harten Regeln'} oder führen Sie /jobs evaluate in Claude Code aus`,
       price: (model: string | null) =>
-        `Der Preis des manuell gewählten Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder leeren Sie das Geldlimit unter Einstellungen → KI`,
+        `Der Preis des Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder leeren Sie das Geldlimit unter Einstellungen → KI`,
       lastDone: (at: string, n: number, cost: string) =>
         `eingebauter Lauf fertig ${at}: ${vacancies(n)} bewertet · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -1625,6 +1628,8 @@ export const de: Catalog = {
       offLabel: 'Aus',
       off: 'Lebenslauf-Beratung ist aus: Ihr Lebenslauf wird nirgends hingeschickt.',
       turnOn: 'Einschalten',
+      agentLabel: 'Agent',
+      agentAdvises: 'Die Empfehlungen gibt Ihr Agent: Führen Sie /jobs prepare in Claude Code aus.',
       noTextLabel: 'Kein Text',
       noText: 'Empfehlungen brauchen den Text des Lebenslaufs.',
       start: 'Empfehlungen holen',
@@ -2265,6 +2270,8 @@ export const de: Catalog = {
       briefsLine: (written: number, skipped: number) =>
         `geschrieben: ${num(written)}${skipped > 0 ? `, übersprungen: ${num(skipped)}` : ''}`,
       translated: 'Übersetzt',
+      translatedLine: (translated, skipped) =>
+        `${num(translated)}${skipped > 0 ? `, übersprungen: ${num(skipped)}` : ''}`,
       refused: 'Übersprungen',
       refusedNote: `Der Agent bewertet sie; die eingebaute Bewertung versucht es nach 7 Tagen, mit neuen Kriterien oder nach „${EVALUATE_AGAIN}“ erneut`,
       tokens: 'Tokens und Kosten',

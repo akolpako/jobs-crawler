@@ -69,6 +69,28 @@ class BuiltInRunControllerTest {
     }
 
     @Test
+    void start_agentEvaluates_answersConflict() {
+        given(builtIn.start()).willThrow(new IllegalTransitionException(BuiltInRefusal.BY_AGENT.with()));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/evaluation/runs").exchange())
+                .isProblem(
+                        HttpStatus.CONFLICT,
+                        "The evaluation is set to the agent: run /jobs evaluate in Claude Code, or switch it to the "
+                                + "API in Settings → AI");
+    }
+
+    @Test
+    void start_taskWithoutModel_answersBadRequestNamingTheTask() {
+        given(builtIn.start()).willThrow(new InvalidValueException(ModelRefusal.TASK_WITHOUT_MODEL.with("Rating")));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/evaluation/runs").exchange())
+                .isProblem(
+                        HttpStatus.BAD_REQUEST,
+                        "Rating: no model is chosen, and the evaluation does not work without this task; choose one "
+                                + "in Settings → AI");
+    }
+
+    @Test
     void start_noKey_answersBadRequest() {
         given(builtIn.start()).willThrow(new InvalidValueException(ModelRefusal.KEY_MISSING.with("Anthropic")));
 

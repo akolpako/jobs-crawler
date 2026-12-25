@@ -357,20 +357,21 @@ class ModelEvaluation implements EvaluationModel {
                 .send(
                         target.key(),
                         new ProviderRequest(
-                                target.model(),
-                                target.effort(),
-                                List.of(
-                                        new SystemBlock(call.guide(), false),
-                                        new SystemBlock(CardPrompt.criteria(call, json), true)),
-                                turns(CardPrompt.cards(call, json), call.corrections()),
-                                new ReplyTool(
-                                        SUBMIT_CARD_CHECK,
-                                        "Submit the verdict on every card of the list",
-                                        cardSchema,
-                                        target.forcedToolChoice()),
-                                null,
-                                AnswerLimit.tokens(CARD_MAX_TOKENS, target.effort()),
-                                target.cancel()));
+                                        target.model(),
+                                        target.effort(),
+                                        List.of(
+                                                new SystemBlock(call.guide(), false),
+                                                new SystemBlock(CardPrompt.criteria(call, json), true)),
+                                        turns(CardPrompt.cards(call, json), call.corrections()),
+                                        new ReplyTool(
+                                                SUBMIT_CARD_CHECK,
+                                                "Submit the verdict on every card of the list",
+                                                cardSchema,
+                                                target.forcedToolChoice()),
+                                        null,
+                                        AnswerLimit.tokens(CARD_MAX_TOKENS, target.effort()),
+                                        target.cancel())
+                                .withTimeout(call.timeout()));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return malformedCards(notCalled(reply, SUBMIT_CARD_CHECK), reply, reply.text());

@@ -65,6 +65,7 @@ export const PIPELINE: Pipeline = {
       canStart: false,
       blockedBy: 'key_missing',
       unpricedModel: null,
+      taskWithoutModel: null,
       lastEnded: null,
     },
   },

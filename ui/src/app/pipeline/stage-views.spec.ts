@@ -144,12 +144,30 @@ describe('stageViews', () => {
         'settings',
         'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
       ],
+      [
+        'by agent',
+        { blockedBy: 'by_agent' },
+        'off',
+        'Run /jobs evaluate in Claude Code: your agent evaluates the vacancies',
+      ],
+      [
+        'no model for the hard rules',
+        { blockedBy: 'task_without_model', taskWithoutModel: 'hard_rules' },
+        'settings',
+        'Choose a model for the hard rules in Settings → AI, or run /jobs evaluate in Claude Code',
+      ],
+      [
+        'no model for the rating',
+        { blockedBy: 'task_without_model', taskWithoutModel: 'rating' },
+        'settings',
+        'Choose a model for the rating in Settings → AI, or run /jobs evaluate in Claude Code',
+      ],
       ['empty', { blockedBy: 'nothing_waits' }, 'off', 'Nothing to evaluate: the queues are empty'],
       [
         'price',
         { blockedBy: 'price_unknown', unpricedModel: 'claude-sonnet-5-7' },
         'off',
-        'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or clear the money limit in Settings → AI',
+        'The price of claude-sonnet-5-7 is unknown: choose another model or a tier, or clear the money limit in Settings → AI',
       ],
       ['running', RUNNING, 'stop', 'Stop the evaluation: evaluated 24 · $0.31 of $2.00'],
       [
@@ -268,9 +286,9 @@ describe('stageViews', () => {
         )[1].run?.tip;
 
       expect([tip(en), tip(ru), tip(de)].map((text) => text?.split(':')[0])).toEqual([
-        'The price of the model, chosen under Manual, is unknown',
-        'Цена модели, выбранной вручную, неизвестна',
-        'Der Preis des manuell gewählten Modells ist unbekannt',
+        'The price of the model is unknown',
+        'Цена модели неизвестна',
+        'Der Preis des Modells ist unbekannt',
       ]);
     });
 

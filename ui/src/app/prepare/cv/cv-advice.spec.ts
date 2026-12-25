@@ -6,6 +6,7 @@ import { CAN_RUN, NOT_ASKED, REVIEWED } from './test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 
 const KEY_MISSING: CvAdvice = { canRun: false, blockedBy: 'key_missing', estimateUsd: null };
+const BY_AGENT: CvAdvice = { canRun: false, blockedBy: 'by_agent', estimateUsd: null };
 
 describe('CvAdvicePart', () => {
   let fixture: ComponentFixture<CvAdvicePart>;
@@ -101,7 +102,9 @@ describe('CvAdvicePart', () => {
     render({ ...NOT_ASKED, state: 'running' });
 
     expect(line()).toBe('Claude is reading your CV…');
-    expect(icon('app-cv-line')).toBe('Running: from half a minute to two minutes; you can leave the page');
+    expect(icon('app-cv-line')).toBe(
+      'Running: from half a minute to two minutes; you can leave the page',
+    );
     expect(element.querySelector('button')).toBeNull();
   });
 
@@ -160,6 +163,23 @@ describe('CvAdvicePart', () => {
 
     expect(problem()).toBe('CV advice is off: your CV is sent nowhere.');
     expect(text(fix())).toBe('Turn on');
+  });
+
+  it('names the command of the agent when Prepare is left to it, without a button', () => {
+    render(NOT_ASKED, BY_AGENT);
+
+    expect(problem()).toBe(
+      'Your agent gives the recommendations: run /jobs prepare in Claude Code.',
+    );
+    expect(fix()).toBeNull();
+    expect(button()).toBeNull();
+  });
+
+  it('keeps the done recommendations when Prepare is left to the agent', () => {
+    render(REVIEWED, BY_AGENT);
+
+    expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
+    expect(button()).toBeNull();
   });
 
   it('says a CV without text gets no recommendations', () => {

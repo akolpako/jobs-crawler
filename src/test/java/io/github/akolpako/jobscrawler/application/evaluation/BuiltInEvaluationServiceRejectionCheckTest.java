@@ -498,7 +498,8 @@ class BuiltInEvaluationServiceRejectionCheckTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasFailedWith("Anthropic answered with KEY_REJECTED");
+            RunAssert.assertThat(run)
+                    .hasFailedWith("Task rejection check, Anthropic: Anthropic answered with KEY_REJECTED");
             VacancyAssert.assertThat(firstStored()).hasStatus(VacancyStatus.FETCHED);
             assertThat(firstStored().lease()).isNull();
         }

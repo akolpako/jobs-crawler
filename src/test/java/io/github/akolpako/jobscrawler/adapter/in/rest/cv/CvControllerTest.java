@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -126,6 +127,17 @@ class CvControllerTest {
                     .hasStatus(HttpStatus.ACCEPTED)
                     .bodyJson()
                     .isStrictlyEqualTo("{\"runId\": \"run-5\"}");
+        }
+
+        @Test
+        void postReview_agentPrepares_returnsConflict() {
+            given(advice.startReview()).willThrow(new IllegalTransitionException(CvRefusal.BY_AGENT.with()));
+
+            ProblemAssert.assertThat(mvc.post().uri("/api/cv/review").exchange())
+                    .isProblem(
+                            HttpStatus.CONFLICT,
+                            "The preparation is set to the agent: run /jobs prepare in Claude Code, or switch it to the API "
+                                    + "in Settings → AI");
         }
 
         @Test

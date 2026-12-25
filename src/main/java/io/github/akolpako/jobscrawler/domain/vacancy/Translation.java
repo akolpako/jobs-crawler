@@ -10,15 +10,15 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The translation of a vacancy's text into one of the main languages, made by the rating agent. The original text
- * does not change; quotes are checked against the original only. A translation into a language other than the
- * current main one stays as it is.
+ * The translation of a vacancy's text into one of the main languages, made by the agent or by the built-in
+ * evaluation. The original text does not change; quotes are checked against the original only. A translation into a
+ * language other than the current main one stays as it is.
  *
  * @param sourceLanguage the language of the original text, an ISO 639-1 code such as {@code de}
  * @param targetLanguage the language the text is translated into
  * @param text           the translation; {@code null} exactly when the original is in the target language already:
  *                       there is nothing to translate, and the vacancy is not handed out for translation again
- * @param at             when the agent submitted it
+ * @param at             when the agent or the built-in evaluation saved it
  */
 public record Translation(
         String sourceLanguage,
@@ -45,7 +45,7 @@ public record Translation(
     }
 
     /**
-     * The agent's translation of {@code original}.
+     * A new translation of {@code original}.
      *
      * @param targetLanguage the key of a main language, as the agent may write it: {@code RU }
      * @param translated     {@code null} or blank when the original is in the target language

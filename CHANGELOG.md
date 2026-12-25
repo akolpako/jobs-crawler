@@ -23,6 +23,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 - **A running collection can be stopped,** also one started by the schedule: the button that starts a collection turns into Stop, in Collect → Runs, in the stage strip and on the Digest; the [REST API](docs/api.md) has `POST /api/runs/launches/{launchId}/stop`. The server sends no new request to a site, also in the middle of a long pause; what it found stays, and the run reads "Stopped by you", not as a problem. The next collection searches from the last complete one. The schedule itself does not change.
 - **Two real towns with similar names are no longer offered for merging** in Settings → Places, such as Urdorf in Zürich and Aadorf in Thurgau, or Buchs in Aargau and Buchs in St. Gallen. A misspelt name, or one town stored twice, is still offered. [The rule](docs/configuration.md#places-that-look-alike).
 - **A refused filter submission of your agent says what was stored.** The answers on places in the call stay stored when its verdicts are refused; the agent now reads which were stored and which refused, and that only the verdicts are to be sent again, where it used to read that nothing was stored and sent the places once more.
+- **The line above a translated vacancy text says "Machine translation."** It used to say "Translated by the agent." also when the built-in evaluation had made the translation.
 
 ### Updating
 

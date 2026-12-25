@@ -203,9 +203,6 @@ describe('VacancyText', () => {
         'Английский',
       ]);
       expect(element.querySelector('.seg')?.getAttribute('aria-label')).toBe('Язык текста');
-      expect(element.querySelector('.hint')?.textContent).toBe(
-        'Перевёл агент. Цитаты отмечены в оригинале.',
-      );
     });
 
     function hint(quotes: string[], minusQuote: string | null): string | null | undefined {
@@ -224,7 +221,7 @@ describe('VacancyText', () => {
       { marked: 'a quote of a minus', quotes: [], minusQuote: 'Beratungsfirma' },
     ])('says that quotes are marked with $marked in the original', ({ quotes, minusQuote }) => {
       expect(hint(quotes, minusQuote)).toBe(
-        'Translated by the agent. Quotes are marked in the original.',
+        'Machine translation. Quotes are marked in the original.',
       );
     });
 
@@ -232,7 +229,30 @@ describe('VacancyText', () => {
       { original: 'there is no quote', quotes: [], minusQuote: null },
       { original: 'no quote is found', quotes: ['Französisch'], minusQuote: 'Homeoffice' },
     ])('says nothing of quotes when $original', ({ quotes, minusQuote }) => {
-      expect(hint(quotes, minusQuote)).toBe('Translated by the agent.');
+      expect(hint(quotes, minusQuote)).toBe('Machine translation.');
+    });
+
+    it.each([
+      {
+        language: 'en' as const,
+        plain: 'Machine translation.',
+        marked: 'Machine translation. Quotes are marked in the original.',
+      },
+      {
+        language: 'ru' as const,
+        plain: 'Машинный перевод.',
+        marked: 'Машинный перевод. Цитаты отмечены в оригинале.',
+      },
+      {
+        language: 'de' as const,
+        plain: 'Maschinelle Übersetzung.',
+        marked: 'Maschinelle Übersetzung. Zitate sind im Original markiert.',
+      },
+    ])('does not say who translated, in $language', async ({ language, plain, marked }) => {
+      await TestBed.inject(I18n).use(language);
+
+      expect(hint([], null)).toBe(plain);
+      expect(hint(['Deutsch zwingend'], null)).toBe(marked);
     });
 
     it('marks the text with the language it is shown in', () => {

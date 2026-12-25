@@ -12,7 +12,7 @@ function stored(): boolean {
 }
 
 /**
- * Whether vacancy texts show the agent's translation, where there is one, or the original. One choice for the whole
+ * Whether vacancy texts show the translation, where there is one, or the original. One choice for the whole
  * app, remembered in this browser; the translation until the user picks the original.
  */
 @Service()

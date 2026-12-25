@@ -252,7 +252,7 @@ describe('VacancyPreview', () => {
     expect(element.querySelector('mark.minus')).toBeNull();
   });
 
-  it("shows the agent's English translation of the text", () => {
+  it('shows the English translation of the text', () => {
     localStorage.clear();
     const element = render({
       detail: detail({

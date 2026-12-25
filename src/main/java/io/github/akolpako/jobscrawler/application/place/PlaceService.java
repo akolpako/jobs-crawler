@@ -215,15 +215,13 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
         }
     }
 
-    /** Where the file of a country's towns stands; one never asked for counts as not downloaded. */
+    /** Where the file of a country's towns stands; {@code null} for a country without a file. */
     private static TownFile.@Nullable State townsOf(Place place, Map<String, TownFile> files, Instant now) {
         String code = place.code();
         if (place.kind() != PlaceKind.COUNTRY || code == null) {
             return null;
         }
         TownFile file = files.get(code);
-        return file == null
-                ? new TownFile.State.Failed(place.createdAt(), "they have not been asked for yet")
-                : file.seen(now);
+        return file == null ? null : file.seen(now);
     }
 }

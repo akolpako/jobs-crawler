@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
+import io.github.akolpako.jobscrawler.application.place.SourceCountries;
 import io.github.akolpako.jobscrawler.application.place.TownFileService;
+import io.github.akolpako.jobscrawler.application.place.UserCountries;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -28,7 +30,13 @@ public final class FakeTownRepository implements TownRepository {
 
     /** The downloads of town files into this repository from the saved files, run at once on the caller's thread. */
     public TownFileService downloads(PlaceRepository places, Clock clock) {
-        return new TownFileService(places, this, new FakeTownFileSource(), Runnable::run, clock);
+        return downloads(
+                new UserCountries(places, new FakeSourceConfigRepository(), new SourceCountries(Map.of())), clock);
+    }
+
+    /** As {@link #downloads(PlaceRepository, Clock)}, with countries that are the user's. */
+    public TownFileService downloads(UserCountries countries, Clock clock) {
+        return new TownFileService(countries, this, new FakeTownFileSource(), Runnable::run, clock);
     }
 
     /** Stores {@code found} as the downloaded towns of {@code country}, all it has. */

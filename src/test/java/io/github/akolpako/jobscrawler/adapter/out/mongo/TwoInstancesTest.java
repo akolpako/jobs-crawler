@@ -583,7 +583,8 @@ class TwoInstancesTest {
                                     new FakeHomePageReader(),
                                     new PipelineClock(settings, Clock.systemUTC()),
                                     duration -> {}),
-                            recognition));
+                            recognition,
+                            new FakeTownRepository().downloads(places, Clock.systemUTC())));
             return new CollectService(collectLock, journal, preparation, executor, Clock.systemUTC());
         }
 

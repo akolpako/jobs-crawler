@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
@@ -182,6 +183,32 @@ class CollectServicePlacesTest extends CollectHarness {
         service().start(DRY_RUN);
 
         assertThat(places.getAlias("zurich").state()).isEqualTo(new AliasState.Pending());
+    }
+
+    @Test
+    void start_userCountryStoredWithoutAFileOfTowns_downloadsIt() {
+        jobsch.withCountries("CH");
+        places.insert(PlaceFixture.country().unsaved().build());
+        cardIn("Zug");
+
+        service().start(CollectCommand.ALL);
+
+        assertThat(towns.findFile("CH")).isPresent();
+    }
+
+    @Test
+    void start_countryAbroadStoredWithoutAFileOfTowns_downloadsNothing() {
+        jobsch.withCountries("CH");
+        places.insert(PlaceFixture.country()
+                .unsaved()
+                .withCode("ES")
+                .withName("Spain")
+                .build());
+        cardIn("Zug");
+
+        service().start(CollectCommand.ALL);
+
+        assertThat(towns.findFile("ES")).isEmpty();
     }
 
     @Test

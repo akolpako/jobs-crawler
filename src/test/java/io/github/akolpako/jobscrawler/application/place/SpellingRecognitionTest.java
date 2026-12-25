@@ -68,7 +68,8 @@ class SpellingRecognitionTest {
     }
 
     private SpellingRecognition recognition(PlaceRepository usedPlaces) {
-        TownFileService files = new TownFileService(places, towns, townFiles, downloads, clock);
+        TownFileService files =
+                new TownFileService(new UserCountries(places, sources, OF_SITES), towns, townFiles, downloads, clock);
         return new SpellingRecognition(new PlaceStores(usedPlaces, vacancies, sources), files, OF_SITES, clock);
     }
 

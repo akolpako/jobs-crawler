@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.TownFilesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
@@ -119,8 +120,9 @@ class CollectUseCaseConfiguration {
             CollectJournal journal,
             SourceCollections collections,
             CompanyLogoService logos,
-            RecognizeSpellingsUseCase spellings) {
-        return new LaunchRuns(journal, collections, logos, spellings);
+            RecognizeSpellingsUseCase spellings,
+            TownFilesUseCase townFiles) {
+        return new LaunchRuns(journal, collections, logos, spellings, townFiles);
     }
 
     @Bean

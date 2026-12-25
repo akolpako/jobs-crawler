@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.place.SourceNames;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.place.SpellingRecognition;
 import io.github.akolpako.jobscrawler.application.place.TownFileService;
+import io.github.akolpako.jobscrawler.application.place.UserCountries;
 import io.github.akolpako.jobscrawler.application.port.in.place.RecognizeSpellingsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
@@ -53,6 +54,11 @@ class PlaceUseCaseConfiguration {
         return new PlaceStores(places, vacancies, sources);
     }
 
+    @Bean
+    UserCountries userCountries(PlaceRepository places, SourceConfigRepository sources, SourceCountries ofSites) {
+        return new UserCountries(places, sources, ofSites);
+    }
+
     /** Downloads run on Spring Boot's application task executor. */
     @Bean
     TownDownloads townDownloads(
@@ -63,8 +69,12 @@ class PlaceUseCaseConfiguration {
 
     @Bean
     TownFileService townFileService(
-            PlaceRepository places, TownRepository towns, TownFileSource source, TownDownloads downloads, Clock clock) {
-        return new TownFileService(places, towns, source, downloads::run, clock);
+            UserCountries userCountries,
+            TownRepository towns,
+            TownFileSource source,
+            TownDownloads downloads,
+            Clock clock) {
+        return new TownFileService(userCountries, towns, source, downloads::run, clock);
     }
 
     @Bean

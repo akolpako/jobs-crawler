@@ -37,7 +37,8 @@ import org.slf4j.LoggerFactory;
  * missing, never a second one beside the region. A new place like a stored one of its kind in its country is made,
  * marked as possibly the same unless the directory knows them as {@linkplain LikelyDuplicates different towns}; the
  * user merges them. A city new in a region of its name takes over the region's spellings: the region and the city of
- * its name are one place. The first new place of a country starts the download of its towns.
+ * its name are one place. A new place in a country asks for
+ * the download of its towns, as far as {@link TownFileService} takes it from who makes the place.
  */
 final class PlacePaths {
 
@@ -66,7 +67,7 @@ final class PlacePaths {
         Walk walk = start(by);
         List<String> ids =
                 paths.stream().map(path -> placeOf(path, walk)).distinct().toList();
-        walk.countries().forEach(towns::requestIfDue);
+        towns.placesStored(walk.countries(), by);
         return ids;
     }
 
@@ -84,7 +85,7 @@ final class PlacePaths {
                 log.info("The path of spelling {} does not fit the stored places: {}", key, e.getMessage());
             }
         });
-        walk.countries().forEach(towns::requestIfDue);
+        towns.placesStored(walk.countries(), by);
         return ids;
     }
 

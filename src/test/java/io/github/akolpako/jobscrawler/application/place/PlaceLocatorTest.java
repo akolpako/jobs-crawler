@@ -60,7 +60,11 @@ class PlaceLocatorTest {
 
     private static TownFileService neverEndingDownloads(PlaceRepository places, MutableClock clock) {
         return new TownFileService(
-                places, new FakeTownRepository(), new FakeTownFileSource(), new QueuedExecutor(), clock);
+                new UserCountries(places, new FakeSourceConfigRepository(), new SourceCountries(Map.of())),
+                new FakeTownRepository(),
+                new FakeTownFileSource(),
+                new QueuedExecutor(),
+                clock);
     }
 
     @Test

@@ -7,7 +7,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 public interface TownFilesUseCase {
 
     /**
-     * Downloads the file of a country's towns again, on the user's word.
+     * Downloads the file of a country's towns, the first one or again, on the user's word.
      *
      * @throws UnknownPlaceException       when no place has {@code placeId}
      * @throws InvalidValueException       when the place is not a country
@@ -15,9 +15,9 @@ public interface TownFilesUseCase {
      */
     void download(String placeId);
 
-    /**
-     * Downloads the files of the stored countries that have none (stored before the server knew towns) or an
-     * outdated one.
-     */
+    /** Downloads the files of the user's stored countries that have none or an outdated one. */
     void requestMissing();
+
+    /** Downloads the files of the user's stored countries that have none. */
+    void requestAbsent();
 }

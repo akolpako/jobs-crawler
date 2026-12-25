@@ -33,7 +33,7 @@ A file `src/main/resources/countries/<CC>.json`, named after the ISO 3166 code o
 
 The file is read once, at start. A broken one stops the server with an error that names the file: an unknown field, a missing one, a code that is not the file's, a word repeated in a list.
 
-The places of a country need no file. The regions of every country come from Unicode CLDR, with their names in English, German and French (and in Spanish for Spain, in Russian for Russia), and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it.
+The places of a country need no file. The regions of every country come from Unicode CLDR, with their names in English, German and French (and in Spanish for Spain, in Russian for Russia), and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it; a vacancy abroad does not download them ([Places data](configuration.md#places-data)).
 
 With several countries chosen, their presets are merged: the words and suffixes of all of them are offered, and a site of the whole world searches in each country.
 

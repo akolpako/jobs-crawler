@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownFileSource;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingTownRepository;
@@ -11,30 +12,51 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.fake.UnreachableTownFileSource;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
+import io.github.akolpako.jobscrawler.application.port.out.place.TownFileSource;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
+import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class TownFileServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-24T08:00:00Z");
+    private static final SourceCountries OF_SITES = new SourceCountries(Map.of("jobsch", Set.of("CH", "DE")));
 
     private final FakePlaceRepository places = new FakePlaceRepository();
     private final FakeTownRepository towns = new FakeTownRepository();
+    private final FakeSourceConfigRepository sources = new FakeSourceConfigRepository();
     private final QueuedExecutor executor = new QueuedExecutor();
     private final MutableClock clock = new MutableClock(NOW);
-    private final TownFileService service =
-            new TownFileService(places, towns, new FakeTownFileSource(), executor, clock);
+    private final TownFileService service = over(new FakeTownFileSource());
+
+    private TownFileService over(TownFileSource source) {
+        return over(towns, source);
+    }
+
+    private TownFileService over(TownRepository stored, TownFileSource source) {
+        return new TownFileService(new UserCountries(places, sources, OF_SITES), stored, source, executor, clock);
+    }
+
+    @BeforeEach
+    void searchInSwitzerlandAndGermany() {
+        sources.save(SourceConfigFixture.create().withId("jobsch").build());
+    }
 
     private Place switzerland() {
         return places.insert(PlaceFixture.country().unsaved().build());
@@ -197,10 +219,92 @@ class TownFileServiceTest {
         assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW.plus(TownFile.LEASE), 13200, false));
     }
 
+    @Test
+    void requestAbsent_outdatedFile_isLeft() {
+        switzerland();
+        outdatedFile("CH");
+
+        service.requestAbsent();
+        executor.runAll();
+
+        assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW, 1, true));
+    }
+
+    @Test
+    void requestAbsent_userCountryWithoutAFile_isDownloaded() {
+        switzerland();
+
+        service.requestAbsent();
+        executor.runAll();
+
+        assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW, 13200, false));
+    }
+
+    @Nested
+    class Abroad {
+
+        @Test
+        void requestMissing_countryWithoutAFile_isNotDownloaded() {
+            spain();
+
+            service.requestMissing();
+
+            assertThat(towns.findFiles()).isEmpty();
+        }
+
+        @Test
+        void requestMissing_countryThatBecameTheUsers_isDownloaded() {
+            Place spain = spain();
+            service.requestMissing();
+            sources.replace(SourceConfigFixture.create()
+                    .withId("jobsch")
+                    .withLocations(new SourceLocation("Spain", spain.id()))
+                    .build());
+
+            service.requestMissing();
+            executor.runAll();
+
+            assertThat(stateOf("ES")).isEqualTo(new TownFile.State.Ready(NOW, 1482, false));
+        }
+
+        @Test
+        void requestMissing_outdatedFile_keepsItsTowns() {
+            spain();
+            outdatedFile("ES");
+
+            service.requestMissing();
+            executor.runAll();
+
+            assertThat(stateOf("ES")).isEqualTo(new TownFile.State.Ready(NOW, 1, true));
+            assertThat(towns.countTownsStartingWith(Set.of("ES"), "berlin")).isEqualTo(1);
+        }
+
+        @Test
+        void placesStored_byTheServer_leavesAnOldFile() {
+            towns.ready("ES", NOW);
+            clock.advance(TownFile.REFRESH_AFTER);
+
+            service.placesStored(Set.of("ES"), Actor.SYSTEM);
+            executor.runAll();
+
+            assertThat(stateOf("ES")).isEqualTo(new TownFile.State.Ready(NOW, 0, false));
+        }
+
+        @Test
+        void download_outdatedFile_isDownloadedAgain() {
+            Place spain = spain();
+            outdatedFile("ES");
+
+            service.download(spain.id());
+            executor.runAll();
+
+            assertThat(stateOf("ES")).isEqualTo(new TownFile.State.Ready(NOW, 1482, false));
+        }
+    }
+
     private void serverStopsWhileReplacing() {
         outdatedFile("CH");
-        new TownFileService(places, new StopsAfterDeleting(towns), new FakeTownFileSource(), executor, clock)
-                .requestMissing();
+        over(new StopsAfterDeleting(towns), new FakeTownFileSource()).requestMissing();
         assertThatThrownBy(executor::runAll).isInstanceOf(ServerStopped.class);
         clock.advance(TownFile.LEASE);
     }
@@ -210,7 +314,7 @@ class TownFileServiceTest {
         Place country = switzerland();
         serverStopsWhileReplacing();
 
-        new TownFileService(places, towns, new UnreachableTownFileSource(), executor, clock).download(country.id());
+        over(new UnreachableTownFileSource()).download(country.id());
         executor.runAll();
 
         assertThat(stateOf("CH"))
@@ -223,7 +327,7 @@ class TownFileServiceTest {
         outdatedFile("CH");
         service.requestMissing();
         clock.advance(TownFile.LEASE);
-        new TownFileService(places, towns, new UnreachableTownFileSource(), executor, clock).download(country.id());
+        over(new UnreachableTownFileSource()).download(country.id());
 
         executor.runAll();
 

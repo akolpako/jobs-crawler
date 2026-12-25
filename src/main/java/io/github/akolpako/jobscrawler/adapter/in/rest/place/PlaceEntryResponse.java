@@ -10,7 +10,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param spellings the spellings resolved to it
  * @param heldBy    what keeps it from being deleted; for a city with the name of its region, what keeps the two
- * @param towns     where the file of a country's towns stands; {@code null} for any other place
+ * @param towns     where the file of a country's towns stands; {@code null} for a country without a file and for any
+ *                  other place
  */
 record PlaceEntryResponse(
         PlaceResponse place,

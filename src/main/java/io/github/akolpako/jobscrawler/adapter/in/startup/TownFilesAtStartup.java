@@ -7,8 +7,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Starts the download of the towns of each stored country that has no file of them yet (one stored before the
- * server knew towns) or an outdated one. The downloads run in the background; on several instances one of them takes each.
+ * Starts the download of the towns of each of the user's stored countries that has no file of them yet or an outdated
+ * one. The downloads run in the background; on several instances one of them takes each.
  */
 @Component
 @Order(PresetLoader.ORDER + 3)

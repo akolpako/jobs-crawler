@@ -379,13 +379,14 @@ export class EvaluationRunsView {
     return run ? runFacts(this.t(), run) : [];
   });
 
-  /** The runs and the stage come together, so nothing moves when they answer. */
+  /** The runs, the stage and the names of the models come together, so nothing moves when they answer. */
   protected readonly ready = shownOnce(
     () =>
       !this.pipeline.loading() &&
       [this.filter, this.rating, this.builtIns].every(
         (list) => list.hasValue() || list.error() !== undefined,
-      ),
+      ) &&
+      (this.modelOptions.hasValue() || this.modelOptions.error() !== undefined),
   );
 
   protected reload(): void {

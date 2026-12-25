@@ -1591,6 +1591,36 @@ describe('EvaluatePage', () => {
     http.expectNone('/api/runs?stage=evaluate&page=0');
   });
 
+  async function openRunsBeforeTheOptions(): Promise<void> {
+    await open('/evaluate?view=runs', false);
+    await answer('/api/pipeline', PIPELINE);
+    await answer('/api/runs?stage=filter&page=0', page([]));
+    await answer('/api/runs?stage=rating&page=0', page([]));
+    await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
+    TestBed.tick();
+  }
+
+  it('draws the runs only once the names of the models have answered', async () => {
+    await openRunsBeforeTheOptions();
+    expect(element.querySelector('[pane]')?.textContent?.trim()).toBe('');
+
+    await answer('/api/model/options', OPTIONS);
+    await render();
+
+    expect(element.querySelector('[pane] .models')).not.toBeNull();
+  });
+
+  it('draws the runs with the ids of the models when their names cannot be read', async () => {
+    await openRunsBeforeTheOptions();
+
+    http.expectOne('/api/model/options').flush(null, { status: 503, statusText: 'Unavailable' });
+    TestBed.tick();
+    await answerJournal(NO_JOURNAL);
+    await render();
+
+    expect(element.querySelector('[pane] .models')?.textContent).toContain('claude-haiku-5-5');
+  });
+
   it('reads the built-in runs again only when the pipeline shows a change of the built-in evaluation', async () => {
     await openRuns([], [builtInRunOf()]);
     const store = TestBed.inject(PipelineStore);

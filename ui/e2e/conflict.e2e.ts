@@ -23,9 +23,9 @@ interface Titles {
   titleRules: { pass: string[]; fail: string[] };
 }
 
-interface Models {
-  tier: string;
-  briefs: boolean;
+interface Plan {
+  limits: { costUsd: number; vacanciesPerStage: number };
+  tasks: { task: string; choice: string; tier: string | null }[];
 }
 
 interface Company {
@@ -225,33 +225,34 @@ for (const [width, height] of [
     test.use({ viewport: { width, height }, colorScheme: width < 900 ? 'dark' : 'light' });
 
     test('AI shows the refusal in view and keeps the choice', async ({ page, request }) => {
-      await savedElsewhere<Models>(request, '/api/model/settings', (models) => models);
+      const key = { key: 'sk-ant-e2e-invented-0000-Xq7d' };
+      expect((await request.put(`${SERVER}/api/model/key`, { data: key })).ok()).toBe(true);
+      const economy = page.getByRole('button', { name: 'Economy', exact: true });
       await page.goto('/settings/ai');
-      await page.getByRole('radio', { name: /^Economy/ }).check();
-      await savedElsewhere<Models>(request, '/api/model/settings', (models) => ({
-        ...models,
-        briefs: false,
+      await economy.click();
+      await savedElsewhere<Plan>(request, '/api/model/plan', (plan) => ({
+        ...plan,
+        limits: { ...plan.limits, vacanciesPerStage: 55 },
       }));
 
       await press(page.getByRole('button', { name: 'Save', exact: true }));
       const line = await expectRefusal(page, 'AI settings changed since they were read');
-      await expect(page.getByRole('radio', { name: /^Economy/ })).toBeChecked();
+      await expect(economy).toHaveAttribute('aria-pressed', 'true');
       await expectAccessible(page, 'app-ai-page');
 
       await press(reload(line));
       await expect(page.getByText(/^The stored version is loaded with your/)).toBeFocused();
       await expect(page.getByText(/^The stored version is loaded with your/)).toBeInViewport();
-      await expect(page.getByRole('switch', { name: /^Company briefs/ })).not.toBeChecked();
+      await expect(page.getByLabel('Up to … vacancies a step')).toHaveValue('55');
 
       await press(page.getByRole('button', { name: 'Save', exact: true }));
       await expect(page.getByText('Saved.', { exact: true })).toBeFocused();
       await expect(page.getByText('Saved.', { exact: true })).toBeInViewport();
-      expect(await stored<Models>(request, '/api/model/settings')).toMatchObject({
-        tier: 'economy',
-        briefs: false,
-      });
+      const saved = await stored<Plan>(request, '/api/model/plan');
+      expect(saved.limits.vacanciesPerStage).toBe(55);
+      expect(saved.tasks.map((task) => task.tier)).toEqual(Array(8).fill('economy'));
 
-      await page.getByRole('radio', { name: /^Better/ }).check();
+      await page.getByRole('button', { name: 'Better', exact: true }).click();
       await press(page.getByRole('button', { name: 'Discard' }));
       await expect(page.getByRole('heading', { name: 'AI', exact: true })).toBeFocused();
     });

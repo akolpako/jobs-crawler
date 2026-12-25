@@ -19,7 +19,7 @@ const PARTS = [
   ['schedule', 'app-schedule-page input[role=switch]'],
   ['places', 'app-place-list'],
   ['export', 'app-export-page h4'],
-  ['ai', 'app-ai-page .tier'],
+  ['ai', 'app-ai-page app-task-row'],
   ['language', 'app-language-page input[type=radio]'],
 ] as const;
 
@@ -101,7 +101,7 @@ test.describe('Settings on a phone', () => {
   for (const language of ['en', 'ru', 'de'] as const) {
     test(`keeps the mark of the default tier in one line in ${language}`, async ({ page }) => {
       await speaking(page, language);
-      await openPart(page, 'ai', 'app-ai-page .tier');
+      await openPart(page, 'ai', 'app-ai-page app-task-row');
       await expect(page.locator('html')).toHaveAttribute('lang', language);
 
       const mark = page.locator('app-ai-page .tname .pill');

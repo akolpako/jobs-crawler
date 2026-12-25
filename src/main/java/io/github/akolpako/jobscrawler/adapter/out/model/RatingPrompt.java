@@ -26,6 +26,15 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class RatingPrompt {
 
+    /**
+     * Follows the guide for a model that thinks only to rate: thinking about "plainly" and "in doubt", it took a fact
+     * told in other words than the rule's for a doubt and rated the vacancy.
+     */
+    static final String PLAIN_BREACH = "On the hard rules: a fact the text states that amounts to what a rule's `fail` "
+            + "describes is a plain breach, also when the text tells it in other words, in another language or in "
+            + "passing (an engagement with a stated end is a temporary one, whatever it is called). It is a doubt only "
+            + "when the text leaves the fact itself open, not when its words differ from the rule's.";
+
     private RatingPrompt() {}
 
     static String criteria(RatingCall call, JsonMapper json) {

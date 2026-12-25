@@ -116,9 +116,7 @@ class ModelEvaluation implements EvaluationModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
-                                List.of(
-                                        new SystemBlock(call.guide(), false),
-                                        new SystemBlock(RatingPrompt.criteria(call, json), true)),
+                                ratingSystem(call),
                                 turns(RatingPrompt.batch(call, json), call.corrections()),
                                 new ReplyTool(
                                         SUBMIT_RATING,
@@ -152,6 +150,14 @@ class ModelEvaluation implements EvaluationModel {
         } catch (JacksonException e) {
             return malformedRating(notInSchema(SUBMIT_RATING, e), reply, answer);
         }
+    }
+
+    private List<SystemBlock> ratingSystem(RatingCall call) {
+        SystemBlock guide = new SystemBlock(call.guide(), false);
+        SystemBlock criteria = new SystemBlock(RatingPrompt.criteria(call, json), true);
+        return call.target().thinksOnlyToRate()
+                ? List.of(guide, new SystemBlock(RatingPrompt.PLAIN_BREACH, false), criteria)
+                : List.of(guide, criteria);
     }
 
     /**

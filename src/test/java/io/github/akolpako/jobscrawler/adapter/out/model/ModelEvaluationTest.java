@@ -786,6 +786,39 @@ class ModelEvaluationTest {
             assertThat(request.maxTokens()).isEqualTo(maxTokens);
         }
 
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "claude-haiku-4-5-20251001",
+                    "claude-sonnet-5-5",
+                    "claude-sonnet-5",
+                    "claude-opus-5-5",
+                    "claude-opus-5"
+                })
+        void rate_otherModelOfTiers_isInstructedByGuideAndCriteriaAlone(String model) {
+            RatingCall call = ratingBy(targetOfTable(model));
+
+            evaluation.rate(call);
+
+            assertThat(client.request().system())
+                    .containsExactly(
+                            new SystemBlock(call.guide(), false),
+                            new SystemBlock(RatingPrompt.criteria(call, JSON), true));
+        }
+
+        @Test
+        void rate_economyModel_isToldWhatPlainBreachIsAfterTheGuide() {
+            RatingCall call = ratingBy(targetOfTable(ModelTableFixture.HAIKU));
+
+            evaluation.rate(call);
+
+            assertThat(client.request().system())
+                    .containsExactly(
+                            new SystemBlock(call.guide(), false),
+                            new SystemBlock(RatingPrompt.PLAIN_BREACH, false),
+                            new SystemBlock(RatingPrompt.criteria(call, JSON), true));
+        }
+
         @Test
         void rate_modelThatThinksOnlyToRate_changesNothingElseInTheRequest() {
             evaluation.rate(ratingBy(new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, false)));
@@ -795,7 +828,7 @@ class ModelEvaluationTest {
 
             assertThat(client.request())
                     .usingRecursiveComparison()
-                    .ignoringFields("maxTokens")
+                    .ignoringFields("maxTokens", "system")
                     .isEqualTo(thinkingEverywhere);
         }
 

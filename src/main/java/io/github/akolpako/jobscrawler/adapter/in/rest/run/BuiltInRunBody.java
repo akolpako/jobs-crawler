@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.run;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelMode;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -18,7 +17,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * What only a run of the built-in evaluation has.
  *
- * @param tier          the tier the models were chosen by; {@code null} when the user chose them by hand
+ * @param mode          {@code auto} when one preset gave every task its model
+ * @param tier          the preset of every task; {@code null} when the tasks do not share one
  * @param tasks         what each task works with, in the order the run settled it; empty until the run chose its models,
  *                      and for a run that found none
  * @param small         the model of the task {@code hard_rules}; {@code null} until the run chose it, and for a run that
@@ -71,13 +71,13 @@ record BuiltInRunBody(
         @KeysOf(StopReason.class) @Nullable String stopReason) {
 
     static BuiltInRunBody from(BuiltInEvaluation evaluation) {
-        ModelChoice choice = evaluation.choice();
+        ModelTier tier = evaluation.tier();
         RunTask.Chosen small = evaluation.findModel(AiTask.HARD_RULES).orElse(null);
         RunTask.Chosen large = evaluation.findModel(AiTask.RATING).orElse(null);
         return new BuiltInRunBody(
                 ApiKeys.of(evaluation.provider()),
-                ApiKeys.of(choice.mode()),
-                choice instanceof ModelChoice.Auto auto ? ApiKeys.of(auto.tier()) : null,
+                ApiKeys.of(tier == null ? ModelMode.MANUAL : ModelMode.AUTO),
+                ApiKeys.ofNullable(tier),
                 evaluation.tasks().stream().map(RunTaskBody::from).toList(),
                 small == null ? null : small.model().model(),
                 large == null ? null : large.model().model(),

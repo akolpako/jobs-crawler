@@ -1,0 +1,11 @@
+{
+  "vacancies": 100,
+  "rated": 90,
+  "briefs": 46,
+  "laterBriefs": 15,
+  "translated": 80,
+  "filter": {"input": 1000, "output": 200, "searches": 0},
+  "rating": {"input": 6000, "output": 1000, "searches": 0},
+  "brief": {"input": 30000, "output": 2500, "searches": 3},
+  "translation": {"input": 2000, "output": 1500, "searches": 0}
+}

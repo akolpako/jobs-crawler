@@ -1,9 +1,9 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * What only a run of the built-in evaluation has: how its models were to be chosen and which each task got, its
  * limits, what it used and how far it got.
  *
- * @param choice the choice of the AI settings at the start
+ * @param tier     the tier every task was on at the start; {@code null} when the user chose for some of them
  * @param tasks    what each task works with, in the order it was settled; empty until the run chose its models, and
  *     for a run that found none
  * @param usage    by model, in the order of first use
@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record BuiltInEvaluation(
         ProviderKind provider,
-        ModelChoice choice,
+        @Nullable ModelTier tier,
         ModelLimits limits,
         List<RunTask> tasks,
         List<ModelUsage> usage,
@@ -36,7 +36,6 @@ public record BuiltInEvaluation(
 
     public BuiltInEvaluation {
         Objects.requireNonNull(provider, "provider");
-        Objects.requireNonNull(choice, "choice");
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(progress, "progress");
         tasks = List.copyOf(tasks);
@@ -45,10 +44,10 @@ public record BuiltInEvaluation(
         refused = List.copyOf(refused);
     }
 
-    static BuiltInEvaluation started(ProviderKind provider, ModelChoice choice, ModelLimits limits) {
+    static BuiltInEvaluation started(ProviderKind provider, @Nullable ModelTier tier, ModelLimits limits) {
         return new BuiltInEvaluation(
                 provider,
-                choice,
+                tier,
                 limits,
                 List.of(),
                 List.of(),
@@ -89,32 +88,32 @@ public record BuiltInEvaluation(
             }
             changed.add(task);
         }
-        return new BuiltInEvaluation(provider, choice, limits, changed, usage, counters, refused, progress);
+        return new BuiltInEvaluation(provider, tier, limits, changed, usage, counters, refused, progress);
     }
 
     BuiltInEvaluation used(ModelRef model, TokenUsage tokens, @Nullable BigDecimal cost) {
         List<ModelUsage> changed = ModelUsage.add(usage, model, tokens, cost);
-        return new BuiltInEvaluation(provider, choice, limits, tasks, changed, counters, refused, progress);
+        return new BuiltInEvaluation(provider, tier, limits, tasks, changed, counters, refused, progress);
     }
 
     BuiltInEvaluation counted(BuiltInCounters more) {
-        return new BuiltInEvaluation(provider, choice, limits, tasks, usage, counters.plus(more), refused, progress);
+        return new BuiltInEvaluation(provider, tier, limits, tasks, usage, counters.plus(more), refused, progress);
     }
 
     BuiltInEvaluation refused(RefusedVacancy vacancy) {
         List<RefusedVacancy> changed = new ArrayList<>(refused);
         changed.add(Objects.requireNonNull(vacancy, "vacancy"));
-        return new BuiltInEvaluation(provider, choice, limits, tasks, usage, counters, changed, progress);
+        return new BuiltInEvaluation(provider, tier, limits, tasks, usage, counters, changed, progress);
     }
 
     BuiltInEvaluation stopping() {
         return new BuiltInEvaluation(
-                provider, choice, limits, tasks, usage, counters, refused, new Progress.Running(true));
+                provider, tier, limits, tasks, usage, counters, refused, new Progress.Running(true));
     }
 
     BuiltInEvaluation ended(StopReason reason) {
         return new BuiltInEvaluation(
-                provider, choice, limits, tasks, usage, counters, refused, new Progress.Ended(reason));
+                provider, tier, limits, tasks, usage, counters, refused, new Progress.Ended(reason));
     }
 
     /** Whether the run still goes, and whether the user asked it to stop, or why it ended. */

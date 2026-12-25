@@ -279,6 +279,11 @@ public class MongoLegacyDocuments implements LegacyDocuments {
         return dropped;
     }
 
+    @Override
+    public int giveTasksTheirModels() {
+        return new LegacyModelSettings(mongo).giveTasksTheirModels();
+    }
+
     private List<Document> placesWithoutValue() {
         return mongo.find(query(where(NAME_KEY).in(KEYS_WITHOUT_VALUE)), Document.class, PlaceDocument.COLLECTION);
     }

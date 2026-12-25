@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,7 +39,9 @@ class CvFitController {
         try {
             Optional<CvFitView> stored = advice.fit(id);
             return CvFitBody.from(
-                    checks.fit(id), stored, advice.availability(cvs.cv().orElse(null)));
+                    checks.fit(id),
+                    stored,
+                    advice.availability(AiTask.CV_FIT, cvs.cv().orElse(null)));
         } catch (UnknownVacancyException e) {
             throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }

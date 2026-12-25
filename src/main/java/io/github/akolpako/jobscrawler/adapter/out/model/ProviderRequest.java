@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -13,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record ProviderRequest(
         String model,
+        @Nullable Effort effort,
         List<SystemBlock> system,
         List<ProviderTurn> turns,
         ReplyTool tool,
@@ -35,6 +37,6 @@ public record ProviderRequest(
     }
 
     public ProviderRequest withCancel(CallCancel cancel) {
-        return new ProviderRequest(model, system, turns, tool, webSearches, maxTokens, cancel);
+        return new ProviderRequest(model, effort, system, turns, tool, webSearches, maxTokens, cancel);
     }
 }

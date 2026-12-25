@@ -105,13 +105,14 @@ class ModelCvAdvice implements CvAdviceModel {
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
+                                target.effort(),
                                 List.of(
                                         new SystemBlock(guide, false),
                                         new SystemBlock(CvAdvicePrompt.cv(cvText), true)),
                                 turns,
                                 tool,
                                 null,
-                                MAX_TOKENS,
+                                AnswerLimit.tokens(MAX_TOKENS, target.effort()),
                                 target.cancel()));
     }
 }

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.port.out.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param attempt    the number of the call on its batch, from 1
  * @param at         when the call was made
+ * @param effort     {@code null} when the server knows no levels of the model, and in calls written before it was kept
  * @param costUsd    {@code null} when the model has no price
  * @param stopReason as the provider gave it; {@code null} when the call brought no answer or the provider gave none
  * @param failure    why the call brought no answer; {@code null} when it brought one
@@ -33,6 +35,7 @@ public record ModelCall(
         Duration duration,
         ProviderKind provider,
         String model,
+        @Nullable Effort effort,
         TokenUsage usage,
         @Nullable BigDecimal costUsd,
         @Nullable String stopReason,

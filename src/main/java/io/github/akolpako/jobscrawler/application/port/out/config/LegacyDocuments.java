@@ -82,4 +82,14 @@ public interface LegacyDocuments {
      * towns stay until the next download of the file succeeds.
      */
     int outdateRussianTowns();
+
+    /**
+     * Gives each AI task the model it had by the tier or the pair of models an older server stored, with the level of
+     * effort that model used without being told one. A key stored without settings gets those the older server worked
+     * by. A key a server of this step saved is left alone: the step also runs again on a live database, after an
+     * import.
+     *
+     * @return how many documents were changed or added
+     */
+    int giveTasksTheirModels();
 }

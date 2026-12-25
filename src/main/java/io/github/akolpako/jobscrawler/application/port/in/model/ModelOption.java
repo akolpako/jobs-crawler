@@ -1,0 +1,36 @@
+package io.github.akolpako.jobscrawler.application.port.in.model;
+
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One model to choose.
+ *
+ * @param efforts       the levels it can work at; empty when it has none or none are known
+ * @param defaultEffort the level it works at when a request names none; {@code null} when that is not known
+ * @param webSearch     {@code null} when the provider does not say
+ * @param priced        whether the server knows its price
+ * @param costs         dollars of a typical run by task; without the tasks no typical run was measured for, and empty
+ *                      without a price
+ */
+public record ModelOption(
+        String id,
+        String name,
+        List<Effort> efforts,
+        @Nullable Effort defaultEffort,
+        @Nullable Boolean webSearch,
+        boolean priced,
+        Map<AiTask, BigDecimal> costs) {
+
+    public ModelOption {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(name, "name");
+        efforts = List.copyOf(efforts);
+        costs = Map.copyOf(costs);
+    }
+}

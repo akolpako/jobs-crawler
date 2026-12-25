@@ -1,7 +1,9 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.LongPrompt;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
@@ -39,8 +41,11 @@ public class ModelTableResources implements ModelTables {
     private final Map<ProviderKind, ModelTable> tables;
 
     public ModelTableResources(JsonMapper json) {
+        CostProfile profile = read(json, "profile", CostProfile.class)
+                .orElseThrow(() -> new IllegalStateException("No model/profile.json"));
         this.tables = Arrays.stream(ProviderKind.values())
-                .map(provider -> read(json, provider))
+                .map(provider ->
+                        read(json, provider.key(), TableFile.class).map(file -> file.toDomain(provider, profile)))
                 .flatMap(Optional::stream)
                 .collect(Collectors.toUnmodifiableMap(ModelTable::provider, Function.identity()));
     }
@@ -55,16 +60,26 @@ public class ModelTableResources implements ModelTables {
         return tables.keySet();
     }
 
-    private static Optional<ModelTable> read(JsonMapper json, ProviderKind provider) {
-        ClassPathResource resource = new ClassPathResource("model/" + provider.key() + ".json");
+    private static <T> Optional<T> read(JsonMapper json, String name, Class<T> type) {
+        ClassPathResource resource = new ClassPathResource("model/" + name + ".json");
         if (!resource.exists()) {
             return Optional.empty();
         }
         try (InputStream in = resource.getInputStream()) {
-            return Optional.of(json.readValue(in, TableFile.class).toDomain(provider));
+            return Optional.of(json.readValue(in, type));
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read the table of " + provider.key(), e);
+            throw new UncheckedIOException("Cannot read model/" + name + ".json", e);
         }
+    }
+
+    private static TierModels tierModels(Map<String, List<String>> byTask) {
+        Map<AiTask, List<String>> tasks = new EnumMap<>(AiTask.class);
+        byTask.forEach((task, ids) -> tasks.put(AiTask.valueOf(task.toUpperCase(Locale.ROOT)), ids));
+        return new TierModels(tasks);
+    }
+
+    private static Effort effort(String level) {
+        return Effort.valueOf(level.toUpperCase(Locale.ROOT));
     }
 
     private record TableFile(
@@ -73,17 +88,16 @@ public class ModelTableResources implements ModelTables {
             URI pricesUrl,
             BigDecimal webSearchPer1000,
             List<ModelEntry> models,
-            Map<String, TierEntry> tiers,
-            Map<String, String> ignored,
-            CostProfile profile) {
+            Map<String, Map<String, List<String>>> tiers,
+            Map<String, String> ignored) {
 
-        ModelTable toDomain(ProviderKind expected) {
+        ModelTable toDomain(ProviderKind expected, CostProfile profile) {
             if (!expected.key().equals(provider)) {
                 throw new IllegalStateException("The table of " + expected.key() + " names " + provider);
             }
             Map<ModelTier, TierModels> byTier = new EnumMap<>(ModelTier.class);
-            tiers.forEach((tier, entry) -> byTier.put(
-                    ModelTier.valueOf(tier.toUpperCase(Locale.ROOT)), new TierModels(entry.small(), entry.large())));
+            tiers.forEach(
+                    (tier, entry) -> byTier.put(ModelTier.valueOf(tier.toUpperCase(Locale.ROOT)), tierModels(entry)));
             return new ModelTable(
                     expected,
                     pricesAsOf,
@@ -104,14 +118,24 @@ public class ModelTableResources implements ModelTables {
             TokenPrice price,
             @Nullable LongPrompt longPrompt,
             boolean forcedToolChoice,
-            @Nullable Boolean ratingForcedToolChoice) {
+            @Nullable Boolean ratingForcedToolChoice,
+            @Nullable List<String> efforts,
+            @Nullable String defaultEffort) {
 
         KnownModel toDomain() {
             Boolean rating = ratingForcedToolChoice;
             return new KnownModel(
-                    id, name, line, price, longPrompt, forcedToolChoice, rating == null ? forcedToolChoice : rating);
+                    id,
+                    name,
+                    line,
+                    price,
+                    longPrompt,
+                    forcedToolChoice,
+                    rating == null ? forcedToolChoice : rating,
+                    efforts == null
+                            ? List.of()
+                            : efforts.stream().map(ModelTableResources::effort).toList(),
+                    defaultEffort == null ? null : effort(defaultEffort));
         }
     }
-
-    private record TierEntry(List<String> small, List<String> large) {}
 }

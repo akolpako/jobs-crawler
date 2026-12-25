@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
@@ -12,11 +13,14 @@ import org.jspecify.annotations.Nullable;
  * the check ended.
  *
  * @param model    {@code null} until the check chose it, and when it ended without one
+ * @param effort   {@code null} without a model, when the server knows no levels of it, and in records written before
+ *                 runs kept it
  * @param usage    by model, in the order of first use
  * @param outcome  {@code null} while the check goes, and when the run ended during it
  */
 public record CardCheckRun(
         @Nullable ModelRef model,
+        @Nullable Effort effort,
         List<ModelUsage> usage,
         CardCheckCounters counters,
         @Nullable CardCheckOutcome outcome) {
@@ -27,7 +31,7 @@ public record CardCheckRun(
     }
 
     static CardCheckRun started() {
-        return new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, null);
+        return new CardCheckRun(null, null, List.of(), CardCheckCounters.ZERO, null);
     }
 
     /** The cost of every call together; {@code null} when the price of a model used is unknown. */
@@ -36,27 +40,27 @@ public record CardCheckRun(
     }
 
     /** @throws IllegalStateException when the check is over, or its model is chosen already */
-    CardCheckRun withModel(ModelRef chosen) {
+    CardCheckRun withModel(ModelRef chosen, @Nullable Effort level) {
         requireGoing();
         if (model != null) {
             throw new IllegalStateException("The model of a card check is chosen once");
         }
-        return new CardCheckRun(Objects.requireNonNull(chosen, "model"), usage, counters, null);
+        return new CardCheckRun(Objects.requireNonNull(chosen, "model"), level, usage, counters, null);
     }
 
     CardCheckRun used(ModelRef used, TokenUsage tokens, @Nullable BigDecimal cost) {
         requireGoing();
-        return new CardCheckRun(model, ModelUsage.add(usage, used, tokens, cost), counters, null);
+        return new CardCheckRun(model, effort, ModelUsage.add(usage, used, tokens, cost), counters, null);
     }
 
     CardCheckRun counted(CardCheckCounters more) {
         requireGoing();
-        return new CardCheckRun(model, usage, counters.plus(more), null);
+        return new CardCheckRun(model, effort, usage, counters.plus(more), null);
     }
 
     CardCheckRun ended(CardCheckOutcome how) {
         requireGoing();
-        return new CardCheckRun(model, usage, counters, Objects.requireNonNull(how, "outcome"));
+        return new CardCheckRun(model, effort, usage, counters, Objects.requireNonNull(how, "outcome"));
     }
 
     private void requireGoing() {

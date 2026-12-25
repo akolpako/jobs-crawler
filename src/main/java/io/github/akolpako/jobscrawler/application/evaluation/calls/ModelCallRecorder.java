@@ -30,7 +30,8 @@ public final class ModelCallRecorder {
 
     /** The calls on one batch; the provider and the model are taken from the target, its key is not. */
     public BatchCalls batch(EvaluationStage stage, String batchId, ModelTarget target) {
-        return new BatchCalls(this, new CallOrigin(runId, stage, batchId, target.provider(), target.model()));
+        return new BatchCalls(
+                this, new CallOrigin(runId, stage, batchId, target.provider(), target.model(), target.effort()));
     }
 
     Instant now() {

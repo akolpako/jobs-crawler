@@ -23,6 +23,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param checkOutcome {@code null} until the server asks the provider about the key
  * @param modelsAt     when the provider last accepted the key; {@code null} before that and after it refused it
  * @param models       what the provider offered the key then; {@code null} with {@code modelsAt}
+ * @param shape        {@link #SHAPE}; absent in documents of older servers
  * @param version      set by the repository, not by Spring: an insert of Spring would start it at 0 again
  */
 @Document(ModelKeyDocument.COLLECTION)
@@ -35,7 +36,11 @@ public record ModelKeyDocument(
         @Nullable String checkOutcome,
         @Nullable Instant modelsAt,
         @Nullable List<OfferedModelDocument> models,
+        @Nullable Integer shape,
         long version) {
+
+    /** A key stored next to the choice of models per task: no step gives such a key a plan its user did not save. */
+    public static final int SHAPE = 2;
 
     public static final String COLLECTION = "model_keys";
 
@@ -59,6 +64,7 @@ public record ModelKeyDocument(
                         : offered.models().stream()
                                 .map(OfferedModelDocument::from)
                                 .toList(),
+                SHAPE,
                 version);
     }
 

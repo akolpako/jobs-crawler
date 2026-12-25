@@ -61,7 +61,7 @@ public class ModelChoicesService implements ModelChoicesQuery {
                 table.pricesAsOf(),
                 table.profile(),
                 Arrays.stream(ModelTier.values())
-                        .map(tier -> tasks.tier(tier, provider, lists))
+                        .map(tier -> tasks.tier(tier, lists))
                         .toList(),
                 models(table, offered));
     }

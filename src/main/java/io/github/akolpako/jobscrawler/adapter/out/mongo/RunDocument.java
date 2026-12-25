@@ -2,8 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument.LimitsDocument;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
-import io.github.akolpako.jobscrawler.domain.model.ModelMode;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -258,6 +257,7 @@ public record RunDocument(
     record CardCheckDocument(
             @Nullable String provider,
             @Nullable String model,
+            @Nullable String effort,
             List<UsageDocument> usage,
             int judged,
             int rejected,
@@ -271,6 +271,7 @@ public record RunDocument(
             return new CardCheckDocument(
                     model == null ? null : Keys.of(model.provider()),
                     model == null ? null : model.model(),
+                    Keys.ofNullable(check.effort()),
                     check.usage().stream().map(UsageDocument::from).toList(),
                     counters.judged(),
                     counters.rejected(),
@@ -283,6 +284,7 @@ public record RunDocument(
             String asked = model;
             return new CardCheckRun(
                     asked == null ? null : new ModelRef(providerOf(provider), asked),
+                    Keys.parseNullable(Effort.class, effort),
                     usage.stream().map(UsageDocument::toDomain).toList(),
                     new CardCheckCounters(judged, rejected, deferred, unanswered),
                     Keys.parseNullable(CardCheckOutcome.class, outcome));
@@ -304,10 +306,7 @@ public record RunDocument(
      */
     record BuiltInDocument(
             String provider,
-            String mode,
             @Nullable String tier,
-            @Nullable String smallModel,
-            @Nullable String largeModel,
             @Nullable List<RunTaskDocument> tasks,
             @Nullable String small,
             @Nullable String large,
@@ -332,14 +331,10 @@ public record RunDocument(
             @Nullable String stopReason) {
 
         static BuiltInDocument from(BuiltInEvaluation evaluation) {
-            ModelChoice choice = evaluation.choice();
             BigDecimal cost = evaluation.costUsd();
             return new BuiltInDocument(
                     Keys.of(evaluation.provider()),
-                    Keys.of(choice.mode()),
-                    choice instanceof ModelChoice.Auto auto ? Keys.of(auto.tier()) : null,
-                    choice instanceof ModelChoice.Manual manual ? manual.smallModel() : null,
-                    choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
+                    Keys.ofNullable(evaluation.tier()),
                     evaluation.tasks().stream().map(RunTaskDocument::from).toList(),
                     null,
                     null,
@@ -369,11 +364,7 @@ public record RunDocument(
             try {
                 return new BuiltInEvaluation(
                         Keys.parse(ProviderKind.class, provider),
-                        ModelChoice.of(
-                                Keys.parse(ModelMode.class, mode),
-                                Keys.parseNullable(ModelTier.class, tier),
-                                smallModel,
-                                largeModel),
+                        Keys.parseNullable(ModelTier.class, tier),
                         limits.toDomain(),
                         tasksOf(runId),
                         usage.stream().map(UsageDocument::toDomain).toList(),
@@ -422,11 +413,12 @@ public record RunDocument(
             ModelRef filter = new ModelRef(asked, smallChosen);
             boolean filterFallback = fallback(smallFallback, smallInsteadOf);
             return List.of(
-                    new RunTask.Chosen(AiTask.HARD_RULES, filter, smallInsteadOf, filterFallback),
-                    new RunTask.Chosen(AiTask.REJECTION_CHECK, filter, smallInsteadOf, filterFallback),
+                    new RunTask.Chosen(AiTask.HARD_RULES, filter, null, smallInsteadOf, filterFallback),
+                    new RunTask.Chosen(AiTask.REJECTION_CHECK, filter, null, smallInsteadOf, filterFallback),
                     new RunTask.Chosen(
                             AiTask.RATING,
                             new ModelRef(asked, largeChosen),
+                            null,
                             largeInsteadOf,
                             fallback(largeFallback, largeInsteadOf)));
         }
@@ -455,6 +447,7 @@ public record RunDocument(
             String task,
             @Nullable String provider,
             @Nullable String model,
+            @Nullable String effort,
             @Nullable String insteadOf,
             @Nullable Boolean fallback,
             @Nullable String problem) {
@@ -466,11 +459,13 @@ public record RunDocument(
                             Keys.of(chosen.task()),
                             Keys.of(chosen.model().provider()),
                             chosen.model().model(),
+                            Keys.ofNullable(chosen.effort()),
                             chosen.insteadOf(),
                             chosen.fallback(),
                             null);
                 case RunTask.Blocked blocked ->
-                    new RunTaskDocument(Keys.of(blocked.task()), null, null, null, null, Keys.of(blocked.problem()));
+                    new RunTaskDocument(
+                            Keys.of(blocked.task()), null, null, null, null, null, Keys.of(blocked.problem()));
             };
         }
 
@@ -485,6 +480,7 @@ public record RunDocument(
                     new ModelRef(
                             Keys.parse(ProviderKind.class, Objects.requireNonNull(provider, "provider")),
                             Objects.requireNonNull(model, "model")),
+                    Keys.parseNullable(Effort.class, effort),
                     insteadOf,
                     Boolean.TRUE.equals(fallback));
         }
@@ -504,18 +500,15 @@ public record RunDocument(
             @Nullable String vacancyId,
             String cvId,
             String provider,
-            String mode,
             @Nullable String tier,
-            @Nullable String smallModel,
-            @Nullable String largeModel,
             @Nullable String model,
+            @Nullable String effort,
             boolean modelFallback,
             List<UsageDocument> usage,
             @Nullable Decimal128 costUsd,
             @Nullable String stopReason) {
 
         static CvAdviceDocument from(CvAdviceRun advice) {
-            ModelChoice choice = advice.choice();
             BigDecimal cost = advice.costUsd();
             StopReason reason = advice.stopReason();
             return new CvAdviceDocument(
@@ -523,11 +516,9 @@ public record RunDocument(
                     advice.vacancyId(),
                     advice.cvId(),
                     Keys.of(advice.provider()),
-                    Keys.of(choice.mode()),
-                    choice instanceof ModelChoice.Auto auto ? Keys.of(auto.tier()) : null,
-                    choice instanceof ModelChoice.Manual manual ? manual.smallModel() : null,
-                    choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
+                    Keys.ofNullable(advice.tier()),
                     advice.model(),
+                    Keys.ofNullable(advice.effort()),
                     advice.modelFallback(),
                     advice.usage().stream().map(UsageDocument::from).toList(),
                     cost == null ? null : new Decimal128(cost),
@@ -542,12 +533,9 @@ public record RunDocument(
                         vacancyId,
                         cvId,
                         Keys.parse(ProviderKind.class, provider),
-                        ModelChoice.of(
-                                Keys.parse(ModelMode.class, mode),
-                                Keys.parseNullable(ModelTier.class, tier),
-                                smallModel,
-                                largeModel),
+                        Keys.parseNullable(ModelTier.class, tier),
                         model,
+                        Keys.parseNullable(Effort.class, effort),
                         modelFallback,
                         usage.stream().map(UsageDocument::toDomain).toList(),
                         Keys.parseNullable(StopReason.class, stopReason));

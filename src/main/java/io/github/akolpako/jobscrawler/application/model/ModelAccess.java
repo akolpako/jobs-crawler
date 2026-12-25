@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.model;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import java.util.Objects;
 
 /**
@@ -18,6 +19,11 @@ public record ModelAccess(
         Objects.requireNonNull(keys, "keys");
         Objects.requireNonNull(tables, "tables");
         Objects.requireNonNull(keyModels, "keyModels");
+    }
+
+    /** The settings as they are now. */
+    public AiSettings current() {
+        return settings.find().orElse(AiSettings.UNSAVED);
     }
 
     /** Gives each task its model. */

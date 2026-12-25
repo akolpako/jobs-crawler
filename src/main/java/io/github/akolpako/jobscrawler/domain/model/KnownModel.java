@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.model;
 
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -11,6 +12,8 @@ import org.jspecify.annotations.Nullable;
  *     thinks before it answers does not, and is asked to call it instead
  * @param ratingForcedToolChoice the same for the rating of vacancies: a model that can be made to call the tool answers
  *     without thinking then, so one that misses broken rules this way is asked instead
+ * @param efforts           the levels of effort it takes; empty for a model without them
+ * @param defaultEffort     the level it works at when a request names none; {@code null} without levels
  */
 public record KnownModel(
         String id,
@@ -19,13 +22,19 @@ public record KnownModel(
         TokenPrice price,
         @Nullable LongPrompt longPrompt,
         boolean forcedToolChoice,
-        boolean ratingForcedToolChoice) {
+        boolean ratingForcedToolChoice,
+        List<Effort> efforts,
+        @Nullable Effort defaultEffort) {
 
     public KnownModel {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(line, "line");
         Objects.requireNonNull(price, "price");
+        efforts = List.copyOf(efforts);
+        if (defaultEffort == null ? !efforts.isEmpty() : !efforts.contains(defaultEffort)) {
+            throw new IllegalArgumentException("The default effort of " + id + " is not one of its levels");
+        }
     }
 
     /** The prices of a call with {@code promptTokens} of input, the cache included. */

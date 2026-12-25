@@ -5,6 +5,7 @@
   "webSearchPer1000": "10",
   "models": [
     {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "line": "haiku",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
      "price": {"input": "0.10", "output": "0.50", "cacheWrite": "0.125", "cacheRead": "0.01"},
      "longPrompt": {"aboveTokens": 100000,
                     "price": {"input": "0.50", "output": "2.50", "cacheWrite": "0.625", "cacheRead": "0.05"}},
@@ -13,36 +14,60 @@
      "price": {"input": "1", "output": "5", "cacheWrite": "1.25", "cacheRead": "0.10"},
      "forcedToolChoice": true},
     {"id": "claude-sonnet-5-6", "name": "Claude Sonnet 5.6", "line": "sonnet",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
      "price": {"input": "2", "output": "10", "cacheWrite": "2.50", "cacheRead": "0.10"},
      "forcedToolChoice": false},
     {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5", "line": "sonnet",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "high",
      "price": {"input": "2", "output": "10", "cacheWrite": "2.50", "cacheRead": "0.10"},
      "forcedToolChoice": false},
     {"id": "claude-sonnet-5", "name": "Claude Sonnet 5", "line": "sonnet",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "high",
      "price": {"input": "2", "output": "10", "cacheWrite": "2.50", "cacheRead": "0.20"},
      "forcedToolChoice": true},
     {"id": "claude-opus-5-6", "name": "Claude Opus 5.6", "line": "opus",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
      "price": {"input": "4", "output": "20", "cacheWrite": "5", "cacheRead": "0.20"},
      "forcedToolChoice": false},
     {"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "line": "opus",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
      "price": {"input": "4", "output": "20", "cacheWrite": "5", "cacheRead": "0.20"},
      "forcedToolChoice": false},
     {"id": "claude-opus-5", "name": "Claude Opus 5", "line": "opus",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "high",
      "price": {"input": "5", "output": "25", "cacheWrite": "6.25", "cacheRead": "0.50"},
      "forcedToolChoice": true}
   ],
   "tiers": {
     "economy": {
-      "small": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
-      "large": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"]
+      "card_check": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "hard_rules": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "rejection_check": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "company_briefs": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "rating": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "translation": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "cv_review": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5"],
+      "cv_fit": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5"]
     },
     "balanced": {
-      "small": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
-      "large": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5"]
+      "card_check": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "hard_rules": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "rejection_check": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "company_briefs": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5"],
+      "rating": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5"],
+      "translation": ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-5-5"],
+      "cv_review": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"],
+      "cv_fit": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]
     },
     "quality": {
-      "small": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5"],
-      "large": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]
+      "card_check": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5"],
+      "hard_rules": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5"],
+      "rejection_check": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5"],
+      "company_briefs": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"],
+      "rating": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"],
+      "translation": ["claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5"],
+      "cv_review": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"],
+      "cv_fit": ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]
     }
   },
   "ignored": {
@@ -51,12 +76,5 @@
     "claude-fable-5-2": "an expensive line: $8 / $40 per million tokens",
     "claude-fable-5-1": "an expensive line: $10 / $50 per million tokens",
     "claude-fable-5": "an expensive line: $10 / $50 per million tokens"
-  },
-  "profile": {
-    "vacancies": 100, "rated": 90, "briefs": 46, "laterBriefs": 15, "translated": 80,
-    "filter": {"input": 1000, "output": 200, "searches": 0},
-    "rating": {"input": 6000, "output": 1000, "searches": 0},
-    "brief": {"input": 30000, "output": 2500, "searches": 3},
-    "translation": {"input": 2000, "output": 1500, "searches": 0}
   }
 }

@@ -124,6 +124,7 @@ public final class BatchCalls {
                 answered.duration(),
                 origin.provider(),
                 origin.model(),
+                origin.effort(),
                 answered.usage(),
                 answered.costUsd(),
                 answered.stopReason(),

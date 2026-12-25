@@ -19,10 +19,10 @@ import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
@@ -83,7 +83,7 @@ public class CvAdviceService implements AdviseCvUseCase {
     @Override
     public void startAfterUpload() {
         Optional<Cv> cv = wiring.stores().records().find();
-        if (cv.isEmpty() || !availability(cv.get()).canRun()) {
+        if (cv.isEmpty() || !availability(AiTask.CV_REVIEW, cv.get()).canRun()) {
             return;
         }
         try {
@@ -104,16 +104,16 @@ public class CvAdviceService implements AdviseCvUseCase {
 
     private String start(@Nullable Vacancy vacancy, RunTrigger trigger) {
         Cv cv = wiring.stores().records().find().orElseThrow(CvMissingException::new);
-        ModelSettings settings = settings();
+        AiSettings settings = settings();
         ModelKey key = wiring.parts()
                 .models()
                 .keys()
                 .find(settings.provider())
                 .orElseThrow(() -> new InvalidValueException(
                         ModelRefusal.KEY_MISSING.with(settings.provider().display())));
-        refuseBlocked(settings, cv);
+        refuseBlocked(settings, vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT, cv);
         CvAdviceRun advice = CvAdviceRun.started(
-                vacancy == null ? null : vacancy.id(), cv.cvId(), settings.provider(), settings.choice());
+                vacancy == null ? null : vacancy.id(), cv.cvId(), settings.provider(), settings.tier());
         String target = advice.target();
         CvAdviceLock.Held held = lock.tryAcquire(target)
                 .orElseThrow(() -> new CvAdviceRunningException(wiring.journal().runningIds(target)));
@@ -122,7 +122,7 @@ public class CvAdviceService implements AdviseCvUseCase {
             wiring.journal().closeInterrupted(target);
             Run stored = wiring.journal()
                     .insert(Run.startCvAdvice(advice, trigger, wiring.journal().now()));
-            task = new CvAdviceTask(stored, new CallInput(cv, vacancy, key.key()), wiring, held);
+            task = new CvAdviceTask(stored, settings, new CallInput(cv, vacancy, key.key()), wiring, held);
         } catch (DuplicateRunException e) {
             held.release();
             throw new CvAdviceRunningException(wiring.journal().runningIds(target));
@@ -134,8 +134,8 @@ public class CvAdviceService implements AdviseCvUseCase {
         return task.runId();
     }
 
-    private static void refuseBlocked(ModelSettings settings, Cv cv) {
-        if (!settings.cvAdvice()) {
+    private static void refuseBlocked(AiSettings settings, AiTask task, Cv cv) {
+        if (settings.isOff(task)) {
             throw new InvalidValueException(CvRefusal.ADVICE_OFF.with());
         }
         if (!cv.hasText()) {
@@ -255,13 +255,13 @@ public class CvAdviceService implements AdviseCvUseCase {
     }
 
     @Override
-    public AdviceAvailability availability(@Nullable Cv cv) {
-        ModelSettings settings = settings();
-        BigDecimal estimate = estimate(settings);
+    public AdviceAvailability availability(AiTask task, @Nullable Cv cv) {
+        AiSettings settings = settings();
+        BigDecimal estimate = estimate(settings, task);
         if (wiring.parts().models().keys().find(settings.provider()).isEmpty()) {
             return new AdviceAvailability(Blocker.KEY_MISSING, estimate);
         }
-        if (!settings.cvAdvice()) {
+        if (settings.isOff(task)) {
             return new AdviceAvailability(Blocker.ADVICE_OFF, estimate);
         }
         if (cv == null || !cv.hasText()) {
@@ -270,12 +270,16 @@ public class CvAdviceService implements AdviseCvUseCase {
         return new AdviceAvailability(null, estimate);
     }
 
-    /** The price of a usual call with the first model the settings give advice, whether or not the key may use it. */
-    private @Nullable BigDecimal estimate(ModelSettings settings) {
+    /**
+     * The price of a usual call with the first model the settings give advice, whether or not the key may use it; for
+     * advice that is off, with the one of the rating.
+     */
+    private @Nullable BigDecimal estimate(AiSettings settings, AiTask task) {
         ModelAccess models = wiring.parts().models();
         ProviderKind provider = settings.provider();
-        return switch (models.tasks().resolve(AiTask.CV_REVIEW, provider, settings.choice(), ModelLists.NOT_ASKED)) {
-            case TaskModel.Blocked _ -> null;
+        AiSettings switchedOn = settings.isOff(task) ? settings.with(task, settings.choice(AiTask.RATING)) : settings;
+        return switch (models.tasks().resolve(task, switchedOn, ModelLists.NOT_ASKED)) {
+            case TaskModel.Blocked _, TaskModel.Off _ -> null;
             case TaskModel.Ready ready ->
                 models.tables()
                         .table(provider)
@@ -291,7 +295,7 @@ public class CvAdviceService implements AdviseCvUseCase {
                 .orElseThrow(() -> new UnknownVacancyException(vacancyId));
     }
 
-    private ModelSettings settings() {
-        return wiring.parts().models().settings().find().orElse(ModelSettings.DEFAULT);
+    private AiSettings settings() {
+        return wiring.parts().models().current();
     }
 }

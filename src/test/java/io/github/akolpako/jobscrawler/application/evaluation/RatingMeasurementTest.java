@@ -38,7 +38,7 @@ class RatingMeasurementTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"--tier=best", "--repeats=0", "--limit=none", "--key=x"})
+        @ValueSource(strings = {"--tier=best", "--repeats=0", "--limit=none", "--key=x", "--set=long"})
         void report_unusableArgument_measuresNothing(String argument) throws IOException {
             assertThat(report(rejecting, keyFile(), argument)).containsExactly(RatingMeasurement.USAGE);
         }
@@ -50,6 +50,25 @@ class RatingMeasurementTest {
 
             assertThat(report).contains("Model " + model + ", repeats 1, vacancies 10 in 1 batches");
             assertThat(rejecting.models).containsExactly(model);
+        }
+
+        @Test
+        void report_noSetNamed_measuresTheShortOne() throws IOException {
+            assertThat(report(rejecting, keyFile(), "--repeats=1", "--limit=100"))
+                    .contains("Set short", "Model claude-sonnet-5-5, repeats 1, vacancies 10 in 1 batches")
+                    .doesNotContain("Reported apart, without a mark");
+        }
+
+        @Test
+        void report_setPostings_measuresItAndShowsTheOpenCasesApart() throws IOException {
+            assertThat(report(rejecting, keyFile(), "--set=postings", "--repeats=1", "--limit=100"))
+                    .contains("Set postings", "Model claude-sonnet-5-5, repeats 1, vacancies 18 in 2 batches")
+                    .containsSubsequence(
+                            "Must be rejected",
+                            "Must be rated",
+                            "Reported apart, without a mark",
+                            "  French without a level: rejected 0 of 1, by the rule language 0, rated 1, no verdict 0",
+                            "Pass marks");
         }
 
         @Test
@@ -111,6 +130,7 @@ class RatingMeasurementTest {
 
         private final FilterCase breach = RatingCases.all().getFirst();
         private final FilterCase ordinary = RatingCases.all().getLast();
+        private final FilterCase open = PostingCases.apart().getFirst();
 
         @Test
         void all_cases_areHalfBreachesAndHalfOrdinary() {
@@ -164,6 +184,23 @@ class RatingMeasurementTest {
         }
 
         @Test
+        void lines_caseReportedApart_countsForNoMark() {
+            assertThat(tally(
+                            outcomes(breach, Verdict.REJECTED, 5, "country"),
+                            outcomes(ordinary, Verdict.RATED, 5),
+                            outcomes(open, Verdict.REJECTED, 3, "language"),
+                            outcomes(open, Verdict.MISSING, 1)))
+                    .contains(
+                            "  French without a level: rejected 3 of 4, by the rule language 3, rated 0, no verdict 1")
+                    .endsWith(
+                            "  met  must be rejected, by the right rule: 5 of 5, at least 9 of 10",
+                            "  met  must be rejected, the worst case: 5 of 5, at least 4",
+                            "  met  must be rated, rejected: 0 of 5, at most 1 in 20",
+                            "  met  must be rated, the worst case: 0 of 5 rejected, at most 1",
+                            "  met  without a verdict: 0, none allowed");
+        }
+
+        @Test
         void lines_fewerRepeats_areNotJudged() {
             assertThat(tally(outcomes(breach, Verdict.REJECTED, 1, "country")))
                     .endsWith("  not judged: they are fixed for 5 repeats of every case");
@@ -172,7 +209,7 @@ class RatingMeasurementTest {
         @SafeVarargs
         private List<String> tally(List<RatingOutcome>... outcomes) {
             return new RatingTally(
-                            List.of(breach, ordinary),
+                            new RatingSet(List.of(breach, ordinary), List.of(open)),
                             Stream.of(outcomes).flatMap(List::stream).toList())
                     .lines();
         }

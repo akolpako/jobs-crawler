@@ -1,0 +1,29 @@
+Example Orchard Trading Software AG builds the ordering platform behind a good part of the fruit and vegetables sold in Swiss supermarkets. Growers enter what they can deliver, shops order what they need, and our software brings the two together before the trucks leave at three in the morning. If we are down, shelves stay empty.
+
+The position
+
+We are hiring a senior software engineer for our backend team in Zurich. You will take over responsibility for the matching service, which is the heart of the platform. It is written in Kotlin and Java, it is well tested, and it has grown to a size where it needs somebody who can see the whole picture and bring order into it. You will report to the head of engineering and work with five other developers.
+
+About the team
+
+We are engineers from six countries who like to ship small changes often. There is no separate operations department: what we build, we also run. On-call duty rotates every seven weeks and is compensated with money or time, whichever you prefer.
+
+What you get from us
+
+We offer a permanent position with a workload of 80 to 100 percent, a fair salary that we discuss openly in the first conversation, and five weeks of holiday. You can work from home two or three days a week. Our office is close to the lake, and there is, of course, always enough fruit. We pay for courses and conferences that move you forward and give you time to attend them.
+
+What your days look like
+
+- You design, build and operate services based on Spring Boot and PostgreSQL
+- You plan the next steps of the architecture together with the team and write them down
+- You keep an eye on performance during the nightly peak and act before it hurts
+- You look after the growers in the west of the country, run their yearly workshops and answer their questions on the phone in fluent French
+- You review code, pair with colleagues and help to keep our standards high
+
+What we are looking for
+
+You have worked as a backend developer for many years and have taken responsibility for a system that other people depended on. You know your way around the JVM, SQL and at least one message broker. You think in terms of the product and not only of the code, and you are comfortable making a decision when not every fact is on the table. Good English is a must, because it is the language in which the team talks and writes.
+
+Interested?
+
+Please send your CV to work@orchard.example.com, along with the date on which you could start. A short call with the head of engineering comes first, then a technical interview with two members of the team, and finally a lunch with everybody. We usually make an offer within three weeks.

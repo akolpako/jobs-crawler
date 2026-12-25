@@ -1,0 +1,33 @@
+Die Beispiel Lagerwerk AG entwickelt Software für automatische Lager. Unsere Systeme steuern Förderbänder, Regalbediengeräte und fahrerlose Transportfahrzeuge und sorgen dafür, dass eine Bestellung oft schon zwanzig Minuten nach dem Klick verpackt ist. Entwickelt wird bei uns in Zürich, eingesetzt wird die Software bei Händlern und Industriebetrieben im ganzen Land.
+
+Das Team
+
+Unser Backend-Team betreut die Lagersteuerung. Neun Personen arbeiten hier an Diensten in Java und Spring Boot, die Aufträge entgegennehmen, Wege berechnen und Geräte ansteuern. Die Software läuft rund um die Uhr, und eine Stunde Stillstand kostet unsere Kunden viel Geld. Deshalb nehmen wir uns Zeit für gute Tests, für verständlichen Code und für ausführliche Reviews.
+
+Deine Aufgaben
+
+- Du arbeitest an echten Funktionen der Lagersteuerung mit, von der Idee bis zur Auslieferung
+- Du schreibst automatisierte Tests und verbesserst bestehende
+- Du untersuchst Fehler, die uns Kunden melden, und schlägst Lösungen vor
+- Du begleitest Inbetriebnahmen und siehst, was deine Software in der Halle bewegt
+- Du stellst deine Ergebnisse im Team vor
+
+Unsere Technik
+
+Wir setzen auf Java 21, Spring Boot, PostgreSQL und Kafka. Ausgeliefert wird über eine automatisierte Pipeline, meist mehrmals pro Woche. Für Versuche steht im Erdgeschoss ein kleines Testlager mit zwei Fahrzeugen bereit, in dem du alles ausprobieren kannst, ohne dass jemand auf sein Paket wartet.
+
+Wie du einsteigst
+
+Unser achtzehn Monate dauerndes Einstiegsprogramm richtet sich an Hochschulabsolventinnen und Hochschulabsolventen, die gerade ihr Studium abgeschlossen haben und ihre ersten Berufserfahrungen sammeln möchten. Du durchläufst drei Stationen, nämlich Entwicklung, Betrieb und Kundenprojekte, und hast während der ganzen Zeit eine feste Ansprechperson. Deine Anstellung ist von Beginn an unbefristet, und nach dem Programm entscheidest du mit uns, in welchem Team du weitermachst.
+
+Was du mitbringst
+
+Du hast Informatik, Wirtschaftsinformatik oder ein verwandtes Fach studiert und Freude am Programmieren in Java. Du fragst nach, wenn dir etwas unklar ist, und lässt dich von einem schwierigen Fehler nicht so schnell entmutigen. Du sprichst gut Deutsch und liest englische Fachtexte ohne Mühe.
+
+Was wir bieten
+
+Dich erwarten fünf Wochen Ferien, flexible Arbeitszeiten und bis zu zwei Tage Homeoffice pro Woche. Unser Büro mit eigener Kantine liegt in Zürich-Oerlikon, nur wenige Schritte vom Bahnhof entfernt. Wir übernehmen die Kosten für Kurse und Zertifikate und geben dir die Zeit, dich darauf vorzubereiten.
+
+Bewirb dich
+
+Schick uns deinen Lebenslauf und deine Zeugnisse an jobs@lagerwerk.example.com. Der nächste Start ist jeweils am ersten Tag eines Quartals. Nach einem Gespräch per Video laden wir dich zu einem Schnuppertag ein, an dem du einen Teil des Teams und das Testlager kennenlernst.

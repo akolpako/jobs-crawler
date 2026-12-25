@@ -1,0 +1,29 @@
+Example Alpine Payments AG is a Swiss company that processes card and mobile payments for hotels, mountain railways and ski schools. We were founded in Zurich fourteen years ago, and this is where our product is still designed, built and operated. On a sunny Saturday in February our systems handle more than two million transactions.
+
+What the job is about
+
+We are looking for a senior backend engineer who wants to shape the settlement engine. It calculates who gets which money and when, and it must be right to the last centime. You will work on it with three other engineers and a product manager who once ran a ticket office and knows every special case by name.
+
+Your tasks
+
+- Design and build services in Java 21 and Spring Boot
+- Turn the nightly settlement into a process that runs all day long
+- Keep the audit trail complete and easy to read
+- Work with our security officer on certification and on regular audits
+- Help other engineers with reviews, advice and patience
+
+What you should bring
+
+You have been developing backend systems for years and have a sound knowledge of Java, SQL and messaging. Money, or something equally unforgiving, has already passed through code that you wrote. You test what you build, you ask when a requirement does not make sense, and you can explain a complicated matter in simple English, which is our common language. Knowledge of the payments industry is an advantage, not a condition.
+
+Who we are
+
+Around seventy people work for us, all of them based in Zurich. We decide on our products and our technology ourselves. Since last year we have belonged to a group with its headquarters in Munich, which gives us a solid financial footing and a few colleagues to exchange ideas with, while your employer and your desk remain here with us. Engineers have a say in what we build next, and every idea is discussed on its merits and not by the rank of the person who had it.
+
+What we give back
+
+The position is permanent, full time or 80 percent. You have five weeks of holiday, flexible hours and up to three days of home office per week. Our office near Zurich Enge station has quiet rooms for concentrated work and a balcony for the other kind. We cover your public transport pass and a season ticket for one ski area of your choice, and we pay for training that helps you in your work.
+
+Your application
+
+Send your CV and your certificates to hello@alpinepayments.example.com. We will come back to you within a week. After a first call you will meet the team, look at a real settlement problem with us and ask us everything you would like to know. A second meeting with the management closes the process, and we aim to finish it within a month.

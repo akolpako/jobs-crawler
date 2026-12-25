@@ -1,0 +1,35 @@
+Exemple Logiciels de Prévoyance SA développe à Zurich des applications pour les caisses de pension. Nos clients gèrent avec nos outils les cotisations, les rentes et les certificats de plus de trois cent mille personnes assurées. Un calcul faux se remarque tout de suite, c'est pourquoi la qualité du logiciel est chez nous l'affaire de toute l'équipe.
+
+Votre rôle
+
+Vous rejoignez l'équipe qui développe le moteur de calcul. Vous concevez et réalisez des services en Java et Spring Boot, vous améliorez l'architecture existante et vous accompagnez vos développements jusqu'à la mise en production. Vous échangez régulièrement avec nos actuaires, qui connaissent les règlements dans les moindres détails, et vous cherchez avec eux des solutions simples pour des règles souvent compliquées.
+
+Vos tâches principales
+
+- Concevoir de nouvelles fonctions du moteur de calcul et de ses interfaces
+- Remplacer progressivement les anciens traitements de nuit par des services modernes
+- Écrire des tests automatisés qui documentent les règles métier
+- Analyser les incidents et éliminer leurs causes durablement
+- Participer aux revues de code et partager vos connaissances avec vos collègues
+
+Notre environnement
+
+Nous travaillons avec Java 21, PostgreSQL, Docker et une chaîne d'intégration continue qui livre plusieurs fois par semaine. L'équipe compte huit personnes et s'organise elle-même. Les réunions sont courtes, les décisions importantes sont écrites, et personne ne doit demander la permission pour corriger une erreur. Deux fois par an, nous consacrons une semaine entière aux idées qui n'ont pas trouvé leur place dans la planification.
+
+Votre profil
+
+- Expérience confirmée de plusieurs années dans le développement de systèmes en Java
+- Très bonnes connaissances des bases de données relationnelles et de SQL
+- Goût pour un code lisible et pour des explications claires
+- Maîtrise du français au niveau C1, à l'oral comme à l'écrit
+- Capacité à travailler de manière autonome et à demander de l'aide au bon moment
+
+Une première expérience dans le domaine des assurances ou de la prévoyance est appréciée, mais nous vous formons volontiers sur les questions métier.
+
+Ce que nous vous offrons
+
+Un poste stable à durée indéterminée, entre 80 et 100 %, avec des horaires souples et la possibilité de travailler trois jours par semaine à domicile. Nos bureaux se trouvent à dix minutes à pied de la gare centrale de Zurich. Vous bénéficiez de cinq semaines de vacances, d'une prévoyance généreuse, comme il se doit dans notre métier, et d'un budget annuel pour votre formation continue.
+
+Votre candidature
+
+Envoyez-nous votre curriculum vitae et quelques lignes sur vos motivations à l'adresse emploi@prevoyance.example.com. Après un premier entretien en ligne, nous vous invitons à rencontrer l'équipe et à discuter d'un exemple tiré de notre quotidien. Vous recevrez une réponse dans un délai de dix jours, quelle que soit notre décision.

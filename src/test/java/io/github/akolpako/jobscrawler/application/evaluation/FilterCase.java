@@ -27,7 +27,9 @@ record FilterCase(String name, Group group, String rule, Town town, String compa
     /** Where the vacancy is published. */
     enum Town {
         ZURICH("Zürich", "Switzerland", "CH"),
-        VIENNA("Wien", "Austria", "AT");
+        VIENNA("Wien", "Austria", "AT"),
+        LINZ("Linz", "Austria", "AT"),
+        ROTTERDAM("Rotterdam", "Netherlands", "NL");
 
         private final String city;
         private final String country;

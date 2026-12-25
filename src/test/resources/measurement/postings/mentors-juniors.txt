@@ -1,0 +1,29 @@
+Die Beispiel Energiehandel Systeme AG entwickelt Software, mit der Energieversorger Strom einkaufen und verkaufen. Preise ändern sich im Sekundentakt, Prognosen treffen selten genau zu, und trotzdem muss am Ende jedes Tages die Bilanz stimmen. Unsere Plattform hilft dabei seit über zehn Jahren und wird laufend erneuert.
+
+Die Aufgabe
+
+Zur Verstärkung unseres Teams in Zürich suchen wir eine Senior-Entwicklerin oder einen Senior-Entwickler für das Backend. Du übernimmst die technische Führung beim Umbau unseres Handelssystems. Aus einer grossen Anwendung sollen überschaubare Dienste werden, die sich einzeln ausliefern und testen lassen, während der Handel ungestört weiterläuft.
+
+Deine Verantwortung
+
+- Du entwirfst die Zielarchitektur und planst mit dem Team den Weg dorthin
+- Du entwickelst zentrale Dienste in Java, Spring Boot und Kafka selbst
+- Du erkennst Risiken früh und sprichst sie an
+- Du vertrittst technische Entscheidungen gegenüber der Geschäftsleitung
+- Du sorgst für hohe Qualität durch Tests, Reviews und klare Standards
+
+Was dich auszeichnet
+
+Du hast langjährige Erfahrung mit komplexen Backend-Systemen und hast mindestens ein grösseres Vorhaben technisch geleitet. Java und das Umfeld von Spring sind dir vertraut, ebenso der Betrieb von Diensten auf Kubernetes. Du kannst zuhören, bevor du urteilst, und findest auch unter Zeitdruck einfache Worte für schwierige Sachverhalte. Dein Deutsch und dein Englisch sind sehr gut.
+
+Mit wem du arbeitest
+
+Im Team sind wir zu zehnt, mit Fachleuten aus der Entwicklung, dem Energiehandel und dem Betrieb. Einen Teil deiner Zeit widmest du der nächsten Generation: Du begleitest unsere zwei Trainees und mehrere Juniors als Mentorin oder Mentor, planst mit ihnen ihre Lernziele und gibst ihnen regelmässig Rückmeldung. Dafür halten wir dir bewusst einen halben Tag pro Woche frei, denn gutes Mentoring geschieht nicht nebenbei.
+
+Was wir dir bieten
+
+Du erhältst eine unbefristete Anstellung mit 80 bis 100 Prozent und einem Gehalt, das deiner Verantwortung entspricht. Du arbeitest bis zu drei Tage pro Woche von zu Hause aus und hast sechs Wochen Ferien. Unser Büro liegt im Kreis 5 in Zürich, mit guter Aussicht, einem Musikzimmer und einer Werkstatt für Fahrräder. Für Konferenzen und Kurse steht dir ein persönliches Budget zu, über das du selbst entscheidest.
+
+Lerne uns kennen
+
+Wir freuen uns auf deine Bewerbung an jobs@energiehandel.example.com. Ein Lebenslauf genügt. In einem ersten Gespräch klären wir gegenseitig unsere Erwartungen, im zweiten diskutierst du mit zwei Kolleginnen über einen Architekturentwurf. Zum Schluss lernst du bei einem gemeinsamen Mittagessen das ganze Team kennen. Rechne insgesamt mit etwa drei Wochen, bis du unsere Entscheidung erhältst.

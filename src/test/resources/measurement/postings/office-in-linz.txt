@@ -1,0 +1,25 @@
+Beispiel Fahrgastdaten entwickelt Software, mit der Verkehrsbetriebe ihre Fahrgäste informieren. Anzeigen an Haltestellen, Auskünfte in Apps und Durchsagen in Fahrzeugen kommen aus einer gemeinsamen Plattform, die jeden Tag mehrere Millionen Abfragen beantwortet. Damit das auch bei Störungen zuverlässig funktioniert, bauen wir unser Backend-Team aus.
+
+Deine Aufgaben
+
+Du entwirfst und entwickelst Dienste in Java 21 und Spring Boot, die Echtzeitdaten von Fahrzeugen entgegennehmen, prüfen und weitergeben. Du verantwortest deine Dienste vom ersten Entwurf bis in den Betrieb und entscheidest gemeinsam mit den anderen im Team, welche technischen Schulden wir zuerst abbauen. Du sprichst mit unseren Produktverantwortlichen, zerlegst grosse Vorhaben in kleine Schritte und achtest darauf, dass wir jede Woche etwas ausliefern können. In Code-Reviews gibst du dein Wissen weiter und lernst von den anderen.
+
+Dein Profil
+
+- Langjährige Erfahrung in der Entwicklung von Backend-Systemen mit Java oder Kotlin
+- Sicherer Umgang mit PostgreSQL, Kafka und Docker
+- Verständnis für verteilte Systeme und dafür, was in ihnen schiefgehen kann
+- Freude daran, Probleme bis zur Ursache zu verfolgen
+- Sehr gute Deutschkenntnisse und gutes Englisch für die technische Dokumentation
+
+So arbeiten wir
+
+Unser Team besteht aus sieben Personen mit sehr unterschiedlichen Werdegängen. Wir planen in Abständen von zwei Wochen, halten Besprechungen kurz und schreiben Entscheidungen auf, damit sie auch später noch nachvollziehbar sind. Automatisierte Tests gehören für uns zu jeder Änderung. Rufbereitschaft gibt es nur für Personen, die sich dafür melden, und sie wird zusätzlich vergütet.
+
+Das bieten wir dir
+
+Du bekommst eine unbefristete Anstellung mit flexiblen Arbeitszeiten und einem Notebook deiner Wahl. Für Weiterbildung stehen dir jedes Jahr fünf Tage und ein eigenes Budget zur Verfügung. Gearbeitet wird teils von zu Hause und teils in unserem hellen Büro in Linz, das nur wenige Gehminuten vom Hauptbahnhof entfernt liegt und in dem immer frisches Obst und guter Kaffee bereitstehen. Zweimal im Jahr verbringen wir ein paar Tage miteinander, um uns abseits des Tagesgeschäfts Gedanken über die Zukunft der Plattform zu machen.
+
+Der Weg zu uns
+
+Schick uns deinen Lebenslauf und ein paar Sätze dazu, was dich an der Aufgabe reizt. Ein Anschreiben brauchen wir nicht. Nach einem ersten Telefonat von etwa einer halben Stunde lernst du das Team kennen und sprichst mit uns über ein Stück Code, das du mitbringst oder von uns bekommst. Danach melden wir uns innerhalb einer Woche. Fragen beantwortet dir gern unser Team unter jobs@fahrgastdaten.example.com.

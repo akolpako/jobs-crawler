@@ -17,7 +17,7 @@ public final class FilterMeasurement {
     static final String USAGE = "Nothing was measured: the arguments are <key file> [--repeats=20] [--limit=0.30].";
 
     private static final Measurement.Defaults DEFAULTS =
-            new Measurement.Defaults(FilterTally.REPEATS, new BigDecimal("0.30"), false, USAGE);
+            new Measurement.Defaults(FilterTally.REPEATS, new BigDecimal("0.30"), false, List.of(), USAGE);
 
     private FilterMeasurement() {}
 

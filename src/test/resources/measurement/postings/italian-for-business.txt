@@ -1,0 +1,29 @@
+Die Beispiel Baulogistik Software AG sorgt dafür, dass Beton, Stahl und Kräne zur richtigen Zeit auf der richtigen Baustelle sind. Unsere Plattform verbindet Bauunternehmen, Lieferanten und Transporteure und ist auf mehr als zweitausend Baustellen im Einsatz. Aus einem Werkzeug für die Disposition ist in den letzten Jahren ein System geworden, ohne das bei vielen Kunden am Morgen nichts mehr losgeht.
+
+Deine Rolle
+
+Als Senior Backend Engineer gestaltest du die nächste Generation unserer Plattform. Du übernimmst die fachliche und technische Verantwortung für die Schnittstellen zu den Lieferanten und entwickelst sie mit Java, Spring Boot und Kafka weiter. Dabei triffst du Entscheidungen, die mehrere Jahre halten sollen, und erklärst sie so, dass alle sie mittragen können.
+
+Deine Aufgaben im Überblick
+
+- Entwurf und Umsetzung neuer Dienste für Bestellungen und Lieferavis
+- Ablösung alter Schnittstellen, die heute noch Dateien austauschen
+- Analyse von Engpässen und Verbesserung der Antwortzeiten
+- Technische Begleitung von Pilotkunden, vom ersten Gespräch bis zur Einführung
+- Weitergabe deiner Erfahrung an Kolleginnen und Kollegen im Team
+
+Unsere Arbeitsweise
+
+Wir arbeiten in drei kleinen Teams, die jeweils ein Produkt von Anfang bis Ende betreuen. Jede Änderung wird von einer zweiten Person angeschaut und automatisch getestet, bevor sie ausgeliefert wird. Einmal im Monat fahren wir gemeinsam auf eine Baustelle, um zu sehen, wie unsere Software im Staub und im Regen benutzt wird. Dieser Blick von aussen hat schon manche schöne, aber unbrauchbare Idee verhindert.
+
+Dein Rucksack
+
+Du entwickelst seit vielen Jahren Software und kennst dich mit Java, relationalen Datenbanken und asynchroner Kommunikation bestens aus. Du hast schon einmal ein gewachsenes System erneuert, während es weiterlief, und weisst, wie man dabei die Nerven behält. Weil du die Lieferanten südlich der Alpen selbst betreust, bringst du neben Deutsch auch verhandlungssicheres Italienisch mit und trittst am Telefon ebenso sicher auf wie in der Projektsitzung. Ein Studium der Informatik ist willkommen, eine andere Ausbildung mit entsprechender Praxis ebenso.
+
+Unser Angebot
+
+Wir bieten dir eine unbefristete Stelle mit einem Pensum von 80 bis 100 Prozent und einem Lohn, den wir im ersten Gespräch offen nennen. Du arbeitest bis zu drei Tage pro Woche zu Hause, sonst in unserem Büro in Zürich-Altstetten, direkt beim Bahnhof. Du erhältst fünf Wochen Ferien, ein Generalabonnement zweiter Klasse und jedes Jahr ein Budget für deine Weiterbildung.
+
+So geht es weiter
+
+Sende uns deine Unterlagen an karriere@baulogistik.example.com. Ein kurzer Lebenslauf reicht für den Anfang. Wir melden uns innerhalb einer Woche und vereinbaren ein Kennenlernen per Video. Darauf folgt ein Treffen vor Ort, bei dem du das Team, den Code und unsere Kaffeemaschine kennenlernst.

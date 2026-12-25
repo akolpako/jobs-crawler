@@ -8,17 +8,17 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * Measures the rating step of the built-in evaluation with the real large model of a tier on {@link RatingCases}:
- * whether a vacancy that breaks a hard rule is rejected and an ordinary one rated. A developer starts it by hand with
+ * Measures the rating step of the built-in evaluation with the real large model of a tier on a
+ * {@link RatingSet}: whether a vacancy that breaks a hard rule is rejected and an ordinary one rated. A developer starts it by hand with
  * a key of their own, as {@link FilterMeasurement}.
  */
 public final class RatingMeasurement {
 
     static final String USAGE = "Nothing was measured: the arguments are <key file> [--tier=economy|balanced|quality]"
-            + " [--repeats=5] [--limit=0.50].";
+            + " [--set=short|postings] [--repeats=5] [--limit=0.50].";
 
     private static final Measurement.Defaults DEFAULTS =
-            new Measurement.Defaults(RatingTally.REPEATS, new BigDecimal("0.50"), true, USAGE);
+            new Measurement.Defaults(RatingTally.REPEATS, new BigDecimal("0.50"), true, RatingSet.names(), USAGE);
 
     private RatingMeasurement() {}
 
@@ -32,12 +32,13 @@ public final class RatingMeasurement {
     }
 
     private static List<String> measure(Measurement.Order order, Function<MeasuredModel.Purse, MeasuredModel> models) {
-        List<FilterCase> cases = RatingCases.all();
-        List<RatingBatchRun.Result> results = Measurement.sideBySide(FilterDeck.hands(cases, order.repeats()).stream()
-                .map(hand -> (Callable<RatingBatchRun.Result>)
-                        () -> new RatingBatchRun(hand.rules(), models.apply(order.purse()))
-                                .rate(hand.cases(), order.access()))
-                .toList());
+        RatingSet set = RatingSet.named(order.set());
+        List<RatingBatchRun.Result> results =
+                Measurement.sideBySide(FilterDeck.hands(set.all(), order.repeats()).stream()
+                        .map(hand -> (Callable<RatingBatchRun.Result>)
+                                () -> new RatingBatchRun(hand.rules(), models.apply(order.purse()))
+                                        .rate(hand.cases(), order.access()))
+                        .toList());
         List<String> failures = results.stream()
                 .flatMap(result -> result.failure().stream()
                         .map(failure -> "  a batch of " + result.outcomes().size() + ": " + failure))
@@ -45,13 +46,15 @@ public final class RatingMeasurement {
         List<RatingOutcome> outcomes =
                 results.stream().flatMap(result -> result.outcomes().stream()).toList();
         return Stream.of(
-                        List.of("Model %s, repeats %d, vacancies %d in %d batches"
-                                .formatted(
-                                        order.access().models().large(),
-                                        order.repeats(),
-                                        outcomes.size(),
-                                        results.size())),
-                        new RatingTally(cases, outcomes).lines(),
+                        List.of(
+                                "Set " + order.set(),
+                                "Model %s, repeats %d, vacancies %d in %d batches"
+                                        .formatted(
+                                                order.access().models().large(),
+                                                order.repeats(),
+                                                outcomes.size(),
+                                                results.size())),
+                        new RatingTally(set, outcomes).lines(),
                         List.of("", "Batches ended early: " + failures.size()),
                         failures,
                         List.of(""),

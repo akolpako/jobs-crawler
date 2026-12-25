@@ -1,0 +1,29 @@
+Example Rail Freight Software AG helps railway companies to put together their freight trains. Our programs calculate which wagon belongs in which train, how heavy a train may be on which line and where a locomotive is missing tomorrow. The result is fewer empty runs and fewer lorries on the road.
+
+Your new role
+
+As a senior software engineer you will join our Zurich development team, which consists of ten people. You will work on the planning core and on the services around it, talk to the dispatchers who use them and bring your experience to our technical discussions. We expect you to have an opinion and to be able to change it.
+
+What you will be working on
+
+- Services in Java 21 with Spring Boot, PostgreSQL and Kafka
+- Interfaces to the systems of railway companies in several countries
+- Automated tests for rules that fill entire binders
+- Tools which show dispatchers why the system suggests a certain train
+- Improvements to our build and release process
+
+What we expect
+
+You look back on a long experience in developing demanding backend applications and are at home in the Java ecosystem. You have led technical topics before, with or without a title. You are interested in optimisation problems, but you do not need to be a mathematician, as we have two of those. You speak and write English well, and you feel comfortable in an international team.
+
+What we offer
+
+You will have a permanent contract from the first day, with 42 hours of flexible working time a week, five weeks of holiday and the option of working from home up to three days a week. Your first project, a new planning module for a large customer, will take about twelve months, and after that you will choose your next topic together with the team lead. Our office is right next to the tracks in Zurich Altstetten, so you can watch the results of your work roll past the window. We pay for your half-fare card and contribute to courses, books and conferences.
+
+Our culture
+
+We take our time to understand a problem before we solve it. Disagreement is welcome as long as it is friendly. New colleagues spend a night in a marshalling yard during their first weeks, and nobody has regretted it so far. Twice a year the whole company goes hiking, at a pace at which one can still talk.
+
+Your next step
+
+We look forward to your application by e-mail to people@railfreight.example.com. Please enclose your CV and references. You will first talk to the team lead for about forty minutes, then to two engineers about a technical topic of your choice, and at the end you will spend half a day with the team. We will let you know our decision within a week of that day.

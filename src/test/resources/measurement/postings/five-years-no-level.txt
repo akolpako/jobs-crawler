@@ -1,0 +1,33 @@
+Example Weather Routing AG calculates routes for ships that want to avoid storms and save fuel. Our software combines forecasts, currents and the characteristics of each vessel, and gives the captain a recommendation that is updated every hour. Shipping companies save thousands of tonnes of fuel with it every year.
+
+What we need
+
+Our backend team in Zurich is looking for a software engineer who enjoys turning large amounts of data into reliable answers. You will work on the routing service and on the interfaces through which ships and shipping companies use it. The service is written in Java, and the numerical part is in the hands of a separate team that sits in the next room.
+
+Your work
+
+- Build and improve services with Java 21, Spring Boot and PostgreSQL
+- Reduce the time between a new forecast and a new route
+- Make sure that ships with a poor connection still get their data
+- Write tests, documentation and code that others like to read
+- Take part in planning and in the technical direction of the product
+
+How the team works
+
+We are eight engineers with very different backgrounds, among them a former ship's officer. We work in short cycles, release every week and talk to our customers directly. Whoever builds something also looks after it in production, with the support of the whole team. If something goes wrong, we ask what we can learn from it and not whose fault it was.
+
+What you bring along
+
+- 5+ years of professional experience in backend development with Java
+- Good knowledge of relational databases and asynchronous processing
+- Experience with containers and with automated delivery
+- Interest in geography, the sea or the weather, ideally in all three
+- Good spoken and written English, which is the language of the company
+
+What we offer you
+
+This is a permanent position with a workload of 80 to 100 percent. You will have five weeks of holiday, flexible hours without core time and up to three days a week at home. The office is in Zurich Seefeld, a short walk from the water, and yes, some of us go for a swim at lunchtime. We contribute to your public transport pass, pay for training and give everyone two days a year for a social project of their choice.
+
+The way to us
+
+Write to crew@weatherrouting.example.com and attach your CV. Tell us in two or three sentences what you would like to learn next. We answer within a week and start with a short video call, so that both sides can see whether it makes sense to go on. After that you will meet three members of the team in our office and discuss a technical question with them. We decide quickly and always explain our decision.

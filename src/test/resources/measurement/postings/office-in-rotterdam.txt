@@ -1,0 +1,25 @@
+Example Quay Systems writes the software that tells container terminals what to do next. Our planning engine decides which crane moves which box, in what order and onto which truck, and it has to do so again every few seconds, because ships arrive late and trucks arrive early. Terminals on three continents rely on it around the clock.
+
+About the role
+
+We are looking for a senior backend engineer for the team that owns the planning engine. You will design services in Java and Kotlin, take part in architecture decisions and see your work in production within days, not months. You will work closely with two operations researchers who bring the algorithms, while you make sure that these algorithms run fast, survive a restart and can be understood by the people who operate them at night.
+
+What you will do
+
+- Develop event-driven services with Spring Boot, Kafka and PostgreSQL
+- Break the oldest part of the engine into pieces that can be tested on their own
+- Improve our monitoring, so that we hear about a problem before a customer does
+- Review the code of your colleagues and have yours reviewed
+- Explain technical trade-offs to product managers in plain words
+
+What you bring
+
+You have built and run backend systems for a good number of years, and you know the JVM well enough to read a heap dump without panic. You are used to writing tests, you care about readable code, and you can tell when a simple solution is good enough. Experience with logistics is welcome, but curiosity about it matters more. Our language at work is English, both spoken and written.
+
+What we offer
+
+This is a permanent position with a competitive salary, a pension plan and thirty days of holiday. You choose your own equipment, and there is a yearly budget for books, courses and conferences. We believe in focused work, so there are no meetings on Wednesdays. Most of us come to the Rotterdam office twice a week, usually on Tuesday and Thursday, and have lunch together with a view of the harbour, and the remaining days are yours to plan. New colleagues get a mentor for the first three months and visit a terminal in their first weeks, in a helmet and boots that we provide.
+
+How to apply
+
+Send us your CV and tell us briefly about a system you are proud of. We will invite you to a first video call, followed by a technical conversation with two engineers and a visit to the team. There are no puzzles and no homework. The whole process usually takes two to three weeks, and you will hear from us either way. Write to people@quay.example.com if you have any questions before you apply.

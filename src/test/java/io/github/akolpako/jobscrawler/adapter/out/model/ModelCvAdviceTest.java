@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
@@ -27,6 +28,7 @@ class ModelCvAdviceTest {
             ProviderKind.ANTHROPIC,
             ModelKeyFixture.create().build().key(),
             ModelTableFixture.SONNET,
+            Effort.LOW,
             true,
             false,
             CallCancel.NEVER);

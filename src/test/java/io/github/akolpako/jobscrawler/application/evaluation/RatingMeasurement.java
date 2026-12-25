@@ -53,6 +53,7 @@ public final class RatingMeasurement {
                                         .formatted(
                                                 order.access()
                                                         .model(AiTask.RATING)
+                                                        .model()
                                                         .model(),
                                                 order.repeats(),
                                                 outcomes.size(),

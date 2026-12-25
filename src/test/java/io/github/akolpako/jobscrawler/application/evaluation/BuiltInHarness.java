@@ -28,7 +28,6 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
@@ -45,14 +44,11 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.BeforeEach;
@@ -141,12 +137,8 @@ abstract class BuiltInHarness {
             BuiltInJournal journalOf,
             EvaluationModel modelOf,
             ModelTables tablesOf) {
-        ModelKeyService keyModels = new ModelKeyService(
-                keys,
-                new ModelSettingsService(settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                catalog,
-                new UnknownModelsLine(tablesOf),
-                clock);
+        ModelKeyService keyModels =
+                new ModelKeyService(keys, settings, catalog, new UnknownModelsLine(tablesOf), clock);
         return new BuiltInEvaluationService(
                 new ModelAccess(settings, keys, tablesOf, keyModels),
                 new BuiltInSteps(

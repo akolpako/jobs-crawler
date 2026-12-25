@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.RequestRecorder;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
@@ -54,11 +54,11 @@ class BuiltInRequestsTest extends BuiltInHarness {
                 .toList();
     }
 
-    private static ModelSettingsFixture allOn() {
-        return ModelSettingsFixture.create().withBriefs(true).withLimits(50, "0");
+    private static AiSettingsFixture allOn() {
+        return AiSettingsFixture.create().withBriefs(true).withLimits(50, "0");
     }
 
-    private void run(ModelSettingsFixture chosen) {
+    private void run(AiSettingsFixture chosen) {
         settings.save(chosen.build());
         recorded.start();
         executor.runAll();
@@ -156,7 +156,7 @@ class BuiltInRequestsTest extends BuiltInHarness {
     @ParameterizedTest(name = "{0}")
     @MethodSource("choices")
     void run_choiceOfModels_sendsEachTaskToItsModel(
-            String name, ModelSettingsFixture chosen, List<String> ids, String expected) {
+            String name, AiSettingsFixture chosen, List<String> ids, String expected) {
         catalog.offers(offered(ids));
 
         run(chosen);

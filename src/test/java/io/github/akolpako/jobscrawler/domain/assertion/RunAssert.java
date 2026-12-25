@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
 import io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -293,13 +293,13 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
-    /** A call for CV advice that recorded {@code expected} as the choice of the AI settings. */
-    public RunAssert hasCvAdviceChoice(ModelChoice expected) {
+    /** A call for CV advice that recorded {@code expected} as the tier of the AI settings. */
+    public RunAssert hasCvAdviceTier(ModelTier expected) {
         isNotNull();
         Assertions.assertThat(actual.cvAdvice())
                 .as("CV advice of %s", subject())
                 .get()
-                .extracting(CvAdviceRun::choice)
+                .extracting(CvAdviceRun::tier)
                 .isEqualTo(expected);
         return this;
     }
@@ -319,9 +319,15 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
-    /** A run of the built-in evaluation started with this choice of models. */
-    public RunAssert hasChoice(ModelChoice expected) {
-        Assertions.assertThat(builtIn().choice()).as("choice of %s", subject()).isEqualTo(expected);
+    /** A run of the built-in evaluation started with this tier for all its tasks. */
+    public RunAssert hasTier(ModelTier expected) {
+        Assertions.assertThat(builtIn().tier()).as("tier of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation started with settings that no single tier describes. */
+    public RunAssert hasNoTier() {
+        Assertions.assertThat(builtIn().tier()).as("tier of %s", subject()).isNull();
         return this;
     }
 

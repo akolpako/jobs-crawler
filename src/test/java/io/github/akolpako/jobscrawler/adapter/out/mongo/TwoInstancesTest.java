@@ -69,7 +69,6 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
@@ -102,8 +101,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -516,8 +513,7 @@ class TwoInstancesTest {
                     tables,
                     new ModelKeyService(
                             keys,
-                            new ModelSettingsService(
-                                    modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            modelSettings,
                             new FakeModelCatalog(),
                             new UnknownModelsLine(tables),
                             Clock.systemUTC()));

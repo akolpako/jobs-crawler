@@ -35,10 +35,10 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
@@ -342,7 +342,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_costLimitBeforeCorrection_storesTheUnquotedRating() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.10").build());
+            settings.save(AiSettingsFixture.create().withLimits(100, "0.10").build());
             model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS))));
 
             Run run = startedAndRun();
@@ -465,7 +465,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_costLimitAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withBriefs(true)
                     .withLimits(100, "0.20")
                     .build());
@@ -642,7 +642,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_costLimitWhileCorrectionsAreLeft_leavesItWaiting() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.10").build());
+            settings.save(AiSettingsFixture.create().withLimits(100, "0.10").build());
             model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNMARKED), ratingJson(first, FITS))));
 
             Run run = startedAndRun();
@@ -1105,8 +1105,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_economy_leavesHaikuToThinkAtTheRating() {
-            settings.save(
-                    ModelSettingsFixture.create().withTier(ModelTier.ECONOMY).build());
+            settings.save(AiSettingsFixture.create().withTier(ModelTier.ECONOMY).build());
 
             startedAndRun();
 
@@ -1119,7 +1118,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         @ParameterizedTest
         @EnumSource(names = {"BALANCED", "QUALITY"})
         void run_otherTiers_rateAsTheyAnswerEveryOtherCall(ModelTier tier) {
-            settings.save(ModelSettingsFixture.create().withTier(tier).build());
+            settings.save(AiSettingsFixture.create().withTier(tier).build());
 
             startedAndRun();
 
@@ -1131,7 +1130,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_unknownModelChosenByHand_isMadeToCallToolAtTheRating() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, "claude-haiku-9")
                     .withLimits(100, "0")
                     .build());
@@ -1208,7 +1207,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_briefsTurnedOff_writesNoneAndSkipsNone() {
-            settings.save(ModelSettingsFixture.create().withBriefs(false).build());
+            settings.save(AiSettingsFixture.create().withBriefs(false).build());
 
             Run run = startedAndRun();
 
@@ -1434,7 +1433,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         private static final Instant A_DAY_LATER = NOW.plus(Duration.ofDays(1));
 
         private void sonnetRatesWithin(String costUsd) {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
                     .withTranslate(false)
                     .withLimits(100, costUsd)
@@ -1532,7 +1531,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_translationEstimatedAboveWhatIsLeft_isNotStartedAndEndsLimit() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.QUALITY)
                     .withTranslate(true)
                     .withLimits(100, "0.03")
@@ -1548,7 +1547,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
         @Test
         void run_briefEstimatedAboveWhatIsLeft_isNotStarted() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
                     .withBriefs(true)
                     .withTranslate(false)

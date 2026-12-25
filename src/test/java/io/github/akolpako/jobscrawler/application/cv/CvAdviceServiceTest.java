@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
@@ -36,13 +37,12 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
-import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiSettings;
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
@@ -147,7 +147,7 @@ class CvAdviceServiceTest extends CvAdviceHarness {
 
         @Test
         void startReview_adviceOff_refuses() {
-            settings.save(ModelSettingsFixture.create().withCvAdvice(false).build());
+            settings.save(AiSettingsFixture.create().withCvAdvice(false).build());
 
             assertThatThrownBy(service::startReview)
                     .isInstanceOf(InvalidValueException.class)
@@ -227,8 +227,8 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         }
 
         private void chooseTier(ModelTier tier) {
-            ModelSettingsFixture changed = ModelSettingsFixture.create().withTier(tier);
-            settings.find().map(ModelSettings::version).ifPresent(changed::withVersion);
+            AiSettingsFixture changed = AiSettingsFixture.create().withTier(tier);
+            settings.find().map(AiSettings::version).ifPresent(changed::withVersion);
             settings.save(changed.build());
         }
 
@@ -244,10 +244,7 @@ class CvAdviceServiceTest extends CvAdviceHarness {
 
             Run run = reviewedAndRun();
 
-            RunAssert.assertThat(run)
-                    .isOk()
-                    .hasCvAdviceChoice(new ModelChoice.Auto(tier))
-                    .hasCvAdviceModel(expected);
+            RunAssert.assertThat(run).isOk().hasCvAdviceTier(tier).hasCvAdviceModel(expected);
         }
 
         @ParameterizedTest
@@ -263,7 +260,7 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         }
 
         @Test
-        void startReview_economyAndNoModelOfBalanced_namesBalancedTier() {
+        void startReview_economyAndNoModelOfItsList_namesEconomy() {
             chooseTier(ModelTier.ECONOMY);
             catalog.offers(List.of(OfferedModelFixture.of(ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
                     .build()));
@@ -272,20 +269,23 @@ class CvAdviceServiceTest extends CvAdviceHarness {
 
             RunAssert.assertThat(run)
                     .hasCvAdviceEnded(StopReason.MODEL_UNAVAILABLE)
-                    .hasErrors("No model of the tier balanced is available to the key of Anthropic");
+                    .hasErrors("No model of the tier economy is available to the key of Anthropic");
         }
 
         @Test
         void availability_balanced_estimatesAsQualityAndAboveEconomy() {
             chooseTier(ModelTier.QUALITY);
-            BigDecimal quality =
-                    service.availability(records.find().orElseThrow()).estimateUsd();
+            BigDecimal quality = service.availability(
+                            AiTask.CV_REVIEW, records.find().orElseThrow())
+                    .estimateUsd();
             chooseTier(ModelTier.ECONOMY);
-            BigDecimal economy =
-                    service.availability(records.find().orElseThrow()).estimateUsd();
+            BigDecimal economy = service.availability(
+                            AiTask.CV_REVIEW, records.find().orElseThrow())
+                    .estimateUsd();
             chooseTier(ModelTier.BALANCED);
 
-            AdviceAvailability balanced = service.availability(records.find().orElseThrow());
+            AdviceAvailability balanced =
+                    service.availability(AiTask.CV_REVIEW, records.find().orElseThrow());
 
             assertThat(quality).isNotNull();
             assertThat(balanced.estimateUsd()).isEqualTo(quality).isNotEqualTo(economy);
@@ -294,7 +294,7 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         @Test
         void availability_defaultTier_pricesAnswerWithThinkingOnOpus() {
             AdviceAvailability availability =
-                    service.availability(records.find().orElseThrow());
+                    service.availability(AiTask.CV_REVIEW, records.find().orElseThrow());
 
             assertThat(availability.estimateUsd()).isEqualByComparingTo("0.18");
         }
@@ -497,7 +497,7 @@ class CvAdviceServiceTest extends CvAdviceHarness {
 
         @Test
         void startAfterUpload_adviceOff_startsNothing() {
-            settings.save(ModelSettingsFixture.create().withCvAdvice(false).build());
+            settings.save(AiSettingsFixture.create().withCvAdvice(false).build());
 
             service.startAfterUpload();
 
@@ -517,10 +517,10 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         void availability_noKey_isBlockedWithEstimate() {
             keys.delete(ProviderKind.ANTHROPIC);
             settings.save(
-                    ModelSettingsFixture.create().withTier(ModelTier.BALANCED).build());
+                    AiSettingsFixture.create().withTier(ModelTier.BALANCED).build());
 
             AdviceAvailability availability =
-                    service.availability(records.find().orElseThrow());
+                    service.availability(AiTask.CV_REVIEW, records.find().orElseThrow());
 
             assertThat(availability.blockedBy()).isEqualTo(AdviceAvailability.Blocker.KEY_MISSING);
             assertThat(availability.estimateUsd()).isNotNull();

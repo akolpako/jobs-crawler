@@ -1,5 +1,9 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
+import java.util.Map;
+import org.junit.jupiter.params.provider.CsvSource;
+import java.util.Date;
+import org.bson.types.Decimal128;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
@@ -31,10 +35,10 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
@@ -112,6 +116,9 @@ class MongoLegacyDocumentsTest {
 
     @Autowired
     private MongoModelKeyRepository modelKeys;
+
+    @Autowired
+    private MongoModelSettingsRepository modelSettings;
 
     @TempDir
     private Path secrets;
@@ -645,12 +652,9 @@ class MongoLegacyDocumentsTest {
     @Nested
     class OldDefaultCostLimit {
 
-        @Autowired
-        private MongoModelSettingsRepository modelSettings;
-
         private void storedWithCostLimit(String costUsd) {
             modelSettings.save(
-                    ModelSettingsFixture.create().withLimits(100, costUsd).build());
+                    AiSettingsFixture.create().withLimits(100, costUsd).build());
         }
 
         @Test
@@ -661,7 +665,7 @@ class MongoLegacyDocumentsTest {
 
             assertThat(changed).isOne();
             assertThat(modelSettings.find())
-                    .contains(ModelSettingsFixture.create()
+                    .contains(AiSettingsFixture.create()
                             .withLimits(100, "0.00")
                             .withVersion(1)
                             .build());
@@ -675,7 +679,7 @@ class MongoLegacyDocumentsTest {
 
             assertThat(changed).isZero();
             assertThat(modelSettings.find())
-                    .contains(ModelSettingsFixture.create()
+                    .contains(AiSettingsFixture.create()
                             .withLimits(100, "2.50")
                             .withVersion(0)
                             .build());
@@ -690,7 +694,7 @@ class MongoLegacyDocumentsTest {
 
             assertThat(changed).isZero();
             assertThat(modelSettings.find())
-                    .contains(ModelSettingsFixture.create()
+                    .contains(AiSettingsFixture.create()
                             .withLimits(100, "0.00")
                             .withVersion(1)
                             .build());
@@ -779,6 +783,240 @@ class MongoLegacyDocumentsTest {
             legacy.encryptModelKeys();
 
             assertThat(output.getAll().substring(before)).doesNotContain(ModelKeyFixture.KEY);
+        }
+    }
+
+    @Nested
+    class ModelsPerTask {
+
+        private static final String SETTINGS = "model_settings";
+        private static final String KEYS = "model_keys";
+
+        private void storedSettings(String choice) {
+            Document settings = Document.parse(choice)
+                    .append("_id", "model")
+                    .append("provider", "anthropic")
+                    .append("limits", limits(20, "1.50"))
+                    .append("version", 3L);
+            mongo.insert(settings, SETTINGS);
+        }
+
+        private void storedKey() {
+            mongo.insert(oldKey(), KEYS);
+        }
+
+        private static Document oldKey() {
+            return new Document("_id", "anthropic")
+                    .append("sealedKey", new Document("nonce", "bm9uY2U=").append("data", "c2VhbGVk"))
+                    .append("hint", "AbCd")
+                    .append("savedAt", Date.from(NOW))
+                    .append("version", 4L);
+        }
+
+        private static Document limits(int vacancies, String costUsd) {
+            return new Document("vacanciesPerStage", vacancies).append("costUsd", Decimal128.parse(costUsd));
+        }
+
+        private static Document preset(String tier) {
+            return new Document("choice", "preset").append("tier", tier);
+        }
+
+        private static Document fixed(String model, String effort) {
+            return fixedWithoutEffort(model).append("effort", effort);
+        }
+
+        private static Document fixedWithoutEffort(String model) {
+            return new Document("choice", "fixed").append("provider", "anthropic").append("model", model);
+        }
+
+        private static Document everyTask(Document choice) {
+            return tasks(choice, choice);
+        }
+
+        private static Document tasks(Document small, Document large) {
+            return new Document("card_check", small)
+                    .append("hard_rules", small)
+                    .append("rejection_check", small)
+                    .append("translation", small)
+                    .append("rating", large)
+                    .append("company_briefs", large)
+                    .append("cv_review", large)
+                    .append("cv_fit", large);
+        }
+
+        private Map<String, List<Document>> everythingStored() {
+            return Map.of(SETTINGS, mongo.findAll(Document.class, SETTINGS), KEYS, mongo.findAll(Document.class, KEYS));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"economy", "balanced", "quality"})
+        void giveTasksTheirModels_tier_isThePresetOfEveryTask(String tier) {
+            storedSettings("{'mode': 'auto', 'tier': '%s', 'briefs': true, 'translate': true}".formatted(tier));
+
+            int changed = legacy.giveTasksTheirModels();
+
+            assertThat(changed).isOne();
+            documents
+                    .assertThat(SETTINGS, "model")
+                    .hasField("tasks", everyTask(preset(tier)))
+                    .hasField("evaluate", "api")
+                    .hasField("prepare", "api")
+                    .hasField("limits", limits(20, "1.50"))
+                    .hasField("version", 4L)
+                    .hasNoFields(
+                            "provider", "mode", "tier", "smallModel", "largeModel", "briefs", "translate", "cvAdvice");
+        }
+
+        @Test
+        void giveTasksTheirModels_twoModels_isTheModelOfEachTaskAtItsDefaultEffort() {
+            storedSettings("""
+                    {"mode": "manual", "smallModel": "claude-haiku-5-5", "largeModel": "claude-sonnet-5-5",
+                     "briefs": true, "translate": true, "cvAdvice": true}""");
+
+            legacy.giveTasksTheirModels();
+
+            documents
+                    .assertThat(SETTINGS, "model")
+                    .hasField(
+                            "tasks",
+                            tasks(fixed("claude-haiku-5-5", "medium"), fixed("claude-sonnet-5-5", "high")))
+                    .hasField("limits", limits(20, "1.50"))
+                    .hasNoFields("mode", "smallModel", "largeModel");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"claude-haiku-4-5-20251001", "claude-sonnet-9"})
+        void giveTasksTheirModels_modelWithoutKnownLevels_getsNoEffort(String model) {
+            storedSettings(
+                    "{'mode': 'manual', 'smallModel': '%1$s', 'largeModel': '%1$s', 'briefs': true, 'translate': true}"
+                            .formatted(model));
+
+            legacy.giveTasksTheirModels();
+
+            documents.assertThat(SETTINGS, "model").hasField("tasks", everyTask(fixedWithoutEffort(model)));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "briefs,    company_briefs, company_briefs",
+            "translate, translation,    translation",
+            "cvAdvice,  cv_review,      cv_fit"
+        })
+        void giveTasksTheirModels_switchedOff_isOffForItsTasks(String option, String first, String second) {
+            storedSettings("{'mode': 'auto', 'tier': 'quality', '%s': false}".formatted(option));
+
+            legacy.giveTasksTheirModels();
+
+            documents
+                    .assertThat(SETTINGS, "model")
+                    .hasField(
+                            "tasks",
+                            everyTask(preset("quality"))
+                                    .append(first, new Document("choice", "off"))
+                                    .append(second, new Document("choice", "off")));
+        }
+
+        @Test
+        void giveTasksTheirModels_keyWithoutSettings_worksByBalancedAsBefore() {
+            storedKey();
+
+            legacy.giveTasksTheirModels();
+
+            documents
+                    .assertThat(SETTINGS, "model")
+                    .hasField("tasks", everyTask(preset("balanced")))
+                    .hasField("evaluate", "api")
+                    .hasField("prepare", "api")
+                    .hasField("limits", limits(100, "0.00"))
+                    .hasField("version", 0L);
+        }
+
+        @Test
+        void giveTasksTheirModels_storedKey_isOnlyMarked() {
+            storedKey();
+
+            legacy.giveTasksTheirModels();
+
+            assertThat(mongo.findById("anthropic", Document.class, KEYS))
+                    .isEqualTo(oldKey().append("shape", 2).append("version", 5L));
+        }
+
+        @Test
+        void giveTasksTheirModels_keyAndSettings_keepsTheSettingsOfTheUser() {
+            storedSettings("{'mode': 'auto', 'tier': 'economy'}");
+            storedKey();
+
+            legacy.giveTasksTheirModels();
+
+            documents.assertThat(SETTINGS, "model").hasField("tasks", everyTask(preset("economy")));
+        }
+
+        @Test
+        void giveTasksTheirModels_keyOfThisServerWithoutSettings_getsNoPlan() {
+            mongo.insert(oldKey().append("shape", 2), KEYS);
+
+            int changed = legacy.giveTasksTheirModels();
+
+            assertThat(changed).isZero();
+            assertThat(mongo.findAll(Document.class, SETTINGS)).isEmpty();
+        }
+
+        @Test
+        void giveTasksTheirModels_nothingStored_writesNothing() {
+            int changed = legacy.giveTasksTheirModels();
+
+            assertThat(changed).isZero();
+            assertThat(mongo.findAll(Document.class, SETTINGS)).isEmpty();
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "{'mode': 'auto', 'tier': 'balanced', 'briefs': false, 'translate': false, 'cvAdvice': false}",
+                    "{'mode': 'manual', 'smallModel': 'claude-haiku-4-5-20251001', 'largeModel': 'claude-opus-5-5'}"
+                })
+        void giveTasksTheirModels_runTwice_changesNothingMore(String choice) {
+            storedSettings(choice);
+            storedKey();
+            legacy.giveTasksTheirModels();
+            Map<String, List<Document>> afterFirst = everythingStored();
+
+            int changed = legacy.giveTasksTheirModels();
+
+            assertThat(changed).isZero();
+            assertThat(everythingStored()).isEqualTo(afterFirst);
+        }
+
+        @Test
+        void giveTasksTheirModels_keyWithoutSettingsRunTwice_changesNothingMore() {
+            storedKey();
+            legacy.giveTasksTheirModels();
+            Map<String, List<Document>> afterFirst = everythingStored();
+
+            int changed = legacy.giveTasksTheirModels();
+
+            assertThat(changed).isZero();
+            assertThat(everythingStored()).isEqualTo(afterFirst);
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "claude-haiku-5-5,  medium",
+            "claude-sonnet-5-6, medium",
+            "claude-sonnet-5-5, high",
+            "claude-sonnet-5,   high",
+            "claude-opus-5-6,   medium",
+            "claude-opus-5-5,   medium",
+            "claude-opus-5,     high"
+        })
+        void giveTasksTheirModels_modelWithLevels_getsTheOneItWorkedAtUnasked(String model, String effort) {
+            storedSettings(
+                    "{'mode': 'manual', 'smallModel': '%1$s', 'largeModel': '%1$s', 'briefs': true, 'translate': true}"
+                            .formatted(model));
+
+            legacy.giveTasksTheirModels();
+
+            documents.assertThat(SETTINGS, "model").hasField("tasks", everyTask(fixed(model, effort)));
         }
     }
 }

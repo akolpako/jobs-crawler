@@ -19,8 +19,8 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
@@ -143,7 +143,7 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
 
         @Test
         void run_translateOff_makesNoCallAndSavesNothing() {
-            settings.save(ModelSettingsFixture.create().withTranslate(false).build());
+            settings.save(AiSettingsFixture.create().withTranslate(false).build());
 
             Run run = startedAndRun();
 

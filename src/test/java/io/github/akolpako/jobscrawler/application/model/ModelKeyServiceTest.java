@@ -23,13 +23,11 @@ import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -302,8 +300,7 @@ class ModelKeyServiceTest {
     private static ModelKeyService serviceOf(ModelKeyRepository keys, ModelCatalog catalog) {
         return new ModelKeyService(
                 keys,
-                new ModelSettingsService(
-                        new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                new FakeModelSettingsRepository(),
                 catalog,
                 new UnknownModelsLine(
                         new FakeModelTables(ModelTableFixture.create().build())),

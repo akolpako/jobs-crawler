@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
@@ -136,7 +137,7 @@ class RunTest {
         run.startCardCheck();
 
         RunAssert.assertThat(run)
-                .hasCardCheck(new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, null))
+                .hasCardCheck(new CardCheckRun(null, null, List.of(), CardCheckCounters.ZERO, null))
                 .hasModelCost("0.00");
     }
 
@@ -179,6 +180,7 @@ class RunTest {
         RunAssert.assertThat(run)
                 .hasCardCheck(new CardCheckRun(
                         HAIKU,
+                        Effort.MEDIUM,
                         List.of(new ModelUsage(HAIKU, new TokenUsage(1500, 150, 25, 35, 1), new BigDecimal("0.03"))),
                         CardCheckCounters.ZERO,
                         null))
@@ -204,14 +206,14 @@ class RunTest {
         run.cardChecked(new CardCheckCounters(5, 1, 1, 2));
 
         RunAssert.assertThat(run)
-                .hasCardCheck(new CardCheckRun(null, List.of(), new CardCheckCounters(15, 5, 3, 3), null));
+                .hasCardCheck(new CardCheckRun(null, null, List.of(), new CardCheckCounters(15, 5, 3, 3), null));
     }
 
     @Test
     void chooseCardModel_secondOne_throws() {
         Run run = RunFixture.collect().withCardModel(HAIKU.model()).build();
 
-        assertThatThrownBy(() -> run.chooseCardModel(HAIKU)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> run.chooseCardModel(HAIKU, Effort.LOW)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -222,7 +224,7 @@ class RunTest {
 
         RunAssert.assertThat(run)
                 .hasStatus(RunStatus.RUNNING)
-                .hasCardCheck(new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, CardCheckOutcome.NO_KEY));
+                .hasCardCheck(new CardCheckRun(null, null, List.of(), CardCheckCounters.ZERO, CardCheckOutcome.NO_KEY));
     }
 
     @ParameterizedTest
@@ -235,7 +237,7 @@ class RunTest {
 
     private static Stream<Consumer<Run>> changesOfACardCheck() {
         return Stream.of(
-                run -> run.chooseCardModel(HAIKU),
+                run -> run.chooseCardModel(HAIKU, Effort.LOW),
                 run -> run.used(HAIKU, TokenUsage.NONE, BigDecimal.ONE),
                 run -> run.cardChecked(CardCheckCounters.ZERO),
                 run -> run.endCardCheck(CardCheckOutcome.DONE));

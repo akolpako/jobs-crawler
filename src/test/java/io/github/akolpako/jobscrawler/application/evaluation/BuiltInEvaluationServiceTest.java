@@ -9,12 +9,11 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltI
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
@@ -45,7 +44,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .hasStage(RunStage.EVALUATE)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasChoice(new ModelChoice.Auto(ModelTier.BALANCED))
+                    .hasTier(ModelTier.BALANCED)
                     .hasTasks(RunTasksFixture.create()
                             .with(AiTask.COMPANY_BRIEFS, ModelTableFixture.SONNET)
                             .with(AiTask.TRANSLATION, ModelTableFixture.HAIKU)
@@ -67,7 +66,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_briefsAndTranslationOff_recordsOnlyTheTasksOfTheTwoSteps() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
                     .withBriefs(false)
                     .withTranslate(false)
@@ -79,7 +78,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_modelWithoutWebSearch_recordsWhyTheBriefsHadNone() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
                     .withBriefs(true)
                     .withTranslate(false)
@@ -102,13 +101,13 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_manualModelsOffered_recordsThemAndManualChoice() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.SONNET, ModelTableFixture.OPUS)
                     .build());
 
             RunAssert.assertThat(startedAndRun())
                     .hasStopReason(StopReason.DONE)
-                    .hasChoice(new ModelChoice.Manual(ModelTableFixture.SONNET, ModelTableFixture.OPUS))
+                    .hasNoTier()
                     .hasTasks(RunTasksFixture.create()
                             .withFilter(ModelTableFixture.SONNET)
                             .with(AiTask.RATING, ModelTableFixture.OPUS)
@@ -167,7 +166,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_manualModelNotOffered_endsWithoutModels() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, ModelTableFixture.OPUS)
                     .build());
             catalog.offers(List.of(HAIKU, SONNET));
@@ -211,7 +210,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_manualModelWithoutPriceAndLimitByMoney_isRefused() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, "claude-sonnet-5-7")
                     .build());
 
@@ -223,7 +222,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
         @Test
         void start_manualModelWithoutPriceAndNoLimitByMoney_starts() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels(ModelTableFixture.HAIKU, "claude-sonnet-5-7")
                     .withLimits(10, "0")
                     .build());

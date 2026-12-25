@@ -49,7 +49,10 @@ public final class FilterMeasurement {
         return Stream.of(
                         List.of("Model %s, repeats %d, vacancies %d in %d batches"
                                 .formatted(
-                                        order.access().model(AiTask.HARD_RULES).model(),
+                                        order.access()
+                                                .model(AiTask.HARD_RULES)
+                                                .model()
+                                                .model(),
                                         order.repeats(),
                                         outcomes.size(),
                                         results.size())),

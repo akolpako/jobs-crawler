@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
+import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
+import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
 import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
@@ -98,6 +100,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ReviewUseCase.class,
             ManageRuleProposalsUseCase.class,
             ConfigureModelUseCase.class,
+            ConfigurePlanUseCase.class,
+            ModelOptionsQuery.class,
             ModelUsageQuery.class,
             ManageModelKeyUseCase.class,
             ManageCriteriaUseCase.class,
@@ -133,7 +137,9 @@ public @interface RestSliceTest {
         ModelChoicesService choices(FakeModelKeyRepository keys) {
             return new ModelChoicesService(
                     new ModelSettingsService(
-                            new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            new FakeModelSettingsRepository(),
+                            new PreferenceTables(Set.of(ProviderKind.ANTHROPIC)),
+                            new FakeModelTables(ModelTableFixture.create().build())),
                     keys,
                     new FakeModelTables(ModelTableFixture.create().build()));
         }

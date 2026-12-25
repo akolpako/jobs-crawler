@@ -48,6 +48,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceCandidateFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
@@ -484,8 +485,11 @@ class ModelEvaluationTest {
             "Bern",
             List.of());
 
-    private static final ModelTarget THINKS_ONLY_TO_RATE =
-            new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, true, false, CallCancel.NEVER);
+    private static final ModelTarget THINKS_EVERYWHERE = new ModelTarget(
+            ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, Effort.LOW, false, false, CallCancel.NEVER);
+
+    private static final ModelTarget THINKS_ONLY_TO_RATE = new ModelTarget(
+            ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, Effort.LOW, true, false, CallCancel.NEVER);
 
     private static ModelTarget targetOfTable(String model) {
         KnownModel known = new ModelTableResources(JSON)
@@ -496,6 +500,7 @@ class ModelEvaluationTest {
                 ProviderKind.ANTHROPIC,
                 KEY,
                 model,
+                known.defaultEffort(),
                 known.forcedToolChoice(),
                 known.ratingForcedToolChoice(),
                 CallCancel.NEVER);
@@ -821,7 +826,7 @@ class ModelEvaluationTest {
 
         @Test
         void rate_modelThatThinksOnlyToRate_changesNothingElseInTheRequest() {
-            evaluation.rate(ratingBy(new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, false)));
+            evaluation.rate(ratingBy(THINKS_EVERYWHERE));
             ProviderRequest thinkingEverywhere = client.request();
 
             evaluation.rate(ratingBy(THINKS_ONLY_TO_RATE));

@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.io.IOException;
@@ -44,8 +45,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -192,7 +195,9 @@ class AnthropicClientTest extends ProviderClientContract {
 
         assertThat(models)
                 .containsExactly(
-                        OfferedModelFixture.create().build(),
+                        OfferedModelFixture.create()
+                                .withEfforts(Effort.LOW, Effort.MEDIUM, Effort.HIGH)
+                                .build(),
                         OfferedModelFixture.of("claude-sonnet-5-5", "Claude Sonnet 5.5", "sonnet")
                                 .withCreatedAt(Instant.parse("2026-09-15T00:00:00Z"))
                                 .withWebSearch(null)
@@ -334,10 +339,31 @@ class AnthropicClientTest extends ProviderClientContract {
                              "messages": [{"role": "user", "content": "{\\"vacancies\\": []}"}],
                              "tools": [{"name": "submit_filter", "description": "Submit the verdicts", "strict": true,
                                         "input_schema": {"type": "object"}}],
-                             "tool_choice": {"type": "tool", "name": "submit_filter"}}""", true))
+                             "tool_choice": {"type": "tool", "name": "submit_filter"},
+                             "output_config": {"effort": "low"}}""", true))
                     .andRespond(toolCall("submit_filter"));
 
             client.send(KEY, request("submit_filter", true));
+        }
+
+        @ParameterizedTest
+        @EnumSource(Effort.class)
+        void send_effort_namesItsLevel(Effort effort) {
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.output_config.effort")
+                            .value(effort.name().toLowerCase(Locale.ROOT)))
+                    .andRespond(toolCall("submit_filter"));
+
+            client.send(KEY, requestAt(effort, 4000));
+        }
+
+        @Test
+        void send_modelWithoutLevels_leavesEffortOut() {
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.output_config").doesNotExist())
+                    .andRespond(toolCall("submit_filter"));
+
+            client.send(KEY, requestAt(null, 4000));
         }
 
         @Test
@@ -453,6 +479,27 @@ class AnthropicClientTest extends ProviderClientContract {
         }
 
         @Test
+        void send_cutNearTheLongestAnswer_growsToItOnly() {
+            server.expect(requestTo(MESSAGES)).andRespond(json("message-max-tokens.json"));
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.max_tokens").value(128_000))
+                    .andRespond(toolCall("submit_filter"));
+
+            ProviderReply reply = client.send(KEY, requestAt(Effort.MAX, 100_000));
+
+            assertThat(reply.stopReason()).isEqualTo("tool_use");
+        }
+
+        @Test
+        void send_longestAnswerCut_isNotAskedAgain() {
+            server.expect(once(), requestTo(MESSAGES)).andRespond(json("message-max-tokens.json"));
+
+            ProviderReply reply = client.send(KEY, requestAt(Effort.MAX, 128_000));
+
+            assertThat(reply.stopReason()).isEqualTo("max_tokens");
+        }
+
+        @Test
         void send_textBesideCall_keepsText() {
             givenToolCall("submit_filter");
 
@@ -464,6 +511,7 @@ class AnthropicClientTest extends ProviderClientContract {
         private ProviderRequest briefRequest() {
             return new ProviderRequest(
                     "claude-sonnet-5-5",
+                    null,
                     List.of(new SystemBlock("Write a brief.", false)),
                     List.of(new ProviderTurn(ProviderTurn.Role.USER, "Example Systems AG")),
                     new ReplyTool("save_brief", "Save the brief", JSON.readTree("{\"type\": \"object\"}"), false),
@@ -724,4 +772,17 @@ class AnthropicClientTest extends ProviderClientContract {
     }
 
     private record Failing(int status, String file) {}
+
+    private static ProviderRequest requestAt(@Nullable Effort effort, int maxTokens) {
+        ProviderRequest usual = request("submit_filter", true);
+        return new ProviderRequest(
+                usual.model(),
+                effort,
+                usual.system(),
+                usual.turns(),
+                usual.tool(),
+                usual.webSearches(),
+                maxTokens,
+                usual.cancel());
+    }
 }

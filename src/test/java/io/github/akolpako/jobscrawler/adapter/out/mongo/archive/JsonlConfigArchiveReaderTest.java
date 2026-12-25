@@ -456,7 +456,7 @@ class JsonlConfigArchiveReaderTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            {"schemaVersion": 17, "scope": "config", "counts": {"sources": 1, "settings": 1}} | is newer than this server's 16
+            {"schemaVersion": 18, "scope": "config", "counts": {"sources": 1, "settings": 1}} | is newer than this server's 17
             {"schemaVersion": 0, "scope": "config", "counts": {"sources": 1, "settings": 1}}  | schemaVersion must be a positive integer
             {"scope": "config", "counts": {"sources": 1, "settings": 1}}                      | schemaVersion must be a positive integer
             {"schemaVersion": 1, "scope": "full", "counts": {"sources": 1, "settings": 1}}    | got full

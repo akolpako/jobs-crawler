@@ -2,6 +2,8 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
@@ -12,9 +14,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,11 +37,11 @@ class ModelTableTest {
 
     @ParameterizedTest
     @EnumSource(ModelTier.class)
-    void everyTier_fillsBothRoles(ModelTier tier) {
+    void everyTier_fillsEveryTask(ModelTier tier) {
         TierModels models = ANTHROPIC.tier(tier);
 
-        assertThat(List.of(models.small(), models.large()))
-                .allSatisfy(ids -> assertThat(ids).isNotEmpty());
+        assertThat(models.tasks()).containsOnlyKeys(AiTask.values());
+        assertThat(models.tasks().values()).allSatisfy(ids -> assertThat(ids).isNotEmpty());
     }
 
     @ParameterizedTest
@@ -47,7 +49,7 @@ class ModelTableTest {
     void everyList_hasTargetPredecessorAndNeighbour(ModelTier tier) {
         TierModels models = ANTHROPIC.tier(tier);
 
-        assertThat(List.of(models.small(), models.large()))
+        assertThat(models.tasks().values())
                 .allSatisfy(ids -> assertThat(ids).hasSize(3).doesNotHaveDuplicates());
     }
 
@@ -126,7 +128,33 @@ class ModelTableTest {
 
     private static Set<String> idsOfTiers() {
         return ANTHROPIC.tiers().values().stream()
-                .flatMap(models -> Stream.concat(models.small().stream(), models.large().stream()))
+                .flatMap(models -> models.tasks().values().stream())
+                .flatMap(List::stream)
                 .collect(Collectors.toSet());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "claude-haiku-5-5,          MEDIUM",
+        "claude-sonnet-5-6,         MEDIUM",
+        "claude-opus-5-6,           MEDIUM",
+        "claude-opus-5-5,           MEDIUM",
+        "claude-sonnet-5-5,         HIGH",
+        "claude-sonnet-5,           HIGH",
+        "claude-opus-5,             HIGH",
+    })
+    void efforts_modelWithLevels_areFiveWithTheDefaultOfTheProvider(String id, Effort expected) {
+        KnownModel model = ANTHROPIC.find(id).orElseThrow();
+
+        assertThat(model.efforts()).containsExactly(Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.XHIGH, Effort.MAX);
+        assertThat(model.defaultEffort()).isEqualTo(expected);
+    }
+
+    @Test
+    void efforts_haiku45_hasNone() {
+        KnownModel model = ANTHROPIC.find("claude-haiku-4-5-20251001").orElseThrow();
+
+        assertThat(model.efforts()).isEmpty();
+        assertThat(model.defaultEffort()).isNull();
     }
 }

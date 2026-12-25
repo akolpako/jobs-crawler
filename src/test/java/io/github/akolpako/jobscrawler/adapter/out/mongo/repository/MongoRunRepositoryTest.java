@@ -17,7 +17,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunTasksFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
@@ -149,10 +148,11 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                          "smallFallback": false, "largeFallback": true, "largeInsteadOf": "claude-sonnet-5-5"}"""))
                 .isOk()
                 .hasStopReason(StopReason.DONE)
-                .hasChoice(new ModelChoice.Auto(ModelTier.BALANCED))
+                .hasTier(ModelTier.BALANCED)
                 .hasTasks(RunTasksFixture.create()
                         .with(AiTask.RATING, OPUS, SONNET)
-                        .build())
+                        .withoutEfforts()
+.build())
                 .hasUsage(
                         new ModelUsage(anthropic(HAIKU), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12")),
                         new ModelUsage(anthropic(OPUS), new TokenUsage(10, 1, 0, 0, 2), null))
@@ -168,7 +168,8 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                         .withFallback(AiTask.HARD_RULES, SONNET)
                         .withFallback(AiTask.REJECTION_CHECK, SONNET)
                         .withFallback(AiTask.RATING, OPUS)
-                        .build());
+                        .withoutEfforts()
+.build());
     }
 
     @Test
@@ -179,7 +180,8 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .hasTasks(RunTasksFixture.create()
                         .withFilter(SONNET, HAIKU)
                         .with(AiTask.RATING, OPUS)
-                        .build());
+                        .withoutEfforts()
+.build());
     }
 
     @Test
@@ -202,6 +204,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .get(RunAssert.RUN)
                 .hasCardCheck(new CardCheckRun(
                         anthropic(HAIKU),
+                        null,
                         List.of(new ModelUsage(
                                 anthropic(HAIKU), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"))),
                         new CardCheckCounters(40, 25, 5, 2),
@@ -227,8 +230,9 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                         null,
                         "cv-1",
                         ProviderKind.ANTHROPIC,
-                        new ModelChoice.Auto(ModelTier.BALANCED),
+                        ModelTier.BALANCED,
                         OPUS,
+                        null,
                         false,
                         List.of(new ModelUsage(
                                 anthropic(OPUS), new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"))),
@@ -249,9 +253,9 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .hasField(
                         "builtIn.tasks",
                         List.of(
-                                chosen("hard_rules", HAIKU).append("fallback", false),
-                                chosen("rejection_check", HAIKU).append("fallback", false),
-                                chosen("rating", OPUS)
+                                chosen("hard_rules", HAIKU).append("effort", "medium").append("fallback", false),
+                                chosen("rejection_check", HAIKU).append("effort", "medium").append("fallback", false),
+                                chosen("rating", OPUS).append("effort", "medium")
                                         .append("insteadOf", SONNET)
                                         .append("fallback", true),
                                 new Document("task", "company_briefs").append("problem", "no_web_search")))

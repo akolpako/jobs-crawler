@@ -38,15 +38,16 @@ import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
@@ -261,6 +262,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             ProviderKind.ANTHROPIC,
                             ModelKeyFixture.create().build().key(),
                             ModelTableFixture.HAIKU,
+                            Effort.MEDIUM,
                             true,
                             false,
                             CallCancel.NEVER));
@@ -312,7 +314,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_agentFiltersMeanwhile_eachCountsInItsOwnRecord() {
             fetched(3);
-            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+            settings.save(AiSettingsFixture.create().withLimits(2, "2.00").build());
             model.then(this::agentFiltersTwoMeanwhile);
 
             Run run = startedAndRun();
@@ -357,7 +359,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_vacancyLimitWithVacanciesWaiting_closesItsFilterStep() {
             fetched(5);
-            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+            settings.save(AiSettingsFixture.create().withLimits(2, "2.00").build());
 
             startedAndRun();
 
@@ -1171,7 +1173,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
         @Test
         void run_batchOfOneTooLarge_refusesItAndGoesOn() {
-            settings.save(ModelSettingsFixture.create().withLimits(1, "2.00").build());
+            settings.save(AiSettingsFixture.create().withLimits(1, "2.00").build());
             model.thenFails(ProviderFailure.TOO_LARGE);
 
             Run run = startedAndRun();
@@ -1194,7 +1196,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_vacancyLimit_takesNoMoreAndEndsLimit() {
             fetched(2);
-            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+            settings.save(AiSettingsFixture.create().withLimits(2, "2.00").build());
 
             Run run = startedAndRun();
 
@@ -1209,7 +1211,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_costLimit_callsNoMoreAndEndsLimit() {
             fetched(10);
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            settings.save(AiSettingsFixture.create().withLimits(100, "0.01").build());
             model.always(BuiltInEvaluationServiceFilterTest::costly);
 
             Run run = startedAndRun();
@@ -1221,7 +1223,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_costlyHaikuBatch_shrinksTheNextToWhatIsLeft() {
             fetched(11);
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withTier(ModelTier.BALANCED)
                     .withTranslate(false)
                     .withLimits(100, "0.01")
@@ -1243,7 +1245,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
         @Test
         void run_costLimitMidCorrection_releasesBatch() {
-            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            settings.save(AiSettingsFixture.create().withLimits(100, "0.01").build());
             model.then(call -> new FilterReply.Malformed("no tool call", EXPENSIVE, ""));
 
             Run run = startedAndRun();
@@ -1383,7 +1385,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
         @Test
         void run_unknownModelChosenByHand_isMadeToCallTool() {
-            settings.save(ModelSettingsFixture.create()
+            settings.save(AiSettingsFixture.create()
                     .withModels("claude-haiku-9", ModelTableFixture.SONNET)
                     .withLimits(100, "0")
                     .build());

@@ -30,7 +30,6 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
@@ -55,8 +54,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.time.Duration;
@@ -64,7 +61,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -168,12 +164,8 @@ abstract class CollectHarness {
     }
 
     private CardScreeningParts cardParts() {
-        ModelKeyService keyModels = new ModelKeyService(
-                keys,
-                new ModelSettingsService(modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                catalog,
-                new UnknownModelsLine(tablesInUse),
-                clock);
+        ModelKeyService keyModels =
+                new ModelKeyService(keys, modelSettings, catalog, new UnknownModelsLine(tablesInUse), clock);
         return new CardScreeningParts(
                 new ModelAccess(modelSettings, keys, tablesInUse, keyModels),
                 modelInUse,

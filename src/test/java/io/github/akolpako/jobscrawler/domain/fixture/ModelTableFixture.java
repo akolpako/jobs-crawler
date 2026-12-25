@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.LongPrompt;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
@@ -12,9 +14,13 @@ import io.github.akolpako.jobscrawler.domain.model.TokenPrice;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A table of Anthropic with the prices and the profile the design estimated the tiers on: Haiku 5.5 $0.10 / $0.50,
@@ -27,14 +33,26 @@ public final class ModelTableFixture {
     public static final String HAIKU_OLD = "claude-haiku-4-5-20251001";
     public static final String SONNET = "claude-sonnet-5-5";
     public static final String OPUS = "claude-opus-5-5";
+
+    private static final List<Effort> EFFORTS =
+            List.of(Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.XHIGH, Effort.MAX);
     public static final String WITHOUT_PRICE_IGNORED = "claude-fable-5-2";
 
     private Map<ModelTier, TierModels> tiers = new EnumMap<>(Map.of(
-            ModelTier.ECONOMY, new TierModels(List.of(HAIKU, HAIKU_OLD), List.of(HAIKU, SONNET)),
-            ModelTier.BALANCED, new TierModels(List.of(HAIKU, HAIKU_OLD), List.of(SONNET, OPUS)),
-            ModelTier.QUALITY, new TierModels(List.of(SONNET, HAIKU), List.of(OPUS, SONNET))));
+            ModelTier.ECONOMY, models(List.of(HAIKU, HAIKU_OLD), List.of(HAIKU, SONNET), List.of(SONNET, OPUS)),
+            ModelTier.BALANCED, models(List.of(HAIKU, HAIKU_OLD), List.of(SONNET, OPUS), List.of(OPUS, SONNET)),
+            ModelTier.QUALITY, models(List.of(SONNET, HAIKU), List.of(OPUS, SONNET), List.of(OPUS, SONNET))));
 
     private ModelTableFixture() {}
+
+    /** The effort a model of the table works at by default; {@code null} for one that knows no levels. */
+    public static @Nullable Effort effortOf(String model) {
+        return switch (model) {
+            case HAIKU, OPUS -> Effort.MEDIUM;
+            case SONNET -> Effort.HIGH;
+            default -> null;
+        };
+    }
 
     public static ModelTableFixture create() {
         return new ModelTableFixture();
@@ -60,10 +78,39 @@ public final class ModelTableFixture {
                                 price("0.10", "0.50"),
                                 new LongPrompt(100_000, price("0.50", "2.50")),
                                 true,
-                                false),
-                        new KnownModel(HAIKU_OLD, "Claude Haiku 4.5", "haiku", price("1", "5"), null, true, true),
-                        new KnownModel(SONNET, "Claude Sonnet 5.5", "sonnet", price("2", "10"), null, false, false),
-                        new KnownModel(OPUS, "Claude Opus 5.5", "opus", price("4", "20"), null, false, false)),
+                                false,
+                                EFFORTS,
+                                Effort.MEDIUM),
+                        new KnownModel(
+                                HAIKU_OLD,
+                                "Claude Haiku 4.5",
+                                "haiku",
+                                price("1", "5"),
+                                null,
+                                true,
+                                true,
+                                List.of(),
+                                null),
+                        new KnownModel(
+                                SONNET,
+                                "Claude Sonnet 5.5",
+                                "sonnet",
+                                price("2", "10"),
+                                null,
+                                false,
+                                false,
+                                EFFORTS,
+                                Effort.HIGH),
+                        new KnownModel(
+                                OPUS,
+                                "Claude Opus 5.5",
+                                "opus",
+                                price("4", "20"),
+                                null,
+                                false,
+                                false,
+                                EFFORTS,
+                                Effort.MEDIUM)),
                 tiers,
                 Map.of(WITHOUT_PRICE_IGNORED, "an expensive line"),
                 new CostProfile(
@@ -81,5 +128,14 @@ public final class ModelTableFixture {
     private static TokenPrice price(String input, String output) {
         BigDecimal in = new BigDecimal(input);
         return new TokenPrice(in, new BigDecimal(output), in.multiply(new BigDecimal("1.25")), in.movePointLeft(1));
+    }
+
+    private static TierModels models(List<String> small, List<String> large, List<String> advice) {
+        return new TierModels(
+                Arrays.stream(AiTask.values()).collect(Collectors.toMap(Function.identity(), task -> switch (task) {
+                    case CARD_CHECK, HARD_RULES, REJECTION_CHECK, TRANSLATION -> small;
+                    case RATING, COMPANY_BRIEFS -> large;
+                    case CV_REVIEW, CV_FIT -> advice;
+                })));
     }
 }

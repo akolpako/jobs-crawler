@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.time.Duration;
@@ -71,6 +72,7 @@ public abstract class ProviderClientContract {
     protected static ProviderRequest request(String tool, boolean forced) {
         return new ProviderRequest(
                 "claude-haiku-5-5",
+                Effort.LOW,
                 List.of(new SystemBlock("Judge the batch.", true)),
                 List.of(new ProviderTurn(ProviderTurn.Role.USER, "{\"vacancies\": []}")),
                 new ReplyTool(tool, "Submit the verdicts", JSON.readTree("{\"type\": \"object\"}"), forced),

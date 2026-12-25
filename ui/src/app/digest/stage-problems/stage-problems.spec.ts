@@ -51,18 +51,18 @@ describe('StageProblems', () => {
   });
 
   it.each<[Partial<Attention>, string]>([
-    [{ reason: 'key_rejected' }, 'Evaluation stopped: Anthropic rejected the API key.'],
-    [{ reason: 'billing' }, 'Evaluation stopped: Anthropic refused because of billing.'],
+    [{ reason: 'key_rejected' }, 'Evaluation stopped: the provider rejected the API key.'],
+    [{ reason: 'billing' }, 'Evaluation stopped: the provider refused because of billing.'],
     [
       { reason: 'model_unavailable' },
       'Evaluation stopped: no known model is available to the API key.',
     ],
     [
       { reason: 'rejected_request', error: '400' },
-      'Evaluation stopped: Anthropic rejected the request (400).',
+      'Evaluation stopped: the provider rejected the request (400).',
     ],
-    [{ reason: 'rate_limited' }, 'Evaluation stopped: Anthropic limited the requests.'],
-    [{ reason: 'unavailable' }, 'Evaluation stopped: Anthropic was not available.'],
+    [{ reason: 'rate_limited' }, 'Evaluation stopped: the provider limited the requests.'],
+    [{ reason: 'unavailable' }, 'Evaluation stopped: the provider was not available.'],
     [{ reason: 'interrupted' }, 'Evaluation stopped: the server stopped during the run.'],
     [{ reason: 'fault' }, 'Evaluation stopped by a server error.'],
     [{}, 'Evaluation failed.'],

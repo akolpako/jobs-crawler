@@ -340,10 +340,12 @@ export class WaitingView {
   private readonly sources = this.api.sources();
   /** The vacancies the built-in evaluation gave up on, by id, with the reason of the last refusal. */
   private readonly skipped = this.api.skippedVacancies();
-  private readonly skippedById = computed(
-    () =>
-      new Map((this.skipped.hasValue() ? this.skipped.value() : []).map((s) => [s.vacancyId, s])),
-  );
+  /** Empty with Evaluate left to the agent: what the built-in evaluation gave up on matters to it alone. */
+  private readonly skippedById = computed(() => {
+    const byAgent = this.pipeline.value()?.evaluate.builtIn.blockedBy === 'by_agent';
+    const skipped = !byAgent && this.skipped.hasValue() ? this.skipped.value() : [];
+    return new Map(skipped.map((s) => [s.vacancyId, s]));
+  });
   protected readonly skippedCount = computed(() => this.skippedById().size);
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
 
@@ -353,14 +355,14 @@ export class WaitingView {
     return state !== undefined && state !== 'idle';
   });
   /**
-   * Without an API key, or with Evaluate left to the agent, only the agent starts the evaluation; not so while it
-   * holds vacancies of the queue.
+   * Without an API key or a model for a task, or with Evaluate left to the agent, only the agent starts the
+   * evaluation; not so while it holds vacancies of the queue.
    */
   protected readonly onlyAgentStarts = computed(() => {
     const stage = this.stage();
     if (!stage || stage.leased > 0) return false;
     const { blockedBy } = stage.builtIn;
-    return blockedBy === 'key_missing' || blockedBy === 'by_agent';
+    return ['key_missing', 'task_without_model', 'by_agent'].includes(blockedBy ?? '');
   });
   protected readonly resetting = signal(false);
   protected readonly resetDone = signal(false);

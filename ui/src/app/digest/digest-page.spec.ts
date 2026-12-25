@@ -10,7 +10,7 @@ import { Stats } from '../api/stats';
 import { launch, run, source } from '../collect/test-data';
 import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
 import { PipelineStore } from '../pipeline/pipeline-store';
-import { SETTINGS } from '../settings/ai/ai-testing';
+import { BALANCED, OPTIONS } from '../settings/ai/plan-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { DigestPage, isoDay } from './digest-page';
 import { formatsIn } from '../i18n/i18n-testing';
@@ -365,7 +365,8 @@ describe('DigestPage', () => {
     fix().click();
     fix().click();
     play().click();
-    http.expectOne('/api/model/settings').flush(SETTINGS);
+    http.expectOne('/api/model/plan').flush(BALANCED);
+    http.expectOne('/api/model/options').flush(OPTIONS);
     await vi.waitFor(() => expect(confirmation.question()).not.toBeNull());
     fixture.detectChanges();
 

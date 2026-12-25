@@ -27,6 +27,17 @@ const WHY_BAND: Readonly<Record<string, string>> = {
 
 const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
+const AI_TASKS = {
+  card_check: 'Проверка карточек',
+  hard_rules: 'Жёсткие правила',
+  rejection_check: 'Проверка отказов',
+  company_briefs: 'Справки о компаниях',
+  rating: 'Рейтинг',
+  translation: 'Перевод',
+  cv_review: 'Разбор CV',
+  cv_fit: 'CV под вакансию',
+};
+
 export const ru: Catalog = {
   problem: {
     unknown: 'Что-то пошло не так.',
@@ -115,12 +126,12 @@ export const ru: Catalog = {
     builtIn: {
       start: 'Запустить встроенную оценку',
       noKey: 'Задайте ключ в Настройках → ИИ или запустите /jobs evaluate в Claude Code',
-      byAgent: 'Запустите /jobs evaluate в Claude Code: вакансии оценивает ваш агент',
+      byAgent: 'Запустите /jobs evaluate в Claude Code',
       noModel: (task) =>
-        `Выберите модель для ${task === 'rating' ? 'рейтинга' : 'жёстких правил'} в Настройках → ИИ или запустите /jobs evaluate в Claude Code`,
+        `Выберите модель для ${task ? `задачи «${AI_TASKS[task]}»` : 'каждой задачи'} в Настройках → ИИ или запустите /jobs evaluate в Claude Code`,
       empty: 'Оценивать нечего: очереди пусты',
       price: (model: string | null) =>
-        `Цена модели${model ? ` ${model}` : ''} неизвестна: выберите другую модель или уровень либо очистите лимит по деньгам в Настройках → ИИ`,
+        `Цена модели${model ? ` ${model}` : ''} неизвестна, и лимит по деньгам соблюсти нельзя: выберите другую модель или очистите лимит в Настройках → ИИ`,
       lastDone: (at: string, count: number, cost: string) =>
         `встроенный запуск закончен в ${at}: ${word(count, 'оценена', 'оценено', 'оценено')} ${n(count, 'вакансия', 'вакансии', 'вакансий')} · ${cost}`,
       lastEnded: (at: string, end: string, count: number, cost: string) =>
@@ -138,11 +149,11 @@ export const ru: Catalog = {
         limit_vacancies: 'Исчерпан лимит вакансий',
         limit_cost: 'Исчерпан лимит по деньгам',
         stopped: 'Остановлено вами',
-        key_rejected: 'Anthropic не принял ключ',
-        billing: 'Anthropic отказал из-за оплаты',
-        rejected_request: 'Anthropic отклонил запрос',
-        rate_limited: 'Anthropic ограничил частоту запросов',
-        unavailable: 'Anthropic был недоступен',
+        key_rejected: 'Провайдер не принял ключ',
+        billing: 'Провайдер отказал из-за оплаты',
+        rejected_request: 'Провайдер отклонил запрос',
+        rate_limited: 'Провайдер ограничил частоту запросов',
+        unavailable: 'Провайдер был недоступен',
         model_unavailable: 'Ключу недоступна ни одна модель',
         interrupted: 'Сервер остановился посреди запуска',
         fault: 'Ошибка сервера, см. журнал',
@@ -152,8 +163,11 @@ export const ru: Catalog = {
         stops: (cost: string) =>
           `Запуск остановится, когда потратит ${cost}; последняя пачка может немного превысить эту сумму.`,
         noLimit: 'Лимит по деньгам не задан.',
-        text: (vacancies: number, money: string | null) =>
-          `Оценить моделью Claude (Anthropic), вакансий на шаг: до ${num(vacancies)}? ${money ? `${money} ` : ''}Тексты вакансий и ваши критерии уйдут в Anthropic.`,
+        text: (providers: string | null, vacancies: number, money: string | null) =>
+          `Оценить моделями ${providers ?? 'ваших провайдеров ИИ'}, вакансий на шаг: до ${num(vacancies)}?${money ? ` ${money}` : ''}`,
+        and: (providers) => providers.join(' и '),
+        gets: (provider: string, what: string) => `${provider} получает ${what}.`,
+        unknownGets: 'Тексты вакансий и ваши критерии уйдут провайдерам этих моделей.',
         queues: (filter: number, rating: number) =>
           `Ждут фильтра: ${num(filter)}, рейтинга: ${num(rating)}.`,
         settings: { before: 'Лимиты и модели — в ', text: 'Настройках → ИИ', after: '.' },
@@ -284,16 +298,7 @@ export const ru: Catalog = {
       noApiKey: 'Claude Code, без API-ключа',
       fill: 'Заполнить всё набором',
       presetTip: 'После обновления следует списку сервера',
-      tasks: {
-        card_check: 'Проверка карточек',
-        hard_rules: 'Жёсткие правила',
-        rejection_check: 'Проверка отказов',
-        company_briefs: 'Справки о компаниях',
-        rating: 'Рейтинг',
-        translation: 'Перевод',
-        cv_review: 'Разбор CV',
-        cv_fit: 'CV под вакансию',
-      },
+      tasks: AI_TASKS,
       taskTips: {
         card_check:
           'До загрузки текстов: убирает карточки, которые нарушают жёсткое правило, и к сайтам уходит меньше запросов.',
@@ -2183,7 +2188,8 @@ export const ru: Catalog = {
   evaluate: {
     hintTitle: 'Как это работает',
     hintBefore: 'Агент: запустите',
-    hintAfter: `в Claude Code. Встроенная оценка: нажмите кнопку запуска на этапе «${EVALUATE}» вверху; сервер возьмёт ваш API-ключ из Настроек → ИИ.`,
+    hintAfter: 'в Claude Code.',
+    hintBuiltIn: `Встроенная оценка: нажмите кнопку запуска на этапе «${EVALUATE}» вверху; сервер возьмёт ваш ключ API из Настроек → ИИ.`,
     nav: {
       filtered: 'Отсеяны',
       filteredByRule: 'Отсеяны по правилу',
@@ -2251,6 +2257,7 @@ export const ru: Catalog = {
       pane: 'Выбранный запуск',
       emptyTitle: 'Запусков оценки ещё нет',
       emptyText: `Запустите /jobs evaluate в Claude Code или нажмите кнопку запуска на этапе «${EVALUATE}».`,
+      emptyTextAgent: 'Запустите /jobs evaluate в Claude Code.',
       marks: 'Пометки',
       status: {
         run: 'Идёт',
@@ -2281,7 +2288,7 @@ export const ru: Catalog = {
         billing: 'Остановлен: оплата',
         rejected_request: 'Остановлен: запрос отклонён',
         rate_limited: 'Остановлен: лимит запросов',
-        unavailable: 'Остановлен: Anthropic недоступен',
+        unavailable: 'Остановлен: провайдер недоступен',
         model_unavailable: 'Остановлен: нет подходящей модели',
         interrupted: 'Остановлен: сервер перезапущен',
         fault: 'Остановлен: ошибка сервера',
@@ -2291,16 +2298,18 @@ export const ru: Catalog = {
       statusStopping: 'Останавливается…',
       models: 'Модели',
       ended: 'Конец',
-      automatic: (tier: string) => `Автоматически · ${tier}`,
-      manual: 'Вручную',
-      noModel: 'ключу недоступна ни одна модель; токены не потрачены',
       notChosen: 'ещё не выбраны',
-      smallDoes: (id: string) => `${id} для фильтра, мест и перевода`,
-      largeDoes: (id: string) => `${id} для рейтинга и справок`,
-      instead: (name: string | null) =>
-        name
-          ? `вместо ${name}: недоступна этому ключу`
-          : 'запасная модель уровня: первая недоступна этому ключу',
+      noModels: 'запуск не выбрал ни одной модели',
+      effort: (level: string) => `усилие ${level}`,
+      problems: {
+        no_choice: 'модель не выбрана',
+        model_unavailable: 'ключу эта модель не доступна',
+        no_web_search: 'модель не умеет искать в интернете',
+        price_unknown: 'цена модели неизвестна, и лимит по деньгам соблюсти нельзя',
+      },
+      taskOff: (problem: string) => `В этом запуске выключена: ${problem}.`,
+      taskStopped: (problem: string) => `Запуск не смог выполнить эту задачу: ${problem}.`,
+      prices: (day: string) => `По ценам на ${day}; счёт в консоли провайдера.`,
       vacancies: 'Вакансии',
       takenLine: (taken: number, parts: string) =>
         parts ? `взято: ${num(taken)}, ${parts}` : `взято: ${num(taken)}`,
@@ -2365,7 +2374,7 @@ export const ru: Catalog = {
           rejected_request: 'запрос отклонён',
           too_large: 'запрос слишком велик',
           rate_limited: 'частота запросов ограничена',
-          unavailable: 'Anthropic недоступен',
+          unavailable: 'провайдер недоступен',
           cancelled: 'запуск остановлен',
         },
         kinds: {
@@ -2471,15 +2480,19 @@ export const ru: Catalog = {
       steps: { filter: 'фильтр', rating: 'оценка', collect: 'сбор' },
       evaluation: 'оценка',
       builtInFailed: {
-        key_rejected: 'Оценка остановлена: Anthropic отклонил API-ключ.',
-        billing: 'Оценка остановлена: Anthropic отказал из-за оплаты.',
-        model_unavailable: 'Оценка остановлена: ключу не доступна ни одна известная модель.',
-        rate_limited: 'Оценка остановлена: Anthropic ограничил запросы.',
-        unavailable: 'Оценка остановлена: Anthropic был недоступен.',
-        interrupted: 'Оценка остановлена: сервер остановился посреди запуска.',
-      } as Readonly<Record<string, string>>,
-      builtInRejected: (error: string | null) =>
-        `Оценка остановлена: Anthropic отклонил запрос${error ? ` (${error})` : ''}.`,
+        key_rejected: (provider: string | null) =>
+          `Оценка остановлена: ${provider ?? 'провайдер'} отклонил API-ключ.`,
+        billing: (provider: string | null) =>
+          `Оценка остановлена: ${provider ?? 'провайдер'} отказал из-за оплаты.`,
+        model_unavailable: () => 'Оценка остановлена: ключу не доступна ни одна известная модель.',
+        rate_limited: (provider: string | null) =>
+          `Оценка остановлена: ${provider ?? 'провайдер'} ограничил запросы.`,
+        unavailable: (provider: string | null) =>
+          `Оценка остановлена: ${provider ?? 'провайдер'} был недоступен.`,
+        interrupted: () => 'Оценка остановлена: сервер остановился посреди запуска.',
+      } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInRejected: (error: string | null, provider: string | null) =>
+        `Оценка остановлена: ${provider ?? 'провайдер'} отклонил запрос${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>
         `Оценка остановлена ошибкой сервера${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Оценка не удалась.',

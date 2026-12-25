@@ -23,6 +23,8 @@ export type AiTask = Schemas['AiTask'];
 export type AiStage = Schemas['AiStage'];
 export type StageWorker = Schemas['StageWorker'];
 export type Effort = Schemas['Effort'];
+/** Why a task could not get a model. */
+export type TaskProblem = Schemas['TaskProblem'];
 export type ProviderKind = Schemas['ProviderKind'];
 
 /** What a plan can be made of: the tasks, the providers with their models and the presets. */

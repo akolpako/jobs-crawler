@@ -96,9 +96,10 @@ import { StageAct, stageTip, StageView } from './stage-view';
             [appTip]="run.tip"
             tipSilent
             [attr.aria-label]="run.tip"
-            [disabled]="run.act === 'off' || (run.act === 'collect' && stage().running)"
+            [disabled]="run.act === 'collect' && stage().running"
             [appWrite]="busy() || run.act === 'stopping'"
-            (click)="act.emit(run.act)"
+            [appWriteInactive]="run.act === 'off'"
+            (click)="press(run.act)"
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               @if (stops()) {
@@ -155,6 +156,11 @@ export class Stage {
     return waiting ? ` ${stripCount(waiting)}` : '';
   });
   protected readonly youCount = computed(() => stripCount(this.stage().waitingForUser));
+
+  /** A grey button takes its press only to open its bubble, which says why it cannot start. */
+  protected press(act: StageAct): void {
+    if (act !== 'off') this.act.emit(act);
+  }
 }
 
 function stripCount(count: number): string {

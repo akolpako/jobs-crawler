@@ -168,9 +168,12 @@ export class PipelineStore {
   private async askAndEvaluate(): Promise<boolean> {
     this.startFailure.set(null);
     try {
-      const settings = await this.api.readModelSettings().catch(() => null);
+      const [plan, options] = await Promise.all([
+        this.api.readModelPlan().catch(() => null),
+        this.api.readModelOptions().catch(() => null),
+      ]);
       const evaluate = this.value()?.evaluate;
-      const question = builtInQuestion(this.i18n.t().pipeline.builtIn.question, settings, {
+      const question = builtInQuestion(this.i18n.t(), plan, options, {
         filter: evaluate?.waitingForFilter ?? 0,
         rating: evaluate?.waitingForRating ?? 0,
       });

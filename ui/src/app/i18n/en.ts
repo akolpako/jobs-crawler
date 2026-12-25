@@ -4,6 +4,7 @@ import { LOCALES } from './language';
 import { plural } from './plural';
 import type { RunMark } from '../api/run';
 import type { VacancyStatus } from '../api/vacancy';
+import type { AiTask, TaskProblem } from '../api/model';
 import type { JournalVerdict } from '../api/duplicate';
 import type { ApplicationReminder, ApplicationStatus } from '../api/application';
 
@@ -17,6 +18,17 @@ const vacancies = (count: number) =>
 const EVALUATE = 'Evaluate';
 const TO_EVALUATE = 'To evaluate';
 const EVALUATE_AGAIN = 'Evaluate again';
+
+const AI_TASKS = {
+  card_check: 'Card check',
+  hard_rules: 'Hard rules',
+  rejection_check: 'Rejection check',
+  company_briefs: 'Company briefs',
+  rating: 'Rating',
+  translation: 'Translation',
+  cv_review: 'CV review',
+  cv_fit: 'CV for a vacancy',
+};
 
 /**
  * The texts of the interface in English, by screen and widget. A text with numbers, names or cases is a function of
@@ -115,12 +127,12 @@ export const en = {
     builtIn: {
       start: 'Start the built-in evaluation',
       noKey: 'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
-      byAgent: 'Run /jobs evaluate in Claude Code: your agent evaluates the vacancies',
-      noModel: (task: string | null) =>
-        `Choose a model for the ${task === 'rating' ? 'rating' : 'hard rules'} in Settings → AI, or run /jobs evaluate in Claude Code`,
+      byAgent: 'Run /jobs evaluate in Claude Code',
+      noModel: (task: AiTask | null) =>
+        `Choose a model for ${task ? `the task “${AI_TASKS[task]}”` : 'every task'} in Settings → AI, or run /jobs evaluate in Claude Code`,
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
-        `The price of ${model ?? 'the model'} is unknown: choose another model or a tier, or clear the money limit in Settings → AI`,
+        `The price of ${model ?? 'the model'} is unknown, so the money limit cannot be kept: choose another model or clear the limit in Settings → AI`,
       lastDone: (at: string, n: number, cost: string) =>
         `built-in run done ${at}: ${vacancies(n)} evaluated · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -138,11 +150,11 @@ export const en = {
         limit_vacancies: 'Limit of vacancies reached',
         limit_cost: 'Limit of money reached',
         stopped: 'Stopped by you',
-        key_rejected: 'Anthropic did not accept the key',
-        billing: 'Anthropic refused because of billing',
-        rejected_request: 'Anthropic rejected the request',
-        rate_limited: 'Anthropic limited the rate of requests',
-        unavailable: 'Anthropic was not available',
+        key_rejected: 'The provider did not accept the key',
+        billing: 'The provider refused because of billing',
+        rejected_request: 'The provider rejected the request',
+        rate_limited: 'The provider limited the rate of requests',
+        unavailable: 'The provider was not available',
         model_unavailable: 'No model available to the key',
         interrupted: 'The server stopped during the run',
         fault: 'Server error, see the log',
@@ -152,8 +164,12 @@ export const en = {
         stops: (cost: string) =>
           `The run stops once it has spent ${cost}; the last batch may go a little over.`,
         noLimit: 'No money limit is set.',
-        text: (vacancies: number, money: string | null) =>
-          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}? ${money ? `${money} ` : ''}The texts of the vacancies and your criteria go to Anthropic.`,
+        text: (providers: string | null, vacancies: number, money: string | null) =>
+          `Evaluate with ${providers ?? 'your AI models'}, vacancies a step: up to ${num(vacancies)}?${money ? ` ${money}` : ''}`,
+        and: (providers: readonly string[]) => providers.join(' and '),
+        gets: (provider: string, what: string) => `${provider} gets ${what}.`,
+        unknownGets:
+          'The texts of the vacancies and your criteria go to the providers of these models.',
         queues: (filter: number, rating: number) =>
           `Waiting for the filter: ${num(filter)}, for the rating: ${num(rating)}.`,
         settings: { before: 'Limits and models are in ', text: 'Settings → AI', after: '.' },
@@ -284,16 +300,7 @@ export const en = {
       noApiKey: 'Claude Code, no API key',
       fill: 'Fill all from a preset',
       presetTip: "Follows the server's list after an update",
-      tasks: {
-        card_check: 'Card check',
-        hard_rules: 'Hard rules',
-        rejection_check: 'Rejection check',
-        company_briefs: 'Company briefs',
-        rating: 'Rating',
-        translation: 'Translation',
-        cv_review: 'CV review',
-        cv_fit: 'CV for a vacancy',
-      },
+      tasks: AI_TASKS,
       taskTips: {
         card_check:
           'Before the texts are downloaded: drops the cards that break a hard rule, so fewer requests go to the sites.',
@@ -2254,8 +2261,9 @@ export const en = {
   evaluate: {
     hintTitle: 'How it works',
     hintBefore: 'The agent: run',
-    hintAfter:
-      'in Claude Code. Built-in evaluation: press play on Evaluate above; the server uses your API key from Settings → AI.',
+    hintAfter: 'in Claude Code.',
+    hintBuiltIn:
+      'Built-in evaluation: press play on Evaluate above; the server uses your API key from Settings → AI.',
     nav: {
       filtered: 'Filtered',
       filteredByRule: 'Filtered by rule',
@@ -2326,6 +2334,7 @@ export const en = {
       pane: 'Selected run',
       emptyTitle: 'No evaluation runs yet',
       emptyText: 'Run /jobs evaluate in Claude Code or press play on Evaluate.',
+      emptyTextAgent: 'Run /jobs evaluate in Claude Code.',
       marks: 'Marks',
       status: {
         run: 'Running',
@@ -2358,7 +2367,7 @@ export const en = {
         billing: 'Stopped: billing',
         rejected_request: 'Stopped: request rejected',
         rate_limited: 'Stopped: rate limited',
-        unavailable: 'Stopped: Anthropic not available',
+        unavailable: 'Stopped: provider not available',
         model_unavailable: 'Stopped: no supported model',
         interrupted: 'Stopped: server restarted',
         fault: 'Stopped: server error',
@@ -2368,16 +2377,18 @@ export const en = {
       statusStopping: 'Stopping…',
       models: 'Models',
       ended: 'Ended',
-      automatic: (tier: string) => `Automatic · ${tier}`,
-      manual: 'Manual',
-      noModel: 'no model available to the key; no token spent',
       notChosen: 'not chosen yet',
-      smallDoes: (id: string) => `${id} for the filter, places and translation`,
-      largeDoes: (id: string) => `${id} for the rating and briefs`,
-      instead: (name: string | null) =>
-        name
-          ? `instead of ${name}: not available to this key`
-          : 'a second choice of the tier: the first is not available to this key',
+      noModels: 'the run chose no model',
+      effort: (level: string) => `effort ${level}`,
+      problems: {
+        no_choice: 'no model is chosen',
+        model_unavailable: 'the key does not offer the model',
+        no_web_search: 'the model cannot search the web',
+        price_unknown: 'the price of the model is unknown, so the money limit cannot be kept',
+      } as Readonly<Record<TaskProblem, string>>,
+      taskOff: (problem: string) => `Off for this run: ${problem}.`,
+      taskStopped: (problem: string) => `The run could not do this task: ${problem}.`,
+      prices: (day: string) => `At the prices of ${day}; the bill is in the provider’s console.`,
       vacancies: 'Vacancies',
       takenLine: (taken: number, parts: string) =>
         parts ? `${num(taken)} taken: ${parts}` : `${num(taken)} taken`,
@@ -2441,7 +2452,7 @@ export const en = {
           rejected_request: 'the request was rejected',
           too_large: 'the request was too large',
           rate_limited: 'the rate of requests was limited',
-          unavailable: 'Anthropic was not available',
+          unavailable: 'the provider was not available',
           cancelled: 'the run was stopped',
         },
         kinds: {
@@ -2557,15 +2568,19 @@ export const en = {
       >,
       evaluation: 'evaluation',
       builtInFailed: {
-        key_rejected: 'Evaluation stopped: Anthropic rejected the API key.',
-        billing: 'Evaluation stopped: Anthropic refused because of billing.',
-        model_unavailable: 'Evaluation stopped: no known model is available to the API key.',
-        rate_limited: 'Evaluation stopped: Anthropic limited the requests.',
-        unavailable: 'Evaluation stopped: Anthropic was not available.',
-        interrupted: 'Evaluation stopped: the server stopped during the run.',
-      } as Readonly<Record<string, string>>,
-      builtInRejected: (error: string | null) =>
-        `Evaluation stopped: Anthropic rejected the request${error ? ` (${error})` : ''}.`,
+        key_rejected: (provider: string | null) =>
+          `Evaluation stopped: ${provider ?? 'the provider'} rejected the API key.`,
+        billing: (provider: string | null) =>
+          `Evaluation stopped: ${provider ?? 'the provider'} refused because of billing.`,
+        model_unavailable: () => 'Evaluation stopped: no known model is available to the API key.',
+        rate_limited: (provider: string | null) =>
+          `Evaluation stopped: ${provider ?? 'the provider'} limited the requests.`,
+        unavailable: (provider: string | null) =>
+          `Evaluation stopped: ${provider ?? 'the provider'} was not available.`,
+        interrupted: () => 'Evaluation stopped: the server stopped during the run.',
+      } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInRejected: (error: string | null, provider: string | null) =>
+        `Evaluation stopped: ${provider ?? 'the provider'} rejected the request${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>
         `Evaluation stopped by a server error${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Evaluation failed.',

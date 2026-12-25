@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
+import { ModelOptions } from '../api/model';
 import { ModelCalls } from '../api/model-calls';
 import { usd } from '../api/money';
 import { problemMessage } from '../api/problem';
@@ -16,7 +17,14 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionList } from '../digest/attention/attention';
 import { builtInFailed } from '../digest/attention-view';
 import { StageAct } from '../shell/stage/stage-view';
-import { BuiltInRun, builtInFacts, builtInSteps, tokens } from './built-in-run';
+import {
+  BuiltInRun,
+  builtInFacts,
+  builtInModels,
+  builtInSteps,
+  providerNames,
+  tokens,
+} from './built-in-run';
 import { otherPlacesCalls, retryPairs, vacancyAttempts } from './call-history';
 import { ModelAnswer } from './model-answer';
 import { WrongPlaces } from './wrong-places';
@@ -34,7 +42,7 @@ interface UsageColumn {
 
 /**
  * The pane of a built-in run: Stop while it goes, a failure as one sentence with the button of the fix, who ran it
- * with which models and why it ended when that is not the plain end, the steps that took something, the total cost
+ * and why it ended when that is not the plain end, the model of each task, the steps that took something, the total cost
  * with the tokens by model under More, the calls the run asked again by reason, the places not taken in calls that
  * stand under no skipped vacancy, and the vacancies it skipped (links) with what each call to the model said about
  * them. The part from the retries on waits for the journal of calls, so nothing moves once it is drawn.
@@ -90,6 +98,10 @@ interface UsageColumn {
     <section>
       <app-kv [pairs]="facts()" />
     </section>
+    <section class="models">
+      <h4>{{ w().models }}</h4>
+      <app-kv [pairs]="models()" />
+    </section>
     @if (steps().length > 0) {
       <section>
         <h4>{{ w().vacancies }}</h4>
@@ -121,7 +133,7 @@ interface UsageColumn {
                 </tr>
               </thead>
               <tbody>
-                @for (row of usage(); track row.model) {
+                @for (row of usage(); track row.provider + row.model) {
                   <tr>
                     <th scope="row" class="model">{{ row.model }}</th>
                     @for (cell of row.cells; track cell.key) {
@@ -388,14 +400,21 @@ export class BuiltInPane {
   readonly title = input.required<string>();
   /** The day of the price table, already in words; `null` before it is read. */
   readonly pricesAsOf = input<string | null>(null);
+  /** What names the models of the tasks; `null` before it is read. */
+  readonly options = input<ModelOptions | null>(null);
   /** The acts that are being sent: Stop and the button of the fix are busy. */
   readonly busy = input<readonly StageAct[]>([]);
+  /** Evaluate is left to the agent, so a stopped run has no button that starts it again. */
+  readonly byAgent = input(false);
   /** Stop was pressed. */
   readonly stop = output();
   /** The button of a stopped run that starts it again was pressed. */
   readonly acted = output<StageAct>();
 
   protected readonly facts = computed(() => builtInFacts(this.t(), this.run(), this.builtIn()));
+  protected readonly models = computed(() =>
+    builtInModels(this.t(), this.run(), this.builtIn(), this.options()),
+  );
   protected readonly steps = computed(() => builtInSteps(this.t(), this.builtIn()));
   protected readonly cost = computed(() => usd(this.builtIn().costUsd));
 
@@ -442,7 +461,16 @@ export class BuiltInPane {
   protected readonly problem = computed(() => {
     const run = this.run();
     if (run.status !== 'failed') return null;
-    return builtInFailed(this.t(), this.builtIn().stopReason ?? '', run.errors.at(-1) ?? null);
+    const providers = providerNames(this.t(), this.builtIn());
+    const failed = builtInFailed(
+      this.t(),
+      this.builtIn().stopReason ?? '',
+      run.errors.at(-1) ?? null,
+      providers.length === 1 ? providers[0] : null,
+    );
+    return this.byAgent() && failed.act === 'evaluate'
+      ? { ...failed, act: undefined, fix: undefined }
+      : failed;
   });
   /** `total $0.37`, and the money limit of a run that has one. */
   protected readonly total = computed(() => {
@@ -458,7 +486,7 @@ export class BuiltInPane {
   });
   protected readonly pricesNote = computed(() => {
     const day = this.pricesAsOf();
-    return day ? this.t().settings.ai.prices(day) : null;
+    return day ? this.w().prices(day) : null;
   });
 
   protected readonly columns = computed<readonly UsageColumn[]>(() => {
@@ -503,6 +531,7 @@ export class BuiltInPane {
   protected readonly usage = computed(() => {
     const numbers = this.columns().slice(1);
     return this.builtIn().usage.map((usage) => ({
+      provider: usage.provider,
       model: usage.model,
       cells: numbers.map((column) => ({
         key: column.key,

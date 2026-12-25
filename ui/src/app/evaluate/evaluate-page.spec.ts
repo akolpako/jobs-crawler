@@ -13,12 +13,14 @@ import { flushProblem } from '../api/problem-testing';
 import { expectBusy, expectIdle } from '../api/write-testing';
 import { Pipeline } from '../api/pipeline';
 import { Run, SkippedVacancy } from '../api/run';
+import { BuiltInRun } from './built-in-run';
+import { AiTask, ProviderKind } from '../api/model';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
-import { builtInRunOf, HAIKU, modelCallOf, NO_JOURNAL } from './test-data';
+import { builtIn, builtInRunOf, modelCallOf, NO_JOURNAL, SONNET } from './test-data';
 import { ModelCalls } from '../api/model-calls';
-import { EXPECTED } from '../settings/ai/ai-testing';
+import { OPTIONS } from '../settings/ai/plan-testing';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
@@ -59,6 +61,8 @@ const VERSION_2 = {
     },
   ],
 };
+
+type RunTask = BuiltInRun['tasks'][number];
 
 describe('EvaluatePage', () => {
   let http: HttpTestingController;
@@ -694,7 +698,7 @@ describe('EvaluatePage', () => {
     await render();
 
     expect(element.querySelector('app-stage-problems .text')?.textContent).toBe(
-      'Evaluation stopped: Anthropic rejected the API key.',
+      'Evaluation stopped: the provider rejected the API key.',
     );
     const fix = element.querySelector('app-stage-problems a.btn');
     expect(fix?.textContent?.trim()).toBe('Replace key');
@@ -1093,6 +1097,17 @@ describe('EvaluatePage', () => {
     });
   });
 
+  it.each<[string, Pipeline, boolean]>([
+    ['promises', PIPELINE, true],
+    ['does not promise', withBuiltIn({ blockedBy: 'by_agent' }), false],
+  ])('%s the key in the hint', async (_, pipeline, promised) => {
+    await openWaiting([], pipeline);
+
+    const hint = element.querySelector('app-stage-hint')?.textContent ?? '';
+    expect(hint).toContain('/jobs evaluate');
+    expect(hint.includes('API key')).toBe(promised);
+  });
+
   it('says why To evaluate could not be read and reads it again', async () => {
     await open('/evaluate?view=waiting');
     await vi.waitFor(() => {
@@ -1130,7 +1145,7 @@ describe('EvaluatePage', () => {
     );
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page([]));
-    await answer('/api/model/choices', EXPECTED);
+    await answer('/api/model/options', OPTIONS);
     await render();
 
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
@@ -1163,7 +1178,7 @@ describe('EvaluatePage', () => {
     await answer('/api/runs?stage=filter&page=0', page(agent));
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page(builtIns));
-    await answer('/api/model/choices', EXPECTED);
+    await answer('/api/model/options', OPTIONS);
     if (journal) await answerJournal(journal);
     await render();
   }
@@ -1352,22 +1367,24 @@ describe('EvaluatePage', () => {
     expect(pane).toContain('0, 3 skipped');
   });
 
-  it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {
-    await openRuns(
-      [],
-      [
-        builtInRunOf(
-          {},
-          { largeFallback: true, large: 'claude-sonnet-5', largeInsteadOf: 'claude-sonnet-5-5' },
-        ),
-      ],
-    );
-    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const paneText = () => element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const modelRows = () =>
+    [...element.querySelectorAll('[pane] .models app-kv dt')].map((term) => [
+      term.textContent?.trim(),
+      term.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim(),
+    ]);
 
-    expect(pane).toContain('Automatic · Balanced');
-    expect(pane).toContain(
-      'claude-sonnet-5 for the rating and briefs (instead of claude-sonnet-5-5: not available to this key)',
-    );
+  it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {
+    await openRuns([], [builtInRunOf()]);
+    const pane = paneText();
+
+    expect(modelRows()).toEqual([
+      ['Hard rules', 'Haiku 5.5, effort medium'],
+      ['Rejection check', 'Haiku 5.5, effort medium'],
+      ['Rating', 'Sonnet 5.5, effort high'],
+      ['Company briefs', 'Sonnet 5.5, effort high'],
+      ['Translation', 'Haiku 5.5, effort medium'],
+    ]);
     expect(pane).toContain('Built-in evaluation, Anthropic');
     expect(pane).toContain('12 taken: 7 passed, 5 filtered');
     expect(pane).toContain('7 taken: 6 rated, 1 rejected by a red flag');
@@ -1454,7 +1471,7 @@ describe('EvaluatePage', () => {
     expect(
       [...element.querySelectorAll('[pane] .usage thead th')].map((th) => th.textContent?.trim()),
     ).toEqual(['Model', 'Cost', 'Input', 'Output']);
-    const steps = element.querySelectorAll('[pane] section')[1]?.textContent ?? '';
+    const steps = element.querySelectorAll('[pane] section')[2]?.textContent ?? '';
     expect(steps).toContain('4 taken: 4 filtered');
     expect(steps).toContain('2 taken: 2 rated');
     expect(steps).not.toContain(' 0 ');
@@ -1488,23 +1505,70 @@ describe('EvaluatePage', () => {
     expect(searches.map((cell) => cell.textContent)).toEqual(['', '3']);
   });
 
-  it('names what a second choice stood in for from the run, not from the tiers now', async () => {
-    await openRuns(
-      [],
-      [builtInRunOf({}, { smallFallback: true, small: 'claude-haiku-5', smallInsteadOf: HAIKU })],
-    );
-    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
-
-    expect(pane).toContain(
-      'claude-haiku-5 for the filter, places and translation (instead of claude-haiku-5-5: not available to this key)',
-    );
+  const taskOf = (name: AiTask, changes: Partial<RunTask>): RunTask => ({
+    ...builtIn().tasks.find((task) => task.task === name)!,
+    ...changes,
   });
 
-  it('names no model a second choice stood in for in a run recorded before the server kept it', async () => {
-    await openRuns([], [builtInRunOf({}, { largeFallback: true, large: 'claude-sonnet-5' })]);
-    const pane = element.querySelector('[pane]')?.textContent ?? '';
+  it('says what a model stood in for and why a task had none', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          {
+            tasks: [
+              taskOf('rating', { model: 'claude-sonnet-5', insteadOf: SONNET }),
+              taskOf('hard_rules', { model: null, effort: null, problem: 'model_unavailable' }),
+              taskOf('company_briefs', { problem: 'no_web_search' }),
+              taskOf('translation', { model: 'claude-next', problem: 'price_unknown' }),
+            ],
+          },
+        ),
+      ],
+    );
 
-    expect(pane).not.toContain('instead of');
+    expect(modelRows()).toEqual([
+      [
+        'Rating',
+        'claude-sonnet-5, effort high. Stands in for Sonnet 5.5, which this key does not offer.',
+      ],
+      ['Hard rules', 'The run could not do this task: the key does not offer the model.'],
+      [
+        'Company briefs',
+        'Sonnet 5.5, effort high. Off for this run: the model cannot search the web.',
+      ],
+      [
+        'Translation',
+        'claude-next, effort medium. Off for this run: the price of the model is unknown, so the money limit cannot be kept.',
+      ],
+    ]);
+    expect(paneText()).not.toContain('_');
+  });
+
+  it('names the provider of each model when a run used two', async () => {
+    const other = 'openai' as ProviderKind;
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          { tasks: [taskOf('hard_rules', {}), taskOf('rating', { provider: other })] },
+        ),
+      ],
+    );
+
+    expect(modelRows()[0][1]).toBe('Haiku 5.5 (Anthropic), effort medium');
+  });
+
+  it.each<[Run['status'], string]>([
+    ['ok', 'the run chose no model'],
+    ['running', 'not chosen yet'],
+  ])('says so for a run that is %s and has no tasks', async (status, words) => {
+    await openRuns([], [builtInRunOf({ status }, { tasks: [] })]);
+
+    expect(modelRows()).toEqual([['Models', words]]);
+    expect(paneText()).toContain('Built-in evaluation, Anthropic');
   });
 
   it('says how many a built-in run evaluated and what it cost', async () => {
@@ -1521,7 +1585,7 @@ describe('EvaluatePage', () => {
     await answer('/api/runs?stage=filter&page=0', page([]));
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
-    await answer('/api/model/choices', EXPECTED);
+    await answer('/api/model/options', OPTIONS);
     await render();
 
     http.expectNone('/api/runs?stage=evaluate&page=0');
@@ -1821,13 +1885,13 @@ describe('EvaluatePage', () => {
       [
         builtInRunOf(
           { status: 'failed', errors: ['No model was called.'] },
-          { small: null, large: null, usage: [], costUsd: 0, stopReason: 'model_unavailable' },
+          { tasks: [], usage: [], costUsd: 0, stopReason: 'model_unavailable' },
         ),
       ],
     );
     const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
 
-    expect(pane).toContain('Automatic · Balanced: no model available to the key; no token spent');
+    expect(pane).toContain('the run chose no model');
     expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
       'Evaluation stopped: no known model is available to the API key.',
     );

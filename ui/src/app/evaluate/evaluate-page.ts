@@ -60,6 +60,9 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
         <app-stage-hint cards collapsible="evaluate" [title]="t().evaluate.hintTitle">
           <p>
             {{ t().evaluate.hintBefore }} <code>/jobs evaluate</code> {{ t().evaluate.hintAfter }}
+            @if (pipeline.value()?.evaluate.builtIn.blockedBy !== 'by_agent') {
+              {{ t().evaluate.hintBuiltIn }}
+            }
           </p>
         </app-stage-hint>
       }

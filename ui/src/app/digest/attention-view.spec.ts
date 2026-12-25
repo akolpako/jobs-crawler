@@ -101,6 +101,21 @@ describe('attentionItems', () => {
     });
   });
 
+  it('promises no built-in evaluation while Evaluate is left to the agent', () => {
+    const pipeline = withBuiltIn({ blockedBy: 'by_agent', skipped: 2 });
+    const stopped = attention({ kind: 'evaluation_failed', reason: 'unavailable' });
+
+    const items = attentionItems(en, {
+      ...pipeline,
+      attention: [stopped],
+      evaluate: { ...pipeline.evaluate, problem: false },
+    });
+
+    expect(items.map((item) => [item.fix, item.act, item.link])).toEqual([
+      ['See runs', undefined, '/evaluate'],
+    ]);
+  });
+
   it('says how many places wait and sends to Settings → Places', () => {
     const [item] = attentionItems(
       en,
@@ -149,8 +164,8 @@ describe('attentionItems', () => {
   });
 
   it.each([
-    ['key_rejected', 'Evaluation stopped: Anthropic rejected the API key.', 'Replace key'],
-    ['billing', 'Evaluation stopped: Anthropic refused because of billing.', 'Check billing'],
+    ['key_rejected', 'Evaluation stopped: the provider rejected the API key.', 'Replace key'],
+    ['billing', 'Evaluation stopped: the provider refused because of billing.', 'Check billing'],
     [
       'model_unavailable',
       'Evaluation stopped: no known model is available to the API key.',
@@ -224,7 +239,7 @@ describe('attentionItems in Russian', () => {
       ),
     );
 
-    expect(item.text).toBe('Оценка остановлена: Anthropic отклонил запрос (spend limit).');
+    expect(item.text).toBe('Оценка остановлена: провайдер отклонил запрос (spend limit).');
     expect(item.queryParams).toEqual({ view: 'runs' });
   });
 });

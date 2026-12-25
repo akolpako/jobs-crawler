@@ -113,11 +113,12 @@ export const fixedTask = (
   name: AiTask,
   id: string,
   effort: TaskChoice['effort'] = 'medium',
+  provider: TaskChoice['provider'] = 'anthropic',
 ): TaskChoice => ({
   task: name,
   choice: 'fixed',
   tier: null,
-  provider: 'anthropic',
+  provider,
   model: id,
   effort,
 });

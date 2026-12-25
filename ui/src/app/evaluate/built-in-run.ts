@@ -1,3 +1,4 @@
+import { AiTask, ModelOptions, ProviderKind, TaskProblem } from '../api/model';
 import { usd } from '../api/money';
 import { duration } from '../collect/launches';
 import { Run } from '../api/run';
@@ -5,9 +6,11 @@ import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { KvPair } from '../shared/kv/kv';
 import { PillTone } from '../shared/pill/pill';
+import { providerIn, shortName } from '../settings/ai/task-models';
 
 /** What only a run of the built-in evaluation carries. */
 export type BuiltInRun = NonNullable<Run['builtIn']>;
+type RunTask = BuiltInRun['tasks'][number];
 
 /** Why the run ended in words; `running` or `stopping…` while it goes. */
 export function endWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
@@ -60,7 +63,7 @@ export function builtInSummary(t: Catalog, run: Run, builtIn: BuiltInRun): strin
   return parts.length > 0 ? parts.join(' · ') : w.nothingEvaluated;
 }
 
-/** Who ran it with which models, why it ended when that is not the plain end, and how long it took. */
+/** Who ran it, why it ended when that is not the plain end, and how long it took. */
 export function builtInFacts(t: Catalog, run: Run, builtIn: BuiltInRun): KvPair[] {
   const w = t.evaluate.runs;
   const reason = builtIn.stopReason ?? '';
@@ -68,9 +71,10 @@ export function builtInFacts(t: Catalog, run: Run, builtIn: BuiltInRun): KvPair[
     run.status !== 'running' && !PLAIN_ENDS.has(reason) && !FAILURES.has(reason)
       ? [{ label: w.ended, value: endWords(t, run, builtIn) }]
       : [];
+  const providers = providerNames(t, builtIn);
+  const by = providers.length > 0 ? providers : [t.settings.ai.providers[builtIn.provider]];
   return [
-    { label: w.by, value: w.byBuiltIn(t.settings.ai.providers[builtIn.provider]) },
-    { label: w.models, value: modelsWords(t, run, builtIn) },
+    { label: w.by, value: w.byBuiltIn(by.join(', ')) },
     ...ended,
     ...(run.finishedAt
       ? [{ label: w.duration, value: duration(t.collect, run.startedAt, run.finishedAt) }]
@@ -78,27 +82,69 @@ export function builtInFacts(t: Catalog, run: Run, builtIn: BuiltInRun): KvPair[
   ];
 }
 
+/** The providers whose models the tasks of a run had, each named once. */
+export function providerNames(t: Catalog, builtIn: BuiltInRun): string[] {
+  const kinds = builtIn.tasks.map((task) => task.provider).filter((kind) => kind !== null);
+  return [...new Set(kinds)].map((kind) => t.settings.ai.providers[kind]);
+}
+
 /**
- * How the models were chosen and what each does; a second choice of the tier names the model it stood in for, as the
- * run recorded it. A run recorded before the server kept that name says nothing about it.
+ * The model of each task of the run and why a task had none. A run that chose no model, one of an older version
+ * among them, says so in one line. `options` gives the models their names; an id stands in for an unknown one.
  */
-function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
+export function builtInModels(
+  t: Catalog,
+  run: Run,
+  builtIn: BuiltInRun,
+  options: ModelOptions | null,
+): KvPair[] {
   const w = t.evaluate.runs;
-  const how =
-    builtIn.mode === 'manual'
-      ? w.manual
-      : w.automatic(builtIn.tier ? t.settings.ai.tiers[builtIn.tier] : '');
-  const { small, large } = builtIn;
-  if (small === null || large === null) {
-    return `${how}: ${run.status === 'running' ? w.notChosen : w.noModel}`;
-  }
-  const smallLine = builtIn.smallInsteadOf
-    ? `${w.smallDoes(small)} (${w.instead(builtIn.smallInsteadOf)})`
-    : w.smallDoes(small);
-  const largeLine = builtIn.largeInsteadOf
-    ? `${w.largeDoes(large)} (${w.instead(builtIn.largeInsteadOf)})`
-    : w.largeDoes(large);
-  return `${how}. ${smallLine}; ${largeLine}`;
+  const none = run.status === 'running' ? w.notChosen : w.noModels;
+  if (builtIn.tasks.length === 0) return [{ label: w.models, value: none, faint: true }];
+  const several = providerNames(t, builtIn).length > 1;
+  return builtIn.tasks.map((task) => ({
+    label: t.settings.aiPlan.tasks[task.task],
+    value: taskWords(t, task, options, several) || none,
+  }));
+}
+
+/** `Sonnet 5.5, effort high`, then what it stands in for and what went wrong, each a sentence. */
+function taskWords(
+  t: Catalog,
+  task: RunTask,
+  options: ModelOptions | null,
+  several: boolean,
+): string {
+  const w = t.evaluate.runs;
+  const { provider, model, effort, insteadOf, problem } = task;
+  const name = (id: string) => modelName(options, provider, id);
+  const by = several && provider ? ` (${t.settings.ai.providers[provider]})` : '';
+  const given =
+    model === null ? '' : [name(model) + by, effort && w.effort(effort)].filter(Boolean).join(', ');
+  const notes = [
+    insteadOf === null ? null : t.settings.aiPlan.instead(name(insteadOf)),
+    problem === null ? null : problemWords(t, task.task, problem),
+  ].filter((note) => note !== null);
+  return notes.length === 0 ? given : [given && `${given}.`, ...notes].filter(Boolean).join(' ');
+}
+
+/** A run goes on without briefs and translations; without any other task it stops. */
+function problemWords(t: Catalog, task: AiTask, problem: TaskProblem): string {
+  const w = t.evaluate.runs;
+  const words = w.problems[problem];
+  return task === 'company_briefs' || task === 'translation'
+    ? w.taskOff(words)
+    : w.taskStopped(words);
+}
+
+function modelName(
+  options: ModelOptions | null,
+  provider: ProviderKind | null,
+  id: string,
+): string {
+  const found =
+    options && providerIn(options, provider)?.models.find((model) => model.id === id)?.name;
+  return found ? shortName(found) : id;
 }
 
 /** The steps that took something; a batch that was not judged went back to the queue. */

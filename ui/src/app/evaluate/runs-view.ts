@@ -188,10 +188,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
             </div>
           } @else {
             <div class="list-empty">
-              <app-empty-state
-                [title]="t().evaluate.runs.emptyTitle"
-                [text]="t().evaluate.runs.emptyText"
-              />
+              <app-empty-state [title]="t().evaluate.runs.emptyTitle" [text]="emptyText()" />
             </div>
           }
         } @else {
@@ -205,6 +202,8 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
             [builtIn]="builtIn"
             [title]="title()"
             [pricesAsOf]="pricesAsOf()"
+            [options]="options()"
+            [byAgent]="byAgent()"
             [busy]="pipeline.busyActs()"
             (stop)="pipeline.stopEvaluation(run()!.id, readBuiltIns)"
             (acted)="pipeline.act($event, readBuiltIns)"
@@ -282,8 +281,16 @@ export class EvaluationRunsView {
   protected readonly filter = this.api.evaluationRuns('filter');
   protected readonly rating = this.api.evaluationRuns('rating');
   protected readonly builtIns = this.api.evaluationRuns('evaluate');
-  private readonly choices = this.api.modelChoices(() => 0);
+  private readonly modelOptions = this.api.modelOptions();
   protected readonly kind = signal<string>('all' satisfies RunKind);
+  /** With Evaluate left to the agent, the page does not offer the built-in evaluation. */
+  protected readonly byAgent = computed(
+    () => this.pipeline.value()?.evaluate.builtIn.blockedBy === 'by_agent',
+  );
+  protected readonly emptyText = computed(() => {
+    const w = this.t().evaluate.runs;
+    return this.byAgent() ? w.emptyTextAgent : w.emptyText;
+  });
 
   /** The steps the agent took batches of; those a built-in run opened show in its pane. */
   private readonly agentRuns = computed(() =>
@@ -314,8 +321,11 @@ export class EvaluationRunsView {
   protected readonly days = computed(() =>
     evaluationDays(this.t(), this.i18n.formats(), this.runs(), new Date()),
   );
+  protected readonly options = computed(() =>
+    this.modelOptions.hasValue() ? this.modelOptions.value() : null,
+  );
   protected readonly pricesAsOf = computed(() => {
-    const day = this.choices.hasValue() ? this.choices.value().pricesAsOf : null;
+    const day = this.options()?.pricesAsOf;
     return day ? this.i18n.formats().date(day) : null;
   });
 

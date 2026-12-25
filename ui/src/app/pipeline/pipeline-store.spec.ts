@@ -6,7 +6,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { PipelineStore } from './pipeline-store';
 import { attention, PIPELINE, withBuiltIn } from './test-data';
-import { SETTINGS } from '../settings/ai/ai-testing';
+import { BALANCED, OPTIONS } from '../settings/ai/plan-testing';
 import { flushProblem } from '../api/problem-testing';
 import { Pipeline } from '../api/pipeline';
 import { expectOneRequestPerPress } from '../api/write-testing';
@@ -186,10 +186,11 @@ describe('PipelineStore', () => {
     }
 
     async function askedToEvaluate(): Promise<string> {
-      http.expectOne('/api/model/settings').flush({
-        ...SETTINGS,
+      http.expectOne('/api/model/plan').flush({
+        ...BALANCED,
         limits: { vacanciesPerStage: 50, costUsd: 1.5 },
       });
+      http.expectOne('/api/model/options').flush(OPTIONS);
       await vi.waitFor(() => expect(confirmation.question()).not.toBeNull());
       return `${confirmation.question()?.title} ${confirmation.question()?.text}`;
     }
@@ -199,7 +200,7 @@ describe('PipelineStore', () => {
       const done = store.act('evaluate');
 
       expect(await askedToEvaluate()).toBe(
-        'Start the built-in evaluation? Evaluate with Claude (Anthropic), vacancies a step: up to 50? The run stops once it has spent $1.50; the last batch may go a little over. The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 6, for the rating: 3.',
+        'Start the built-in evaluation? Evaluate with Anthropic, vacancies a step: up to 50? The run stops once it has spent $1.50; the last batch may go a little over. Anthropic gets vacancy texts, your criteria, company names. Waiting for the filter: 6, for the rating: 3.',
       );
       expect(confirmation.question()?.link).toEqual({
         before: 'Limits and models are in ',

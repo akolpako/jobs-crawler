@@ -6,7 +6,12 @@ import { expect, expectAccessible, SERVER, test } from './fixtures';
  * with picks how the provider answers, and nothing leaves the machine.
  */
 const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
+const ON_SKILL = 'Run /jobs evaluate in Claude Code';
 const NO_MODEL_KEY = 'sk-ant-e2e-invented-nomodel';
+
+interface Plan {
+  tasks: { task: string }[];
+}
 
 async function saveKey(request: APIRequestContext, key: string): Promise<void> {
   const response = await request.put(`${SERVER}/api/model/key`, { data: { key } });
@@ -35,15 +40,28 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   await page.goto('/digest');
   await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
   const question = page.getByRole('alertdialog');
-  await expect(question).toContainText(
-    'Evaluate with Claude (Anthropic), vacancies a step: up to 100',
-  );
+  await expect(question).toContainText('vacancies a step: up to 100');
   await question.getByRole('button', { name: 'Evaluate' }).click();
   await expect(
     tile(page).getByRole('button', {
       name: /^(Start the built-in evaluation|Nothing to evaluate: the queues are empty)$/,
     }),
   ).toBeVisible({ timeout: 20_000 });
+}
+
+/** Changes the stored plan of the AI tasks. */
+async function storePlan(
+  request: APIRequestContext,
+  change: (stored: Plan) => object,
+): Promise<void> {
+  const stored: Plan = await (await request.get(`${SERVER}/api/model/plan`)).json();
+  const data = { ...stored, ...change(stored) };
+  expect((await request.put(`${SERVER}/api/model/plan`, { data })).ok()).toBe(true);
+}
+
+/** The model of each task in the pane of the selected run. */
+function modelOf(page: Page, task: string) {
+  return page.locator(`app-sheet [pane] .models dt:text-is("${task}") + dd`);
 }
 
 /** Opens the table of tokens and cost under More in the pane of the selected run. */
@@ -104,8 +122,8 @@ test.describe('Built-in evaluation', () => {
     await expect(row).toContainText('Built-in');
     await expect(row.locator('.sub')).toHaveText(/^\d+ evaluated · \$\d+\.\d{2}$/);
     const pane = page.locator('app-sheet [pane]');
-    await expect(pane).toContainText('Automatic · Balanced');
-    await expect(pane).toContainText('claude-haiku-5-5 for the filter, places and translation');
+    await expect(modelOf(page, 'Hard rules')).toContainText('Haiku 5.5');
+    await expect(modelOf(page, 'Rating')).toContainText('Sonnet 5.5');
     await expect(pane.locator('h4 small.dotted')).toHaveAttribute(
       'aria-description',
       /At the prices of/,
@@ -113,6 +131,55 @@ test.describe('Built-in evaluation', () => {
     await openUsage(page);
     await expect(pane.locator('.usage tbody tr').first()).toContainText('claude-haiku-5-5');
     await expect(pane).not.toContainText('0 taken: 0 passed');
+    await expectAccessible(page, 'app-evaluate-page');
+  });
+
+  test('shows the model and the effort of each task of a run', async ({ page, request }) => {
+    await readyToEvaluate(request);
+    await storePlan(request, ({ tasks }) => ({
+      tasks: tasks.map((task) =>
+        task.task === 'rating'
+          ? {
+              task: task.task,
+              choice: 'fixed',
+              tier: null,
+              provider: 'anthropic',
+              model: 'claude-opus-5-5',
+              effort: 'low',
+            }
+          : task,
+      ),
+    }));
+    await evaluateFromDigest(page);
+    await page.goto('/evaluate?view=runs');
+    await page.getByRole('button', { name: /^Built-in/ }).click();
+
+    await expect(modelOf(page, 'Rating')).toHaveText('Opus 5.5, effort low');
+    await expect(modelOf(page, 'Hard rules')).toContainText('Haiku 5.5');
+    await expectAccessible(page, 'app-evaluate-page');
+  });
+
+  test('with Evaluate on /jobs play is grey and says where the evaluation runs', async ({
+    page,
+    request,
+  }) => {
+    await readyToEvaluate(request);
+    await storePlan(request, () => ({ evaluate: 'agent' }));
+    await page.goto('/evaluate');
+
+    const play = stripButton(page);
+    await expect(play).toHaveAccessibleName(ON_SKILL);
+    await expect(play).toHaveAttribute('aria-disabled', 'true');
+    await play.focus();
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText(ON_SKILL);
+    await play.press('Enter');
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/evaluate$/);
+    await expect(page.locator('app-waiting-view .next-step')).toHaveText(
+      'Run /jobs evaluate in Claude Code to evaluate them.',
+    );
+    await expect(page.locator('app-stage-hint')).not.toContainText('API key');
     await expectAccessible(page, 'app-evaluate-page');
   });
 
@@ -129,12 +196,19 @@ test.describe('Built-in evaluation', () => {
     await expectWholeTable(page);
   });
 
-  test('the question before a run links to Settings → AI', async ({ page, request }) => {
+  test('the question before a run names who gets what and links to Settings → AI', async ({
+    page,
+    request,
+  }) => {
     await readyToEvaluate(request);
     await page.goto('/digest');
     await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
 
-    await page.getByRole('alertdialog').getByRole('link', { name: 'Settings → AI' }).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText('Evaluate with Anthropic, vacancies a step: up to 100');
+    await expect(question).toContainText('Anthropic gets ');
+
+    await question.getByRole('link', { name: 'Settings → AI' }).click();
 
     await expect(page).toHaveURL(/\/settings\/ai$/);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -168,6 +242,23 @@ test.describe('Built-in evaluation', () => {
     await expectAccessible(page, 'app-evaluate-page');
     await problem.getByRole('link', { name: 'Choose model' }).click();
     await expect(page).toHaveURL(/\/settings\/ai$/);
+  });
+});
+
+test.describe('Built-in evaluation by touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a tap on the grey play says why', async ({ page, request }) => {
+    await readyToEvaluate(request);
+    await storePlan(request, () => ({ evaluate: 'agent' }));
+    await page.goto('/digest');
+
+    // Playwright waits for an `aria-disabled` button to be enabled; a finger does not.
+    await tile(page).locator('button.run').tap({ force: true });
+
+    await expect(page.locator('.tip-bubble')).toBeVisible();
+    await expect(page.locator('.tip-bubble')).toHaveText(ON_SKILL);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 });
 
@@ -206,7 +297,7 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await page.goto('/evaluate?view=runs');
       await page.getByRole('button', { name: /^Built-in/ }).click();
       const pane = page.locator('app-sheet [pane]');
-      await expect(pane).toContainText('Automatic · Balanced');
+      await expect(modelOf(page, 'Rating')).toContainText('Sonnet 5.5');
       await expect(page.locator('app-toolbar button').filter({ hasText: /^\s*Agent/ })).toHaveText(
         /^\s*Agent\s*$/,
       );

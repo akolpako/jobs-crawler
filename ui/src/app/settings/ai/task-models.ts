@@ -147,14 +147,19 @@ export function totalCost(options: ModelOptions, draft: PlanDraft): TotalCost | 
   };
 }
 
-/** What the tasks of the draft send to the provider; nothing for a stage left to the agent. */
+/**
+ * What the tasks of the draft send to the provider; nothing for a stage left to the agent. With a `stage`, only the
+ * tasks of that stage.
+ */
 export function sentTo(
   options: ModelOptions,
   draft: PlanDraft,
   provider: ProviderKind,
+  stage?: TaskOption['stage'],
 ): readonly SentKind[] {
   const sent = new Set(
     options.tasks
+      .filter((task) => stage === undefined || task.stage === stage)
       .filter((task) => providerOf(draft.choices[task.task]) === provider)
       .filter((task) => !isLeftToAgent(draft, task))
       .flatMap((task) => task.sends),

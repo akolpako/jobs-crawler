@@ -144,30 +144,25 @@ describe('stageViews', () => {
         'settings',
         'Set an API key in Settings → AI, or run /jobs evaluate in Claude Code',
       ],
-      [
-        'by agent',
-        { blockedBy: 'by_agent' },
-        'off',
-        'Run /jobs evaluate in Claude Code: your agent evaluates the vacancies',
-      ],
+      ['by agent', { blockedBy: 'by_agent' }, 'off', 'Run /jobs evaluate in Claude Code'],
       [
         'no model for the hard rules',
         { blockedBy: 'task_without_model', taskWithoutModel: 'hard_rules' },
         'settings',
-        'Choose a model for the hard rules in Settings → AI, or run /jobs evaluate in Claude Code',
+        'Choose a model for the task “Hard rules” in Settings → AI, or run /jobs evaluate in Claude Code',
       ],
       [
         'no model for the rating',
         { blockedBy: 'task_without_model', taskWithoutModel: 'rating' },
         'settings',
-        'Choose a model for the rating in Settings → AI, or run /jobs evaluate in Claude Code',
+        'Choose a model for the task “Rating” in Settings → AI, or run /jobs evaluate in Claude Code',
       ],
       ['empty', { blockedBy: 'nothing_waits' }, 'off', 'Nothing to evaluate: the queues are empty'],
       [
         'price',
         { blockedBy: 'price_unknown', unpricedModel: 'claude-sonnet-5-7' },
         'off',
-        'The price of claude-sonnet-5-7 is unknown: choose another model or a tier, or clear the money limit in Settings → AI',
+        'The price of claude-sonnet-5-7 is unknown, so the money limit cannot be kept: choose another model or clear the limit in Settings → AI',
       ],
       ['running', RUNNING, 'stop', 'Stop the evaluation: evaluated 24 · $0.31 of $2.00'],
       [
@@ -286,9 +281,9 @@ describe('stageViews', () => {
         )[1].run?.tip;
 
       expect([tip(en), tip(ru), tip(de)].map((text) => text?.split(':')[0])).toEqual([
-        'The price of the model is unknown',
-        'Цена модели неизвестна',
-        'Der Preis des Modells ist unbekannt',
+        'The price of the model is unknown, so the money limit cannot be kept',
+        'Цена модели неизвестна, и лимит по деньгам соблюсти нельзя',
+        'Der Preis des Modells ist unbekannt, das Geldlimit lässt sich so nicht einhalten',
       ]);
     });
 
@@ -297,10 +292,10 @@ describe('stageViews', () => {
     });
 
     it.each([
-      ['key-error', 'key_rejected', 'Anthropic did not accept the key'],
-      ['billing', 'billing', 'Anthropic refused because of billing'],
+      ['key-error', 'key_rejected', 'The provider did not accept the key'],
+      ['billing', 'billing', 'The provider refused because of billing'],
       ['model', 'model_unavailable', 'No model available to the key'],
-      ['overloaded', 'unavailable', 'Anthropic was not available'],
+      ['overloaded', 'unavailable', 'The provider was not available'],
     ] as const)(
       '%s: an amber problem with the reason and play stays',
       (_state, reason, problem) => {

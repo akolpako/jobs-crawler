@@ -32,7 +32,7 @@ const FAULT_PREFIX = /^Fault of the server: /;
  */
 export function attentionItems(t: Catalog, pipeline: Pipeline | undefined): AttentionItem[] {
   if (pipeline === undefined) return [];
-  const rows = pipeline.attention.map((item) => attentionItem(t, item));
+  const rows = pipeline.attention.map((item) => attentionItem(t, item, leftToAgent(pipeline)));
   const skipped = skippedRow(t, pipeline);
   return [...rows, ...(skipped ? [skipped] : [])]
     .sort((a, b) => a.rank - b.rank)
@@ -40,13 +40,23 @@ export function attentionItems(t: Catalog, pipeline: Pipeline | undefined): Atte
     .map((row) => row.item);
 }
 
-function attentionItem(t: Catalog, item: Attention): Ranked {
+/** Evaluate is left to the agent: nothing offers to start the built-in evaluation or speaks of what it skips. */
+function leftToAgent(pipeline: Pipeline): boolean {
+  return pipeline.evaluate.builtIn.blockedBy === 'by_agent';
+}
+
+function attentionItem(t: Catalog, item: Attention, byAgent: boolean): Ranked {
   const w = t.digest.kinds;
   const fix = t.digest.fixes;
   const kind: string = item.kind;
   switch (kind) {
-    case 'evaluation_failed':
-      return { rank: 0, item: builtInFailed(t, item.reason ?? '', item.error) };
+    case 'evaluation_failed': {
+      const failed = builtInFailed(t, item.reason ?? '', item.error, null);
+      return {
+        rank: 0,
+        item: byAgent && failed.act === 'evaluate' ? evaluateRuns(t, failed.text) : failed,
+      };
+    }
     case 'run_failed':
       return item.stage === 'collect'
         ? { rank: 1, item: toRuns(t, 'fail', w.collectFailed(sourceName(t, item), item.error)) }
@@ -159,9 +169,10 @@ export function stageProblems(
   pipeline: Pipeline | null,
   stage: ProblemStage,
 ): AttentionItem[] {
-  return (pipeline?.attention ?? [])
+  if (!pipeline) return [];
+  return pipeline.attention
     .filter((item) => problemStage(item) === stage)
-    .map((item) => attentionItem(t, item).item);
+    .map((item) => attentionItem(t, item, leftToAgent(pipeline)).item);
 }
 
 function problemStage(item: Attention): ProblemStage | null {
@@ -185,7 +196,8 @@ function problemStage(item: Attention): ProblemStage | null {
  */
 export function skippedItem(t: Catalog, pipeline: Pipeline | null): AttentionItem | null {
   const builtIn = pipeline?.evaluate.builtIn;
-  if (!builtIn || builtIn.state !== 'idle' || builtIn.skipped === 0) return null;
+  if (!pipeline || !builtIn || builtIn.state !== 'idle' || builtIn.skipped === 0) return null;
+  if (leftToAgent(pipeline)) return null;
   return {
     status: 'info',
     label: t.evaluate.waiting.skippedMark,
@@ -200,6 +212,7 @@ export function skippedItem(t: Catalog, pipeline: Pipeline | null): AttentionIte
 function skippedRow(t: Catalog, pipeline: Pipeline): Ranked | null {
   const { builtIn, problem } = pipeline.evaluate;
   if (builtIn.state !== 'idle' || builtIn.skipped === 0 || problem) return null;
+  if (leftToAgent(pipeline)) return null;
   return {
     rank: 3,
     item: {
@@ -250,12 +263,18 @@ function evaluateRuns(t: Catalog, text: string): AttentionItem {
 
 /**
  * A built-in run that stopped for `reason`: one sentence and the fix. A rejected request and a fault of the server
- * end with `error`, the one that ended the run.
+ * end with `error`, the one that ended the run. `provider` is the display name of the one that was asked; `null`
+ * where nothing says which.
  */
-export function builtInFailed(t: Catalog, reason: string, error: string | null): AttentionItem {
+export function builtInFailed(
+  t: Catalog,
+  reason: string,
+  error: string | null,
+  provider: string | null,
+): AttentionItem {
   const w = t.digest.kinds;
   const settingsFix = FIXED_IN_SETTINGS[reason];
-  const text = builtInText(w, reason, error);
+  const text = builtInText(w, reason, error, provider);
   if (settingsFix) {
     return { status: 'fail', text, fix: t.digest.fixes[settingsFix], link: '/settings/ai' };
   }
@@ -265,8 +284,13 @@ export function builtInFailed(t: Catalog, reason: string, error: string | null):
   return evaluateRuns(t, text);
 }
 
-function builtInText(w: Catalog['digest']['kinds'], reason: string, error: string | null): string {
-  if (reason === 'rejected_request') return w.builtInRejected(error);
+function builtInText(
+  w: Catalog['digest']['kinds'],
+  reason: string,
+  error: string | null,
+  provider: string | null,
+): string {
+  if (reason === 'rejected_request') return w.builtInRejected(error, provider);
   if (reason === 'fault') return w.builtInFault(error?.replace(FAULT_PREFIX, '') ?? null);
-  return w.builtInFailed[reason] ?? w.builtInFailedOther;
+  return w.builtInFailed[reason]?.(provider) ?? w.builtInFailedOther;
 }

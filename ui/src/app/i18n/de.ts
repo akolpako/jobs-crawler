@@ -18,6 +18,17 @@ const EVALUATE_AGAIN = 'Neu bewerten';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
 const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
+const AI_TASKS = {
+  card_check: 'Kartenprüfung',
+  hard_rules: 'Harte Regeln',
+  rejection_check: 'Prüfung der Ablehnungen',
+  company_briefs: 'Firmenprofile',
+  rating: 'Rating',
+  translation: 'Übersetzung',
+  cv_review: 'Lebenslauf-Check',
+  cv_fit: 'Lebenslauf für eine Stelle',
+};
+
 export const de: Catalog = {
   problem: {
     unknown: 'Etwas ist schiefgelaufen.',
@@ -108,11 +119,11 @@ export const de: Catalog = {
       noKey:
         'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest oder führen Sie /jobs evaluate in Claude Code aus',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
-      byAgent: 'Führen Sie /jobs evaluate in Claude Code aus: Ihr Agent bewertet die Stellen',
+      byAgent: 'Führen Sie /jobs evaluate in Claude Code aus',
       noModel: (task) =>
-        `Wählen Sie unter Einstellungen → KI ein Modell für ${task === 'rating' ? 'das Rating' : 'die harten Regeln'} oder führen Sie /jobs evaluate in Claude Code aus`,
+        `Wählen Sie unter Einstellungen → KI ein Modell für ${task ? `die Aufgabe „${AI_TASKS[task]}“` : 'jede Aufgabe'} oder führen Sie /jobs evaluate in Claude Code aus`,
       price: (model: string | null) =>
-        `Der Preis des Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder leeren Sie das Geldlimit unter Einstellungen → KI`,
+        `Der Preis des Modells${model ? ` ${model}` : ''} ist unbekannt, das Geldlimit lässt sich so nicht einhalten: Wählen Sie ein anderes Modell oder leeren Sie das Limit unter Einstellungen → KI`,
       lastDone: (at: string, n: number, cost: string) =>
         `eingebauter Lauf fertig ${at}: ${vacancies(n)} bewertet · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
@@ -130,11 +141,11 @@ export const de: Catalog = {
         limit_vacancies: 'Stellenlimit erreicht',
         limit_cost: 'Geldlimit erreicht',
         stopped: 'Von Ihnen angehalten',
-        key_rejected: 'Anthropic hat den Schlüssel nicht angenommen',
-        billing: 'Anthropic hat wegen der Abrechnung abgelehnt',
-        rejected_request: 'Anthropic hat die Anfrage abgelehnt',
-        rate_limited: 'Anthropic hat die Anfragerate begrenzt',
-        unavailable: 'Anthropic war nicht erreichbar',
+        key_rejected: 'Der Anbieter hat den Schlüssel nicht angenommen',
+        billing: 'Der Anbieter hat wegen der Abrechnung abgelehnt',
+        rejected_request: 'Der Anbieter hat die Anfrage abgelehnt',
+        rate_limited: 'Der Anbieter hat die Anfragerate begrenzt',
+        unavailable: 'Der Anbieter war nicht erreichbar',
         model_unavailable: 'Kein Modell für den Schlüssel verfügbar',
         interrupted: 'Der Server wurde während des Laufs angehalten',
         fault: 'Serverfehler, siehe Protokoll',
@@ -144,8 +155,11 @@ export const de: Catalog = {
         stops: (cost: string) =>
           `Der Lauf stoppt, sobald er ${cost} ausgegeben hat; der letzte Stapel kann etwas darüber hinausgehen.`,
         noLimit: 'Kein Geldlimit gesetzt.',
-        text: (vacancies: number, money: string | null) =>
-          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}? ${money ? `${money} ` : ''}Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
+        text: (providers: string | null, vacancies: number, money: string | null) =>
+          `Mit Modellen von ${providers ?? 'Ihren Anbietern'} bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}?${money ? ` ${money}` : ''}`,
+        and: (providers) => providers.join(' und '),
+        gets: (provider: string, what: string) => `${provider} bekommt ${what}.`,
+        unknownGets: 'Die Stellentexte und Ihre Kriterien gehen an die Anbieter dieser Modelle.',
         queues: (filter: number, rating: number) =>
           `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}.`,
         settings: {
@@ -282,16 +296,7 @@ export const de: Catalog = {
       noApiKey: 'Claude Code, ohne API-Schlüssel',
       fill: 'Alles aus einer Vorlage füllen',
       presetTip: 'Folgt nach einem Update der Liste des Servers',
-      tasks: {
-        card_check: 'Kartenprüfung',
-        hard_rules: 'Harte Regeln',
-        rejection_check: 'Prüfung der Ablehnungen',
-        company_briefs: 'Firmenprofile',
-        rating: 'Rating',
-        translation: 'Übersetzung',
-        cv_review: 'Lebenslauf-Check',
-        cv_fit: 'Lebenslauf für eine Stelle',
-      },
+      tasks: AI_TASKS,
       taskTips: {
         card_check:
           'Bevor die Texte geladen werden: entfernt Karten, die eine harte Regel verletzen, so gehen weniger Anfragen an die Websites.',
@@ -2201,7 +2206,8 @@ export const de: Catalog = {
   evaluate: {
     hintTitle: 'So funktioniert es',
     hintBefore: 'Der Agent: Führen Sie',
-    hintAfter: `in Claude Code aus. Eingebaute Bewertung: Drücken Sie oben die Starttaste bei „${EVALUATE}“; der Server nimmt Ihren API-Schlüssel aus Einstellungen → KI.`,
+    hintAfter: 'in Claude Code aus.',
+    hintBuiltIn: `Eingebaute Bewertung: Drücken Sie oben die Starttaste bei „${EVALUATE}“; der Server nimmt Ihren API-Schlüssel aus Einstellungen → KI.`,
     nav: {
       filtered: 'Aussortiert',
       filteredByRule: 'Aussortiert nach Regel',
@@ -2270,6 +2276,7 @@ export const de: Catalog = {
       pane: 'Gewählter Lauf',
       emptyTitle: 'Noch keine Bewertungsläufe',
       emptyText: `Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie die Starttaste bei „${EVALUATE}“.`,
+      emptyTextAgent: 'Führen Sie /jobs evaluate in Claude Code aus.',
       marks: 'Markierungen',
       status: {
         run: 'Läuft',
@@ -2301,7 +2308,7 @@ export const de: Catalog = {
         billing: 'Angehalten: Abrechnung',
         rejected_request: 'Angehalten: Anfrage abgelehnt',
         rate_limited: 'Angehalten: Anfragelimit',
-        unavailable: 'Angehalten: Anthropic nicht erreichbar',
+        unavailable: 'Angehalten: Anbieter nicht erreichbar',
         model_unavailable: 'Angehalten: kein passendes Modell',
         interrupted: 'Angehalten: Server neu gestartet',
         fault: 'Angehalten: Serverfehler',
@@ -2311,16 +2318,21 @@ export const de: Catalog = {
       statusStopping: 'Wird angehalten…',
       models: 'Modelle',
       ended: 'Ende',
-      automatic: (tier: string) => `Automatisch · ${tier}`,
-      manual: 'Manuell',
-      noModel: 'kein Modell für den Schlüssel verfügbar; keine Tokens verbraucht',
       notChosen: 'noch nicht gewählt',
-      smallDoes: (id: string) => `${id} für Filter, Orte und Übersetzung`,
-      largeDoes: (id: string) => `${id} für Rating und Firmenprofile`,
-      instead: (name: string | null) =>
-        name
-          ? `statt ${name}: für diesen Schlüssel nicht verfügbar`
-          : 'Ersatzmodell der Stufe: das erste ist für diesen Schlüssel nicht verfügbar',
+      noModels: 'der Lauf hat kein Modell gewählt',
+      effort: (level: string) => `Aufwand ${level}`,
+      problems: {
+        no_choice: 'es ist kein Modell gewählt',
+        model_unavailable: 'der Schlüssel bietet das Modell nicht an',
+        no_web_search: 'das Modell kann nicht im Web suchen',
+        price_unknown:
+          'der Preis des Modells ist unbekannt, das Geldlimit lässt sich so nicht einhalten',
+      },
+      taskOff: (problem: string) => `In diesem Lauf ausgeschaltet: ${problem}.`,
+      taskStopped: (problem: string) =>
+        `Der Lauf konnte diese Aufgabe nicht erledigen: ${problem}.`,
+      prices: (day: string) =>
+        `Zu den Preisen vom ${day}; die Rechnung steht in der Konsole des Anbieters.`,
       vacancies: 'Stellen',
       takenLine: (taken: number, parts: string) =>
         parts ? `genommen: ${num(taken)}, ${parts}` : `genommen: ${num(taken)}`,
@@ -2386,7 +2398,7 @@ export const de: Catalog = {
           rejected_request: 'die Anfrage wurde abgelehnt',
           too_large: 'die Anfrage war zu groß',
           rate_limited: 'die Anfragen wurden begrenzt',
-          unavailable: 'Anthropic war nicht erreichbar',
+          unavailable: 'der Anbieter war nicht erreichbar',
           cancelled: 'der Lauf wurde angehalten',
         },
         kinds: {
@@ -2493,16 +2505,20 @@ export const de: Catalog = {
         `Der Schritt ${step} ist fehlgeschlagen${error ? ` (${error})` : ''}.`,
       steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
       builtInFailed: {
-        key_rejected: 'Bewertung angehalten: Anthropic hat den API-Schlüssel abgelehnt.',
-        billing: 'Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt.',
-        model_unavailable:
+        key_rejected: (provider: string | null) =>
+          `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat den API-Schlüssel abgelehnt.`,
+        billing: (provider: string | null) =>
+          `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat wegen der Abrechnung abgelehnt.`,
+        model_unavailable: () =>
           'Bewertung angehalten: Kein bekanntes Modell ist für den API-Schlüssel verfügbar.',
-        rate_limited: 'Bewertung angehalten: Anthropic hat die Anfragen begrenzt.',
-        unavailable: 'Bewertung angehalten: Anthropic war nicht erreichbar.',
-        interrupted: 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
-      } as Readonly<Record<string, string>>,
-      builtInRejected: (error: string | null) =>
-        `Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
+        rate_limited: (provider: string | null) =>
+          `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat die Anfragen begrenzt.`,
+        unavailable: (provider: string | null) =>
+          `Bewertung angehalten: ${provider ?? 'der Anbieter'} war nicht erreichbar.`,
+        interrupted: () => 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
+      } as Readonly<Record<string, (provider: string | null) => string>>,
+      builtInRejected: (error: string | null, provider: string | null) =>
+        `Bewertung angehalten: ${provider ?? 'der Anbieter'} hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
       builtInFault: (error: string | null) =>
         `Bewertung durch einen Serverfehler angehalten${error ? ` (${error})` : ''}.`,
       builtInFailedOther: 'Die Bewertung ist fehlgeschlagen.',

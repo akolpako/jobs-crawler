@@ -279,10 +279,17 @@ describe('Stage', () => {
       });
     });
 
-    it('greys play out when nothing waits', () => {
-      const { element } = render({ run: { act: 'off', tip: 'Nothing to evaluate' } });
+    it('greys play out when nothing waits, still pressable for its reason', () => {
+      const { fixture, element } = render({ run: { act: 'off', tip: 'Nothing to evaluate' } });
+      let started = 0;
+      fixture.componentInstance.act.subscribe(() => started++);
+      const play = element.querySelector('button.run') as HTMLButtonElement;
 
-      expect((element.querySelector('button.run') as HTMLButtonElement).disabled).toBe(true);
+      play.click();
+
+      expect(play.getAttribute('aria-disabled')).toBe('true');
+      expect(play.disabled).toBe(false);
+      expect(started).toBe(0);
     });
 
     it('links a grey play to Settings → AI without a key', () => {

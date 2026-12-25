@@ -75,7 +75,7 @@ export const de: Catalog = {
     waitForEvaluation: (n) =>
       `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf die Bewertung`,
     withAgent: (n) => `${num(n)} gerade beim Agenten`,
-    filteredByRules: (n) => `${num(n)} nach harten Regeln aussortiert`,
+    filteredOut: (n) => `${num(n)} aussortiert`,
     /** The groups of rated vacancies in the facts of Review. */
     groups: { green: 'grün', yellow: 'gelb', red: 'rot', watch: 'Beobachtung' },
     group: (name, n) => `${name} ${num(n)}`,

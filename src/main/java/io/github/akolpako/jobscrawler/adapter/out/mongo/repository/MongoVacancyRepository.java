@@ -331,10 +331,7 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
         Map<List<String>, Integer> counts = new HashMap<>();
         mongo.getCollection(VacancyDocument.COLLECTION)
                 .aggregate(List.of(
-                        new Document(
-                                "$match",
-                                new Document("status", Keys.of(VacancyStatus.FILTERED))
-                                        .append("filter.step", new Document("$ne", Keys.of(FilterResult.Step.CARD)))),
+                        new Document("$match", new Document("status", Keys.of(VacancyStatus.FILTERED))),
                         new Document(
                                 "$group",
                                 new Document("_id", "$filter.rules.criterion")

@@ -90,7 +90,7 @@ export function stageViews(
       details: present([
         [evaluate.waitingForAgent ?? 0, w.waitForEvaluation(evaluate.waitingForAgent ?? 0)],
         [evaluate.leased, w.withAgent(evaluate.leased)],
-        [evaluate.filtered, w.filteredByRules(evaluate.filtered)],
+        [evaluate.filtered, w.filteredOut(evaluate.filtered)],
       ]),
     },
     {

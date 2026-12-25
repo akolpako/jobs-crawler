@@ -125,10 +125,11 @@ public record Pipeline(
      * @param leased              of them, those in a batch the agent holds now
      * @param lastSubmittedAt     the agent's last submission to the latest run of either stage; {@code null} when
      *                            there was none
-     * @param filtered            vacancies {@code filtered} by the hard filters, blocked companies left out
-     * @param filteredByCriterion {@code filtered} by a hard filter, by its key, most first; a vacancy counts under
-     *                            each of its rules, so the sum may exceed {@code filtered}; blocked companies are
-     *                            counted at Collect
+     * @param filtered            every {@code filtered} vacancy: by its card, by its text or because its company is
+     *                            blocked
+     * @param filteredByCriterion {@code filtered} by a hard filter, by its card or its text, by the key of the filter,
+     *                            most first; a vacancy counts under each of its rules; blocked companies have no
+     *                            entry, so the sum may differ from {@code filtered} either way
      * @param ratedByGroup        rated vacancies, new or decided since, by band (green, yellow, red) and those on
      *                            the watch list apart ({@code watch}), as Evaluate lists them
      * @param builtIn             the built-in evaluation: whether a run goes or could start

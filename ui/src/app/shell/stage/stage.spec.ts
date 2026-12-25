@@ -13,7 +13,7 @@ const REST: StageView = {
   problem: null,
   waitingForUser: 0,
   waitingForAgent: 0,
-  details: ['31 filtered by hard rules'],
+  details: ['31 filtered'],
   source: null,
   run: null,
   state: null,
@@ -305,7 +305,7 @@ describe('Stage', () => {
 
       const tile = element.querySelector('.tile');
       expect(tile?.getAttribute('href')).toBe('/evaluate');
-      expect(tile?.getAttribute('aria-description')).toBe('Evaluate: 31 filtered by hard rules');
+      expect(tile?.getAttribute('aria-description')).toBe('Evaluate: 31 filtered');
       expect(element.querySelector('.name')?.textContent).toBe('Evaluate');
       expect(element.textContent).not.toContain('filtered');
       expect(element.querySelector('.bdg.ai.has b')?.textContent).toBe('9');
@@ -316,7 +316,7 @@ describe('Stage', () => {
 
       expect(marks(element)).toEqual(['bdg warn', 'bdg ai']);
       expect(element.querySelector('.tile')?.getAttribute('aria-description')).toBe(
-        'Evaluate: Run failed; 31 filtered by hard rules',
+        'Evaluate: Run failed; 31 filtered',
       );
     });
 
@@ -348,7 +348,7 @@ describe('Stage', () => {
       );
 
       expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
-        'Evaluate: The built-in evaluation skips 2 vacancies until a reset; 31 filtered by hard rules',
+        'Evaluate: The built-in evaluation skips 2 vacancies until a reset; 31 filtered',
       );
     });
 

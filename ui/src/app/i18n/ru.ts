@@ -84,7 +84,7 @@ export const ru: Catalog = {
     waitForEvaluation: (count) =>
       `${num(count)} ${word(count, 'ждёт оценки', 'ждут оценки', 'ждут оценки')}`,
     withAgent: (count) => `${num(count)} у агента сейчас`,
-    filteredByRules: (count) => `${num(count)} отсеяно жёсткими правилами`,
+    filteredOut: (count) => `${num(count)} отсеяно`,
     /** The groups of rated vacancies in the facts of Review. */
     groups: { green: 'зелёные', yellow: 'жёлтые', red: 'красные', watch: 'наблюдение' },
     group: (name, count) => `${name} ${num(count)}`,

@@ -109,7 +109,8 @@ test.describe('Your CV', () => {
   }) => {
     await saveKey(request, KEY);
     await page.goto('/settings/ai');
-    await page.getByRole('switch', { name: 'CV advice' }).uncheck();
+    await page.getByRole('button', { name: /^CV review: / }).click();
+    await page.getByRole('option', { name: 'Off' }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('.notice-ok')).toHaveText('Saved.');
 

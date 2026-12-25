@@ -32,7 +32,7 @@ public class ProviderService implements ManageProvidersUseCase {
 
     @Override
     public ProviderOption save(ProviderKind provider, ProviderAccess access) {
-        keyModels.save(provider, access);
+        keyModels.save(provider, access, UnsavedPlan.of(keys));
         return options.provider(provider);
     }
 

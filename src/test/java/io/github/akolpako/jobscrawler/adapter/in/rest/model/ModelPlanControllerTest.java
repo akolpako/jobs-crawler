@@ -103,6 +103,13 @@ class ModelPlanControllerTest {
                 .isProblem(HttpStatus.BAD_REQUEST, "Evaluation: rating: this task cannot be switched off");
     }
 
+    @Test
+    void put_requiredTaskOff_answersTheKeyOfTheTask() {
+        MvcTestResult result = put(withRating("\"choice\": \"off\""));
+
+        assertThat(result).bodyJson().extractingPath("$.task").isEqualTo("rating");
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             "choice": "preset"

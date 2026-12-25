@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.model;
 import io.github.akolpako.jobscrawler.domain.shared.Message;
 import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
 import java.util.Locale;
+import java.util.Optional;
 
 /** The name of an AI task in the user's language, for a refusal that names the task. */
 public enum AiTaskName implements MessageKey {
@@ -32,5 +33,15 @@ public enum AiTaskName implements MessageKey {
             case CV_REVIEW -> CV_REVIEW.with();
             case CV_FIT -> CV_FIT.with();
         };
+    }
+
+    /** The task a message names; empty when it names none. */
+    public static Optional<AiTask> in(Message message) {
+        return message.args().stream()
+                .filter(Message.class::isInstance)
+                .map(arg -> ((Message) arg).key())
+                .filter(AiTaskName.class::isInstance)
+                .map(key -> AiTask.valueOf(((AiTaskName) key).name()))
+                .findFirst();
     }
 }

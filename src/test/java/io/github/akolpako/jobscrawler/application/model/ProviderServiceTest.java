@@ -90,6 +90,41 @@ class ProviderServiceTest {
         }
 
         @Test
+        void firstKey_storesAPlanWithoutAChoice() {
+            service.save(ProviderKind.ANTHROPIC, NEW_ACCESS);
+
+            assertThat(settings.find()).contains(AiSettings.EMPTY.withVersion(0L));
+        }
+
+        @Test
+        void firstKeyRejected_storesNoPlan() {
+            catalog.failsWith(ProviderFailure.KEY_REJECTED);
+
+            catchThrowable(() -> service.save(ProviderKind.ANTHROPIC, NEW_ACCESS));
+
+            assertThat(settings.find()).isEmpty();
+        }
+
+        @Test
+        void replacedKeyAndNoPlanSaved_keepsTheOneTheServerWorkedWith() {
+            keys.save(ModelKeyFixture.create().build());
+
+            service.save(ProviderKind.ANTHROPIC, NEW_ACCESS);
+
+            assertThat(settings.find())
+                    .contains(AiSettings.preset(ModelTier.BALANCED).withVersion(0L));
+        }
+
+        @Test
+        void planSaved_leavesIt() {
+            AiSettings plan = settings.save(AiSettingsFixture.differentPerTask().build());
+
+            service.save(ProviderKind.ANTHROPIC, NEW_ACCESS);
+
+            assertThat(settings.find()).contains(plan);
+        }
+
+        @Test
         void rejected_keepsTheStoredKey() {
             keys.save(ModelKeyFixture.create().build());
             catalog.failsWith(ProviderFailure.KEY_REJECTED);

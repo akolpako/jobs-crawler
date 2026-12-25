@@ -3,271 +3,161 @@
     <h2 #heading tabindex="-1">{{ t().settings.parts.ai }}</h2>
   </div>
 </div>
+
 @if (loadError(); as error) {
   <app-load-problem [text]="w().loadFailed + ': ' + error" (retried)="retry()" />
 } @else if (!loaded()) {
   <p class="note" role="status">{{ t().common.loading }}</p>
 } @else {
-  <p class="privacy" role="note">{{ w().privacy }}</p>
-
-  <section class="sec" [attr.aria-label]="w().provider">
-    <div class="sec-head">
-      <h3 id="ai-provider">{{ w().provider }}</h3>
+  <section>
+    <div class="bar">
+      <h3>{{ p().providers }}</h3>
     </div>
-    <div role="radiogroup" aria-labelledby="ai-provider">
-      <label class="row" [appTip]="w().providers.anthropicWhat">
-        <input type="radio" name="provider" value="anthropic" checked />
-        <span>{{ w().providers.anthropic }}</span>
-      </label>
-      <label class="row off">
-        <input type="radio" name="provider" value="openai" disabled />
-        <span>{{ w().providers.openai }}</span>
-        <span class="pill" [appTip]="w().providers.openaiWhat" tipReach>{{ w().soon }}</span>
-      </label>
-      <label class="row off">
-        <input type="radio" name="provider" value="ollama" disabled />
-        <span>{{ w().providers.ollama }}</span>
-        <span class="pill" [appTip]="w().providers.ollamaWhat" tipReach>{{ w().soon }}</span>
-      </label>
+    <app-provider-list
+      [options]="options.value()!"
+      [draft]="draft()"
+      [lastUsed]="lastUsed()"
+      (opened)="openRow($event)"
+    />
+    <div aria-live="polite">
+      @if (keyNote(); as text) {
+        <p class="message notice-ok">{{ text }}</p>
+      }
     </div>
   </section>
 
-  <app-ai-key-card [key]="key.value()!" [models]="keyModelCount()" (changed)="keyChanged($event)" />
-
-  <form id="ai-form" class="sec" [attr.aria-label]="w().models" (submit)="save($event)">
-    <fieldset [disabled]="saving()">
-      <div class="sec-head">
-        <h3 id="ai-models">{{ w().models }}</h3>
-      </div>
-      <div role="radiogroup" aria-labelledby="ai-models">
-        @for (row of rows(); track row.tier) {
-          <label class="row tier" [class.off]="!row.small || !row.large" [appTip]="tierTip(row)">
-            <input
-              type="radio"
-              name="ai-tier"
-              [value]="row.tier"
-              [checked]="draft().mode === 'auto' && draft().tier === row.tier"
-              [disabled]="!row.small || !row.large"
-              (change)="pickTier(row.tier)"
-            />
-            <span class="tbody">
-              <span class="tname"
-                >{{ w().tiers[row.tier] }}
-                @if (row.tier === 'balanced') {
-                  <span class="pill">{{ w().byDefault }}</span>
-                }
-              </span>
-              @if (row.small && row.large) {
-                <span class="mods">{{ modelNames(row) }}</span>
-                @for (role of substitutes(row); track role.instead) {
-                  <span class="instead"
-                    >{{ w().instead(role.instead!) }}
-                    @if (role.dearer) {
-                      · {{ w().dearer(role.name) }}
-                    }
-                  </span>
-                }
-              } @else {
-                <span class="nomodel">{{ w().noModel }}</span>
-              }
-            </span>
-            @if (row.small && row.large) {
-              <span class="est">
-                @if (row.estimate !== null) {
-                  ≈ {{ money(row.estimate) }}
-                  <span class="per">{{ w().perFirstRun }}</span>
-                } @else {
-                  — <span class="own">{{ w().priceUnknown }}</span>
-                }
-              </span>
-            }
-          </label>
-        }
-        <label class="row tier manualrow" [appTip]="w().manualWhat">
-          <input
-            type="radio"
-            name="ai-tier"
-            value="manual"
-            [checked]="draft().mode === 'manual'"
-            (change)="pickManual()"
-          />
-          <span class="tbody">
-            <span class="tname">{{ w().manual }}</span>
-          </span>
-          @if (draft().mode === 'manual') {
-            <span class="est">
-              @if (manualEstimate(); as value) {
-                ≈ {{ money(value) }}
-                <span class="per">{{ w().perFirstRun }}</span>
-              } @else {
-                — <span class="own">{{ w().priceUnknown }}</span>
-              }
-            </span>
-          }
-        </label>
-        @if (draft().mode === 'manual') {
-          <div class="manual">
-            <div class="frow">
-              <label class="field-group" for="ai-small">
-                <span class="field-label">{{ w().small }}</span>
-                @if (checked()) {
-                  <select class="field" id="ai-small" [formField]="aiForm.small">
-                    @for (id of missing(); track id) {
-                      <option [value]="id">{{ id }}</option>
-                    }
-                    @for (model of listed(); track model.id) {
-                      <option [value]="model.id">
-                        {{ model.id }}{{ model.unpriced ? ' · ' + w().priceUnknown : '' }}
-                      </option>
-                    }
-                  </select>
-                } @else {
-                  <input
-                    class="field mono-in"
-                    id="ai-small"
-                    spellcheck="false"
-                    [formField]="aiForm.small"
-                  />
-                }
-              </label>
-              <label class="field-group" for="ai-large">
-                <span class="field-label">{{ w().large }}</span>
-                @if (checked()) {
-                  <select class="field" id="ai-large" [formField]="aiForm.large">
-                    @for (id of missing(); track id) {
-                      <option [value]="id">{{ id }}</option>
-                    }
-                    @for (model of listed(); track model.id) {
-                      <option [value]="model.id">
-                        {{ model.id }}{{ model.unpriced ? ' · ' + w().priceUnknown : '' }}
-                      </option>
-                    }
-                  </select>
-                } @else {
-                  <input
-                    class="field mono-in"
-                    id="ai-large"
-                    spellcheck="false"
-                    [formField]="aiForm.large"
-                  />
-                }
-              </label>
-            </div>
-            @for (id of missing(); track id) {
-              <p class="note bad">{{ w().unavailable(id) }}</p>
-            }
-            <p class="note">{{ w().manualNote }}</p>
-          </div>
-        }
-      </div>
-      <div class="sec-body rows">
-        @if (!key.value()!.set) {
-          <p class="note quiet">{{ w().noKey }}</p>
-        } @else if (key.value()!.checkOutcome !== 'accepted') {
-          <p class="note quiet">{{ w().notChecked }}</p>
-        }
-        @if (noTableModel()) {
-          <p class="note quiet">{{ w().noTableModel }}</p>
-        }
-        @if (unknown(); as names) {
-          <p class="note quiet">{{ w().unknownModels(names) }}</p>
-        }
-        @if (laterEstimate() !== null) {
-          <p class="note quiet later" [class.off]="!draft().briefs">
-            {{ w().laterRuns(money(laterEstimate()!)) }}
-          </p>
-        }
-        @if (exceededLimit(); as limit) {
-          <p class="note quiet">{{ w().overLimit(money(limit), draft().vacancies) }}</p>
-        }
-        <div class="switches">
-          <label class="switch" [appTip]="w().briefsWhy">
-            <input type="checkbox" role="switch" [formField]="aiForm.briefs" />
-            {{ w().briefs }}
-          </label>
-          <label class="switch" [appTip]="w().translateWhy">
-            <input type="checkbox" role="switch" [formField]="aiForm.translate" />
-            {{ w().translate }}
-          </label>
-          <div class="advice">
-            <label class="switch" [appTip]="adviceTip()">
-              <input
-                type="checkbox"
-                role="switch"
-                [formField]="aiForm.cvAdvice"
-                aria-describedby="ai-advice-model ai-advice-why"
-              />
-              {{ w().cvAdvice }}
-            </label>
-            <span class="mods" id="ai-advice-model">{{ adviceModel() }}</span>
-            <span id="ai-advice-why" hidden>{{ adviceTip() }}</span>
-          </div>
-        </div>
-        <div class="frow limits">
-          <div class="limit">
-            <label class="field-group">
-              <span class="field-label">{{ w().vacancies }}</span>
-              <input
-                class="field"
-                type="number"
-                [formField]="aiForm.vacancies"
-                [attr.aria-invalid]="aiForm.vacancies().invalid() || null"
-                [attr.aria-describedby]="aiForm.vacancies().invalid() ? 'ai-vacancies-error' : null"
-              />
-            </label>
-            @if (aiForm.vacancies().invalid()) {
-              <p class="notice-error" id="ai-vacancies-error">{{ w().vacanciesInvalid }}</p>
-            }
-          </div>
-          <div class="limit" (input)="costInserted($event)">
-            <label class="field-group">
-              <span class="field-label">{{ w().cost }}</span>
-              <input
-                class="field"
-                type="number"
-                step="0.01"
-                [formField]="aiForm.cost"
-                (keydown)="costKey($event)"
-                [attr.aria-invalid]="aiForm.cost().invalid() || null"
-                [attr.aria-describedby]="aiForm.cost().invalid() ? 'ai-cost-error' : null"
-              />
-            </label>
-            @if (aiForm.cost().invalid()) {
-              <p class="notice-error" id="ai-cost-error">{{ w().costInvalid }}</p>
-            }
-          </div>
-        </div>
-      </div>
-      @if (usageLine(); as line) {
-        <div class="foot">
-          <span
-            class="what"
-            [appTip]="
-              lastChoices()!.pricesAsOf ? w().prices(i18nDate(lastChoices()!.pricesAsOf!)) : null
-            "
-            [tipReach]="!!lastChoices()!.pricesAsOf"
-            >{{ line }}</span
+  <section>
+    <div class="bar">
+      <h3>{{ w().models }}</h3>
+      <div
+        class="seg"
+        role="group"
+        [attr.aria-label]="p().fill"
+        [class.changed]="preset() !== storedPreset()"
+      >
+        @for (tier of tiers; track tier) {
+          <button
+            type="button"
+            [appTip]="p().presetTip"
+            [attr.aria-pressed]="preset() === tier"
+            (click)="fill(tier)"
           >
+            {{ w().tiers[tier] }}
+          </button>
+        }
+      </div>
+    </div>
+    @for (row of stages(); track row.stage) {
+      <div class="stg">
+        <div class="who">
+          <span class="tl"><app-stage-picture [key]="row.stage" /></span>
+          {{ t().pipeline.stages[row.stage] }}
         </div>
-      }
-    </fieldset>
-  </form>
+        <div>
+          @if (row.worker; as worker) {
+            <app-stage-worker
+              [stage]="worker.stage"
+              [worker]="worker.by"
+              [changed]="row.changed"
+              (picked)="leaveTo(worker.stage, $event)"
+            />
+          }
+          <ul [attr.aria-label]="t().pipeline.stages[row.stage]">
+            @for (task of row.tasks; track task.task) {
+              <li>
+                <app-task-row
+                  [task]="task"
+                  [options]="options.value()!"
+                  [choice]="draft().choices[task.task]"
+                  [stored]="stored().choices[task.task]"
+                  [agent]="row.agent"
+                  [sources]="task.task === 'card_check' ? cardCheckSources() : null"
+                  [refusal]="refusal()?.task === task.task ? refusal()!.text : null"
+                  (picked)="choose(task.task, $event)"
+                  (setUp)="openProvider($event, task.task)"
+                />
+              </li>
+            }
+          </ul>
+          @if (row.stage === 'evaluate' && total(); as sum) {
+            <p class="total">
+              <span [appTip]="sum.tip" tipReach>
+                @if (sum.cost) {
+                  <b>{{ sum.cost }}</b> {{ sum.per }}
+                }
+                @if (sum.cost && sum.unknown) {
+                  ·
+                }
+                {{ sum.unknown }}
+              </span>
+            </p>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <section>
+    <div class="bar">
+      <h3>{{ p().limits }}</h3>
+    </div>
+    <form class="limits" (submit)="save($event)" novalidate>
+      <div class="limit">
+        <label class="field-group">
+          <span class="field-label">{{ w().vacancies }}</span>
+          <input
+            class="field"
+            type="number"
+            [formField]="limitsForm.vacancies"
+            [attr.aria-invalid]="limitsForm.vacancies().invalid() || null"
+            [attr.aria-describedby]="limitsForm.vacancies().invalid() ? 'ai-vacancies-error' : null"
+          />
+        </label>
+        @if (limitsForm.vacancies().invalid()) {
+          <p class="notice-error" id="ai-vacancies-error">{{ w().vacanciesInvalid }}</p>
+        }
+      </div>
+      <div class="limit" (input)="costInserted($event)">
+        <label class="field-group">
+          <span class="field-label">{{ w().cost }}</span>
+          <input
+            class="field"
+            type="number"
+            step="0.01"
+            (keydown)="costKey($event)"
+            [formField]="limitsForm.cost"
+            [attr.aria-invalid]="limitsForm.cost().invalid() || null"
+            [attr.aria-describedby]="limitsForm.cost().invalid() ? 'ai-cost-error' : null"
+          />
+        </label>
+        @if (limitsForm.cost().invalid()) {
+          <p class="notice-error" id="ai-cost-error">{{ w().costInvalid }}</p>
+        }
+      </div>
+      <button type="submit" hidden></button>
+    </form>
+    @if (usageLine(); as line) {
+      <p class="note usage">{{ line }}</p>
+    }
+  </section>
+
   <div aria-live="polite">
-    @if (message(); as note) {
+    @if (message(); as said) {
       <p
         #note
         tabindex="-1"
         class="message"
-        [class]="'notice-' + note.kind"
-        [textContent]="note.text"
+        [class]="'notice-' + said.kind"
+        [textContent]="said.text"
       ></p>
     }
   </div>
   <app-save-bar
     class="savebar"
+    [sticky]="true"
     [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
     [busy]="saving()"
-    [holdSave]="aiForm().invalid() || conflict() !== null"
+    [holdSave]="limitsForm().invalid() || conflict() !== null"
     [refused]="conflict() !== null"
     [saveLabel]="saving() ? w().saving : w().save"
     (save)="save()"
@@ -277,4 +167,18 @@
       <app-save-conflict [text]="text" (reloaded)="reloadKeeping()" />
     }
   </app-save-bar>
+}
+
+@if (dialogProvider(); as provider) {
+  <app-provider-dialog
+    [provider]="provider"
+    [users]="dialogUsers()"
+    (closed)="dialog.set(null)"
+    (stored)="keyStored($event)"
+    (checked)="readAgain($event)"
+    (deleted)="keyDeleted()"
+  />
+}
+@if (dialog()?.kind === 'skill') {
+  <app-skill-dialog [lastUsed]="lastUsed()" (closed)="dialog.set(null)" />
 }

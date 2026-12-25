@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -21,9 +22,12 @@ import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
+import io.github.akolpako.jobscrawler.domain.model.UnreadableKey;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -46,6 +50,24 @@ class ModelPlanServiceTest {
     @Test
     void plan_nothingSaved_hasNoChoice() {
         assertThat(service.plan()).isEqualTo(AiSettings.EMPTY);
+    }
+
+    @Test
+    void plan_keyAndNothingSaved_isTheOneTheServerWorksWith() {
+        keys.save(ModelKeyFixture.create().build());
+
+        assertThat(service.plan()).isEqualTo(AiSettings.preset(ModelTier.BALANCED));
+    }
+
+    @Test
+    void plan_unreadableKeyAndNothingSaved_isTheOneTheServerWorkedWith() {
+        ModelPlanService afterALostMasterKey = new ModelPlanService(
+                settings,
+                new KeyOfALostMasterKey(keys),
+                new FakeModelTables(ModelTableFixture.create().build()),
+                new FakeEvaluationModel());
+
+        assertThat(afterALostMasterKey.plan()).isEqualTo(AiSettings.preset(ModelTier.BALANCED));
     }
 
     @Nested
@@ -202,6 +224,18 @@ class ModelPlanServiceTest {
             assertThatThrownBy(() -> service.savePlan(plan))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("Collection: check of the cards: provider Anthropic is not set up: save its key first");
+        }
+    }
+
+    private static final class KeyOfALostMasterKey extends ForwardingProviderAccessRepository {
+
+        KeyOfALostMasterKey(FakeProviderAccessRepository delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public Optional<UnreadableKey> findUnreadable(ProviderKind provider) {
+            return Optional.of(new UnreadableKey(provider, "AbCd", ModelKeyFixture.SAVED_AT));
         }
     }
 }

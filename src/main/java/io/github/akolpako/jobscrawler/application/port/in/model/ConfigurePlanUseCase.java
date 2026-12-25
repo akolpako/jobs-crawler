@@ -7,7 +7,10 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 /** Reads and saves which model does each AI task. */
 public interface ConfigurePlanUseCase {
 
-    /** {@link AiSettings#EMPTY} while nothing is saved. */
+    /**
+     * While nothing is saved: {@link AiSettings#UNSAVED} with a key, which the server works with, else
+     * {@link AiSettings#EMPTY}.
+     */
     AiSettings plan();
 
     /**

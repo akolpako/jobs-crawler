@@ -1,18 +1,10 @@
-import {
-  ChoosableModel,
-  ModelChoices,
-  ModelKey,
-  ModelSettings,
-  ModelUsage,
-  TierChoice,
-} from '../../api/model';
+import { ChoosableModel, ModelChoices, ModelKey, ModelSettings, TierChoice } from '../../api/model';
 
-/** Test data of Settings → AI: the models of an invented table, its tiers and the answers of the three reads. */
-export const HAIKU = 'claude-haiku-5-5';
-export const SONNET = 'claude-sonnet-5-5';
-export const SONNET_OLD = 'claude-sonnet-5';
-export const OPUS = 'claude-opus-5-5';
-export const NEW_SONNET = 'claude-sonnet-5-7';
+/** Test data of `/api/model/settings`, `/key` and `/choices`, which the other screens read; the page has `plan-testing`. */
+const HAIKU = 'claude-haiku-5-5';
+const SONNET = 'claude-sonnet-5-5';
+const SONNET_OLD = 'claude-sonnet-5';
+const OPUS = 'claude-opus-5-5';
 
 function model(id: string, name: string, cost: ChoosableModel['cost']): ChoosableModel {
   return {
@@ -28,7 +20,7 @@ function model(id: string, name: string, cost: ChoosableModel['cost']): Choosabl
   };
 }
 
-export const MODELS: readonly ChoosableModel[] = [
+const MODELS: readonly ChoosableModel[] = [
   model(HAIKU, 'Claude Haiku 5.5', {
     filter: 0.02,
     translation: 0.04,
@@ -59,24 +51,19 @@ export const MODELS: readonly ChoosableModel[] = [
   }),
 ];
 
-export function tier(
-  name: TierChoice['tier'],
-  small: string | null,
-  large: string | null,
-  preferred: { small?: string; large?: string } = {},
-): TierChoice {
+function tier(name: TierChoice['tier'], small: string, large: string): TierChoice {
   return {
     tier: name,
     small,
     large,
-    smallFallback: !!small && !!preferred.small && preferred.small !== small,
-    largeFallback: !!large && !!preferred.large && preferred.large !== large,
-    smallPreferred: small ? (preferred.small ?? small) : null,
-    largePreferred: large ? (preferred.large ?? large) : null,
+    smallFallback: false,
+    largeFallback: false,
+    smallPreferred: small,
+    largePreferred: large,
   };
 }
 
-export const TIERS: readonly TierChoice[] = [
+const TIERS: readonly TierChoice[] = [
   tier('economy', HAIKU, HAIKU),
   tier('balanced', HAIKU, SONNET),
   tier('quality', SONNET, OPUS),
@@ -92,27 +79,6 @@ export const EXPECTED: ModelChoices = {
   tiers: TIERS,
   models: MODELS,
 };
-
-/** After a check that gave the key the listed models. */
-export function checked(
-  available: readonly string[],
-  tiers = TIERS,
-  extra: ChoosableModel[] = [],
-): ModelChoices {
-  return {
-    ...EXPECTED,
-    checkedAt: '2026-12-05T13:20:00Z',
-    tiers,
-    models: [...MODELS, ...extra].map((one) => ({ ...one, available: available.includes(one.id) })),
-  };
-}
-
-export const UNKNOWN_SONNET: ChoosableModel = {
-  ...model(NEW_SONNET, 'Claude Sonnet 5.7', null),
-  available: true,
-};
-
-export const USAGE: ModelUsage = { days: 30, runs: 7, costUsd: 4.12, unpricedRuns: 0 };
 
 export const SETTINGS: ModelSettings = {
   provider: 'anthropic',

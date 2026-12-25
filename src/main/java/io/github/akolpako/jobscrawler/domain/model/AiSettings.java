@@ -31,8 +31,8 @@ public record AiSettings(
             new AiSettings(Map.of(), StageWorker.API, StageWorker.API, ModelLimits.DEFAULT, null);
 
     /**
-     * What the server works with while nothing is saved. The current page offers no task without a model, so it shows
-     * the tier a first visit has always shown.
+     * What the server works with while nothing is saved. {@code /api/model/settings} knows no task without a model, so
+     * a key stored there works with this tier at once.
      */
     public static final AiSettings UNSAVED = preset(ModelTier.BALANCED);
 

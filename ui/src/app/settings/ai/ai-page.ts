@@ -8,110 +8,127 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { form, FormField, max, min, required, submit, validate } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
-import { ModelChoices, ModelKey, ModelSettings, ModelTier } from '../../api/model';
-import { problemMessage } from '../../api/problem';
+import {
+  AiStage,
+  AiTask,
+  ModelOptions,
+  ModelPlan,
+  ModelTier,
+  ProviderKind,
+  ProviderOption,
+  StageWorker,
+} from '../../api/model';
+import { problemMessage, problemProperty } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
 import { PipelineStore } from '../../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
-import { AiDraft, draftChanges, rebaseDraft, toDraft, toSettings } from './ai-draft';
+import { focusWhenRendered } from '../../shared/focus';
 import { LoadProblem } from '../../shared/load-problem/load-problem';
 import { SaveBar } from '../../shared/save-bar/save-bar';
 import { SaveConflict } from '../../shared/save-conflict/save-conflict';
-import { focusWhenRendered } from '../../shared/focus';
+import { StagePicture } from '../../shared/stage-picture/stage-picture';
 import { Tip } from '../../shared/tip/tip';
-import { AiKeyCard } from './ai-key-card';
 import {
-  estimate,
-  keyModels,
-  RoleView,
-  shortName,
-  stepUp,
-  TIERS,
-  tierView,
-  TierView,
-  unknownModels,
-} from './model-choice';
+  Choice,
+  filled,
+  isEmpty,
+  LimitsDraft,
+  planChanges,
+  PlanDraft,
+  presetOf,
+  PRESET_PROVIDER,
+  rebaseDraft,
+  rebaseLimits,
+  released,
+  toDraft,
+  toLimits,
+  toPlan,
+  usersOf,
+  withChoice,
+} from './plan-draft';
+import { ProviderDialog } from './provider-dialog';
+import { ProviderList } from './provider-list';
+import { SkillDialog } from './skill-dialog';
+import { StageWorkerSwitch } from './stage-worker';
+import { fixedChoice, isReady, lacksWebSearch, money, providerIn, totalCost } from './task-models';
+import { TaskRow } from './task-row';
 
-const EMPTY: AiDraft = {
-  mode: 'auto',
-  tier: 'balanced',
-  small: '',
-  large: '',
-  briefs: true,
-  translate: true,
-  cvAdvice: true,
-  vacancies: 100,
-  cost: null,
-};
+/** The dialog on the page: of a provider, for the task whose list asked for it or for none, or of the skill. */
+type Dialog =
+  | { readonly kind: 'provider'; readonly provider: ProviderKind; readonly task: AiTask | null }
+  | { readonly kind: 'skill' };
 
-/** A model of a manual list: its id, and whether it has no price. */
-interface ListedModel {
-  readonly id: string;
-  readonly unpriced: boolean;
-}
+const NOTHING: PlanDraft = toDraft({
+  evaluate: 'api',
+  prepare: 'api',
+  limits: { costUsd: 0, vacanciesPerStage: 100 },
+  tasks: [],
+  version: null,
+});
+const TIERS: readonly ModelTier[] = ['economy', 'balanced', 'quality'];
+const STAGES: readonly AiStage[] = ['collect', 'evaluate', 'prepare'];
 
 /**
- * Settings → AI: the provider, its key and how the server evaluates with it. By default the server picks both models
- * by a tier from its table and the models the key may use; Manual names them. The estimate of each choice follows
- * the switches of the form before Save.
+ * Settings → AI: who can do the work of the AI, and which model does each task of a stage. A key is stored by its
+ * dialog at once; everything else is a draft until Save.
  */
 @Component({
   selector: 'app-ai-page',
-  imports: [FormField, AiKeyCard, LoadProblem, SaveBar, SaveConflict, Tip],
+  imports: [
+    FormField,
+    LoadProblem,
+    ProviderDialog,
+    ProviderList,
+    SaveBar,
+    SaveConflict,
+    SkillDialog,
+    StagePicture,
+    StageWorkerSwitch,
+    TaskRow,
+    Tip,
+  ],
   templateUrl: './ai-page.html',
-  styleUrls: ['./ai-page.css', '../switch.css'],
+  styleUrls: ['./ai-page.css', './seg.css'],
 })
 export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
-  /** The pipeline store is asked for only when the key or the settings change, as the shell has it already. */
+  /** The pipeline store is asked for only when a key or the plan changes, as the shell has it already. */
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18n);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly note = viewChild<ElementRef<HTMLElement>>('note');
+  private readonly taskRows = viewChildren(TaskRow);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().settings.ai);
+  protected readonly p = computed(() => this.t().settings.aiPlan);
   protected readonly tiers = TIERS;
 
-  protected readonly settings = this.api.modelSettings();
-  /** The spend of the last 30 days for the foot; the foot leaves it out while it is unread or failed. */
-  protected readonly usage = this.api.modelUsage();
-  protected readonly usageLine = computed(() => {
-    if (!this.usage.hasValue()) return null;
-    const usage = this.usage.value();
-    const cost = usage.unpricedRuns > 0 ? '—' : this.money(usage.costUsd);
-    return this.w().usage(cost, usage.runs);
-  });
-  protected readonly key = this.api.modelKey();
-  /** Counts the changes of the key, each of which reads the choices anew. */
-  private readonly keyRevision = signal(0);
-  protected readonly choices = this.api.modelChoices(this.keyRevision);
-  /** The last choices read: a new read after a change of the key keeps the page as it is until it answers. */
-  protected readonly lastChoices = linkedSignal<ModelChoices | undefined, ModelChoices | undefined>(
-    {
-      source: () => (this.choices.hasValue() ? this.choices.value() : undefined),
-      computation: (choices, previous) => choices ?? previous?.value,
-    },
-  );
+  protected readonly options = this.api.modelOptions();
+  protected readonly plan = this.api.modelPlan();
+  /** The link of the card check and the spend of the foot are left out while they are unread or failed. */
+  private readonly sources = this.api.sources();
+  private readonly usage = this.api.modelUsage();
 
   protected readonly loadError = computed(() => {
-    const error = this.settings.error() ?? this.key.error() ?? this.choices.error();
+    const error = this.options.error() ?? this.plan.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
-  protected readonly loaded = computed(
-    () => this.settings.hasValue() && this.key.hasValue() && !!this.lastChoices(),
-  );
+  protected readonly loaded = computed(() => this.options.hasValue() && this.plan.hasValue());
 
-  protected readonly draft = linkedSignal<AiDraft>(() =>
-    this.settings.hasValue() ? toDraft(this.settings.value()) : EMPTY,
+  protected readonly draft = linkedSignal<PlanDraft>(() =>
+    this.plan.hasValue() ? toDraft(this.plan.value()) : NOTHING,
   );
-  protected readonly aiForm = form(this.draft, (path) => {
-    const manual = ({ valueOf }: { valueOf: (p: typeof path.mode) => string }) =>
-      valueOf(path.mode) === 'manual';
-    required(path.small, { when: manual });
-    required(path.large, { when: manual });
+  protected readonly stored = computed(() =>
+    this.plan.hasValue() ? toDraft(this.plan.value()) : NOTHING,
+  );
+  protected readonly limits = linkedSignal<LimitsDraft>(() =>
+    this.plan.hasValue() ? toLimits(this.plan.value()) : { vacancies: 100, cost: null },
+  );
+  protected readonly limitsForm = form(this.limits, (path) => {
     required(path.vacancies);
     min(path.vacancies, 1);
     max(path.vacancies, 1000);
@@ -123,95 +140,159 @@ export class AiPage implements HasUnsavedChanges {
     validate(path.cost, ({ value }) => (Number.isNaN(value()) ? { kind: 'unread' } : null));
   });
   readonly unsavedChanges = unsavedChanges(() =>
-    this.settings.hasValue() ? draftChanges(this.draft(), this.settings.value()) : 0,
+    this.plan.hasValue() ? planChanges(this.plan.value(), this.draft(), this.limits()) : 0,
   );
+
+  protected readonly dialog = signal<Dialog | null>(null);
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** What became of a key, said by the providers. */
+  protected readonly keyNote = signal<string | null>(null);
   /** The server's words of a save refused as stale; `null` once the stored version is read again. */
   protected readonly conflict = signal<string | null>(null);
+  /** The task whose choice the server did not take, and why. */
+  protected readonly refusal = signal<{ task: AiTask; text: string } | null>(null);
 
-  /** Whether the tiers show the models of a check of the key, not the first ones of their lists. */
-  protected readonly checked = computed(() => (this.lastChoices()?.checkedAt ?? null) !== null);
-  protected readonly rows = computed<readonly TierView[]>(() => {
-    const choices = this.lastChoices();
-    if (!choices) return [];
-    const draft = this.draft();
-    return choices.tiers.map((tier) => tierView(choices, tier, draft));
+  protected readonly lastUsed = computed(() => {
+    const at = this.options.hasValue() ? this.options.value().agent.lastCallAt : null;
+    return at ? this.i18n.formats().moment(at, new Date()) : null;
   });
-  protected readonly noTableModel = computed(
-    () => this.checked() && this.rows().every((row) => !row.small || !row.large),
-  );
-  protected readonly unknown = computed(() =>
-    this.lastChoices()
-      ? unknownModels(this.lastChoices()!)
-          .map((model) => model.name)
-          .join(', ')
-      : '',
-  );
-  protected readonly listed = computed<readonly ListedModel[]>(() => {
-    const choices = this.lastChoices();
-    if (!choices) return [];
-    return keyModels(choices).map((model) => ({
-      id: model.id,
-      unpriced: !model.priced,
+  protected readonly preset = computed(() => presetOf(this.draft()));
+  protected readonly storedPreset = computed(() => presetOf(this.stored()));
+  protected readonly stages = computed(() => {
+    const options = this.options.hasValue() ? this.options.value().tasks : [];
+    return STAGES.map((stage) => ({
+      stage,
+      worker: stage === 'collect' ? null : { stage, by: this.draft()[stage] },
+      agent: stage !== 'collect' && this.draft()[stage] === 'agent',
+      changed: stage !== 'collect' && this.draft()[stage] !== this.stored()[stage],
+      tasks: options.filter((task) => task.stage === stage),
     }));
   });
-  /** The saved manual models the key may no longer use, which their list keeps so the form shows them. */
-  protected readonly missing = computed(() => {
-    const draft = this.draft();
-    if (!this.checked() || draft.mode !== 'manual') return [];
-    const ids = new Set(this.listed().map((model) => model.id));
-    return [...new Set([draft.small, draft.large])].filter((id) => id && !ids.has(id));
+  protected readonly cardCheckSources = computed(() => {
+    if (!this.sources.hasValue()) return null;
+    const enabled = this.sources.value().filter((source) => source.enabled);
+    const on = enabled.filter((source) => source.cardCheck);
+    return enabled.length > 0 ? this.p().sources(on.length, enabled.length) : null;
   });
-  protected readonly manualEstimate = computed(() => {
-    const draft = this.draft();
-    const choices = this.lastChoices();
-    if (!choices) return null;
-    return estimate(choices, draft.small.trim(), draft.large.trim(), draft);
+  protected readonly total = computed(() => {
+    if (!this.options.hasValue()) return null;
+    const options = this.options.value();
+    const total = totalCost(options, this.draft());
+    if (!total) return null;
+    const p = this.p();
+    return {
+      cost: total.usd > 0 ? p.about(money(total.usd)) : null,
+      per: p.total(options.estimate.vacancies),
+      unknown: total.unknown > 0 ? p.withoutPrice(total.unknown) : null,
+      tip: p.totalTip(this.i18n.formats().date(options.pricesAsOf)),
+    };
   });
-  /** The two models of the chosen tier or of Manual; `null` while the tier has none. */
-  private readonly chosen = computed(() => {
-    const draft = this.draft();
-    if (draft.mode === 'manual') return { small: draft.small.trim(), large: draft.large.trim() };
-    const row = this.rows().find((candidate) => candidate.tier === draft.tier);
-    return row?.small && row.large ? { small: row.small.id, large: row.large.id } : null;
+  protected readonly usageLine = computed(() => {
+    if (!this.usage.hasValue()) return null;
+    const { unpricedRuns, costUsd, runs } = this.usage.value();
+    return this.w().usage(unpricedRuns > 0 ? '—' : `$${costUsd.toFixed(2)}`, runs);
   });
-  /** Per 100 new vacancies of a run after the first, with the chosen models. */
-  protected readonly laterEstimate = computed(() => this.chosenEstimate('laterBriefs'));
-  /**
-   * The money limit a first run of the chosen pair would reach before the vacancy limit of a step; `null` without a
-   * limit or with one it stays under.
-   */
-  protected readonly exceededLimit = computed(() => {
-    const { cost, vacancies } = this.draft();
-    const per100 = this.chosenEstimate('briefs');
-    if (per100 === null || cost === null) return null;
-    return cost > 0 && (per100 * vacancies) / 100 > cost ? cost : null;
+  protected readonly dialogProvider = computed(() => {
+    const dialog = this.dialog();
+    if (dialog?.kind !== 'provider' || !this.options.hasValue()) return null;
+    return providerIn(this.options.value(), dialog.provider) ?? null;
   });
-  protected readonly keyModelCount = computed(() => this.listed().length);
+  protected readonly dialogUsers = computed(() => {
+    const provider = this.dialogProvider()?.provider;
+    if (!provider) return [];
+    const drafted = usersOf(provider, this.draft());
+    const stored = usersOf(provider, this.stored());
+    return this.options.hasValue()
+      ? this.options
+          .value()
+          .tasks.map((task) => task.task)
+          .filter((task) => drafted.includes(task) || stored.includes(task))
+      : [];
+  });
+
+  protected openProvider(provider: ProviderKind, task: AiTask | null = null): void {
+    this.keyNote.set(null);
+    this.dialog.set({ kind: 'provider', provider, task });
+  }
+
+  protected openRow(row: ProviderKind | 'skill'): void {
+    if (row === 'skill') this.dialog.set({ kind: 'skill' });
+    else this.openProvider(row);
+  }
+
+  /** The presets are of one provider, which has to be set up first. */
+  protected fill(tier: ModelTier): void {
+    if (!this.options.hasValue()) return;
+    const provider = providerIn(this.options.value(), PRESET_PROVIDER);
+    if (!provider || !isReady(provider)) {
+      this.openProvider(PRESET_PROVIDER);
+      return;
+    }
+    this.refusal.set(null);
+    this.draft.update((draft) => filled(draft, tier));
+  }
+
+  protected choose(task: AiTask, choice: Choice): void {
+    if (this.refusal()?.task === task) this.refusal.set(null);
+    this.draft.update((draft) => withChoice(draft, task, choice));
+  }
+
+  protected leaveTo(stage: 'evaluate' | 'prepare', worker: StageWorker): void {
+    this.draft.update((draft) => ({ ...draft, [stage]: worker }));
+    if (worker === 'agent' && !this.lastUsed()) this.dialog.set({ kind: 'skill' });
+  }
+
+  /** A first key fills an empty page with Balanced, or the one task it was entered for; Save decides. */
+  protected async keyStored(provider: ProviderOption): Promise<void> {
+    const dialog = this.dialog();
+    const task = dialog?.kind === 'provider' ? dialog.task : null;
+    this.dialog.set(null);
+    await this.readAgain(provider);
+    if (task) this.chooseFirst(task, provider.provider);
+    else if (isEmpty(this.draft())) this.draft.update((draft) => filled(draft, 'balanced'));
+    const words = this.p().dialog;
+    this.keyNote.set(
+      provider.state === 'accepted'
+        ? words.saved(provider.name, provider.models.length)
+        : words.savedUnchecked(provider.name),
+    );
+  }
+
+  protected async keyDeleted(): Promise<void> {
+    const provider = this.dialogProvider();
+    this.dialog.set(null);
+    if (!provider || !this.options.hasValue()) return;
+    const mayBeOff = new Set(
+      this.options
+        .value()
+        .tasks.filter((task) => task.mayBeOff)
+        .map((task) => task.task),
+    );
+    this.draft.update((draft) => released(draft, provider.provider, (task) => mayBeOff.has(task)));
+    await this.readAgain({ ...provider, state: 'missing', hint: null, models: [] });
+    this.keyNote.set(this.p().dialog.deleted(provider.name));
+  }
 
   /**
-   * The model that writes the CV advice with the unsaved choices, as the server picks it: the large one of the tier
-   * above, or the large one of Manual; `null` with the advice off or with no such model.
+   * A key changes the models, the presets and the version of the plan, so both are read again under the unsaved
+   * choices. When that fails the page goes on with the provider as its dialog left it: a stale plan is refused by
+   * the save, which offers to read it again.
    */
-  protected readonly adviceModel = computed((): string | null => {
-    const choices = this.lastChoices();
-    const draft = this.draft();
-    if (!choices || !draft.cvAdvice) return null;
-    if (draft.mode === 'auto') {
-      return this.rows().find((row) => row.tier === draft.tier)?.prepare?.name ?? null;
+  protected async readAgain(provider: ProviderOption | null): Promise<void> {
+    this.injector.get(PipelineStore).reload();
+    try {
+      const [options, plan] = await Promise.all([
+        this.api.readModelOptions(),
+        this.api.readModelPlan(),
+      ]);
+      this.options.value.set(options);
+      this.rebase(plan);
+    } catch {
+      if (!provider || !this.options.hasValue()) return;
+      this.options.value.set(withProvider(this.options.value(), provider));
     }
-    const large = draft.large.trim();
-    const offered = !this.checked() || this.listed().some((model) => model.id === large);
-    return large && offered ? shortName(choices, large) : null;
-  });
-  /** What the switch of CV advice sends, and why its model can be stronger than those of the tier. */
-  protected readonly adviceTip = computed(() => {
-    const w = this.w();
-    const draft = this.draft();
-    const above = draft.mode === 'auto' && stepUp(draft.tier) !== draft.tier;
-    return above ? `${w.cvAdviceWhy} ${w.cvAdviceAbove}` : w.cvAdviceWhy;
-  });
+  }
 
   /**
    * A number field drops letters before they reach it (Chromium, WebKit): a pasted `abc` leaves it empty and without
@@ -227,129 +308,58 @@ export class AiPage implements HasUnsavedChanges {
   /** A field emptied that way has nothing to delete, so a delete key fires no input: it means no limit. */
   protected costKey(event: KeyboardEvent): void {
     const deletes = event.key === 'Backspace' || event.key === 'Delete';
-    if (deletes && Number.isNaN(this.draft().cost)) this.setCost(null);
+    if (deletes && Number.isNaN(this.limits().cost)) this.setCost(null);
   }
 
-  private setCost(cost: number | null): void {
-    this.draft.update((draft) => ({ ...draft, cost }));
-  }
-
-  private chosenEstimate(run: 'briefs' | 'laterBriefs'): number | null {
-    const choices = this.lastChoices();
-    const pair = this.chosen();
-    return choices && pair ? estimate(choices, pair.small, pair.large, this.draft(), run) : null;
-  }
-
-  protected money(value: number): string {
-    return `$${value.toFixed(2)}`;
-  }
-
-  /** The models a tier gives now: one name when both steps use the same. */
-  protected modelNames(row: TierView): string {
-    const small = row.small?.name ?? '';
-    const large = row.large?.name ?? '';
-    return small === large ? small : `${small} · ${large}`;
-  }
-
-  /** What a tier does and the model of each step, expected until the key is checked. */
-  protected tierTip(row: TierView): string {
-    const w = this.w();
-    const what = w.tierWhat[row.tier];
-    if (!row.small || !row.large) return what;
-    const models =
-      `${w.roles.filter} ${row.small.id} · ${w.roles.rating} ${row.large.id} · ` +
-      `${w.roles.prepare} ${row.prepare?.id ?? w.noModel}`;
-    return `${what} ${models}${this.checked() ? '' : ` · ${w.expected}`}`;
-  }
-
-  /** Back to the saved settings; after a refused save those are read again. */
+  /** Back to the saved plan; after a refused save it is read again. */
   protected discard(): void {
-    if (!this.settings.hasValue()) return;
-    this.draft.set(toDraft(this.settings.value()));
-    this.aiForm().reset();
+    if (!this.plan.hasValue()) return;
+    this.draft.set(toDraft(this.plan.value()));
+    this.limits.set(toLimits(this.plan.value()));
+    this.limitsForm().reset();
     this.message.set(null);
+    this.refusal.set(null);
     if (this.conflict() !== null) {
       this.conflict.set(null);
-      this.settings.reload();
+      this.plan.reload();
     }
     focusWhenRendered(this.injector, () => this.heading()?.nativeElement ?? null);
   }
 
-  /** Reads the stored settings and puts the user's unsaved choices back on top. */
+  /** Reads the stored plan and puts the user's unsaved choices back on top. */
   protected async reloadKeeping(): Promise<void> {
-    if (!this.settings.hasValue()) return;
-    let stored: ModelSettings;
+    if (!this.plan.hasValue()) return;
     try {
-      stored = await this.api.readModelSettings();
+      this.rebase(await this.api.readModelPlan());
     } catch (error) {
       this.conflict.set(problemMessage(error, this.t().problem));
       return;
     }
-    const draft = rebaseDraft(this.settings.value(), this.draft(), stored);
-    this.settings.value.set(stored);
-    this.draft.set(draft);
     this.conflict.set(null);
     const words = this.t().settings;
     this.say('ok', this.unsavedChanges() > 0 ? words.rebased : words.alreadyStored);
   }
 
-  private say(kind: 'ok' | 'error', text: string): void {
-    this.message.set({ kind, text });
-    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
-  }
-
-  /** The models of a row that stand in for others, each once: Prepare often stands in where the rating does. */
-  protected substitutes(row: TierView): readonly RoleView[] {
-    const roles = [row.small, row.large, row.prepare].filter(
-      (role): role is RoleView => !!role?.instead,
-    );
-    return roles.filter(
-      (role, index) => roles.findIndex((other) => other.instead === role.instead) === index,
-    );
-  }
-
-  /** Manual starts from the models of the tier chosen before it; a tier keeps the models of Manual out of a save. */
-  protected pickTier(tier: ModelTier): void {
-    this.draft.update((draft) => ({ ...draft, mode: 'auto', tier }));
-  }
-
-  protected pickManual(): void {
-    const draft = this.draft();
-    if (draft.mode === 'manual') return;
-    const row = this.rows().find((candidate) => candidate.tier === draft.tier);
-    this.draft.set({
-      ...draft,
-      mode: 'manual',
-      small: row?.small?.id ?? draft.small,
-      large: row?.large?.id ?? draft.large,
-    });
-  }
-
-  /** The play button of the strip follows the key at once, not at the next read of the pipeline. */
-  protected keyChanged(key: ModelKey): void {
-    this.key.value.set(key);
-    this.keyRevision.update((revision) => revision + 1);
-    this.injector.get(PipelineStore).reload();
-  }
-
   protected retry(): void {
-    this.settings.reload();
-    this.key.reload();
-    this.choices.reload();
+    this.options.reload();
+    this.plan.reload();
+    this.sources.reload();
     this.usage.reload();
   }
 
   protected save(event?: Event): void {
     event?.preventDefault();
-    if (!this.settings.hasValue()) return;
-    const saved = this.settings.value();
-    submit(this.aiForm, async () => {
+    if (!this.plan.hasValue()) return;
+    const { version } = this.plan.value();
+    submit(this.limitsForm, async () => {
       this.message.set(null);
       this.conflict.set(null);
+      this.refusal.set(null);
       this.saving.set(true);
       try {
-        this.settings.value.set(await this.api.saveModelSettings(toSettings(this.draft(), saved)));
-        this.aiForm().reset();
+        const sent = toPlan(this.draft(), this.limits(), version);
+        this.rebase(await this.api.saveModelPlan(sent), sent);
+        this.limitsForm().reset();
         this.injector.get(PipelineStore).reload();
         this.say('ok', this.w().saved);
       } catch (error) {
@@ -361,14 +371,55 @@ export class AiPage implements HasUnsavedChanges {
   }
 
   private refused(error: unknown): void {
+    const text = problemMessage(error, this.t().problem);
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.conflict.set(problemMessage(error, this.t().problem));
+      this.conflict.set(text);
       return;
     }
-    this.say('error', problemMessage(error, this.t().problem));
+    const named = problemProperty(error, 'task');
+    const row = this.taskRows().find((each) => each.task().task === named && !each.agent());
+    if (!row) {
+      this.say('error', text);
+      return;
+    }
+    this.refusal.set({ task: row.task().task, text });
+    row.focusPicker();
   }
 
-  protected i18nDate(day: string): string {
-    return this.i18n.formats().date(day);
+  /** Takes the stored plan and keeps what the user changed since `was`, also while a save was under way. */
+  private rebase(stored: ModelPlan, was = this.plan.value()): void {
+    if (!was) return;
+    const draft = rebaseDraft(was, this.draft(), stored);
+    const limits = rebaseLimits(was, this.limits(), stored);
+    this.plan.value.set(stored);
+    this.draft.set(draft);
+    this.limits.set(limits);
   }
+
+  private chooseFirst(name: AiTask, kind: ProviderKind): void {
+    if (!this.options.hasValue()) return;
+    const provider = providerIn(this.options.value(), kind);
+    const task = this.options.value().tasks.find((each) => each.task === name);
+    if (!provider || !task) return;
+    const model = provider.models.find((each) => !lacksWebSearch(task, provider, each));
+    if (model) this.choose(name, fixedChoice(kind, model, null));
+  }
+
+  private setCost(cost: number | null): void {
+    this.limits.update((limits) => ({ ...limits, cost }));
+  }
+
+  private say(kind: 'ok' | 'error', text: string): void {
+    this.message.set({ kind, text });
+    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
+  }
+}
+
+function withProvider(options: ModelOptions, provider: ProviderOption): ModelOptions {
+  return {
+    ...options,
+    providers: options.providers.map((each) =>
+      each.provider === provider.provider ? provider : each,
+    ),
+  };
 }

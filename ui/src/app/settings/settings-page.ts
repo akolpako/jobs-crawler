@@ -113,7 +113,7 @@ export class SettingsPage {
       case 'places':
         return [t.hints.places];
       case 'ai':
-        return [t.hints.ai];
+        return [t.aiPlan.hint, t.aiPlan.hintAgent];
       default:
         return null;
     }

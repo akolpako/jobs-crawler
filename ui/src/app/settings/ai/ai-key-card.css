@@ -1,0 +1,91 @@
+:host {
+  display: block;
+  max-width: 760px;
+}
+.sec {
+  display: block;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--panel);
+}
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.sec-head h3 {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.sec-body {
+  padding: 12px 14px;
+}
+.field-group {
+  display: grid;
+  gap: 4px;
+}
+.mono-in {
+  font-family: var(--font-num);
+}
+.key-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.key-form .field-group {
+  flex: 1 1 260px;
+}
+.key-line,
+.key-line .acts,
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: var(--t-body);
+}
+.key-line {
+  justify-content: space-between;
+}
+.key-line .set,
+.key-line .refused {
+  color: var(--plus);
+  font-weight: 500;
+}
+.key-line .refused {
+  color: var(--red);
+}
+.key-line code {
+  font: var(--t-meta) var(--font-num);
+}
+.key-answer > p {
+  margin: 8px 0 0;
+}
+.sec-body > .check {
+  margin-top: 12px;
+}
+.result {
+  font-size: var(--t-body);
+}
+.result.ok {
+  color: var(--plus);
+}
+.result.bad {
+  color: var(--red);
+}
+.result.warn {
+  color: color-mix(in srgb, var(--minus) 80%, var(--text));
+}
+.btn.danger {
+  color: var(--red);
+}
+.message {
+  margin-top: 12px;
+}

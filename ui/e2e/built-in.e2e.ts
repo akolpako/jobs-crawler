@@ -142,8 +142,10 @@ test.describe('Built-in evaluation', () => {
 
   test('play follows a key saved in Settings → AI at once', async ({ page }) => {
     await page.goto('/settings/ai');
+    await page.getByRole('button', { name: 'Set up: Anthropic' }).click();
     await page.getByRole('textbox', { name: 'API key', exact: true }).fill(KEY);
     await page.getByRole('button', { name: 'Save key' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(stripButton(page)).not.toHaveAccessibleName(NO_KEY, { timeout: 5_000 });
   });

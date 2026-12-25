@@ -85,6 +85,8 @@
   /* Nothing at rest casts a shadow; only what floats over the page does. */
   --shadow: 0 0 0 0 transparent;
   --float: 0 12px 32px light-dark(oklch(20% 0.01 60 / 0.16), oklch(0% 0 0 / 0.55));
+  /* Behind a modal dialog. */
+  --scrim: rgba(20, 18, 34, 0.45);
   --tone: color-mix(in srgb, var(--accent) 22%, var(--panel));
   /* Height of the pipeline strip; 0 on Digest, which has no strip. */
   --top: 50px;

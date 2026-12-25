@@ -132,7 +132,7 @@ import { WriteControl } from '../../shared/writes';
       <app-confirm [question]="asked" (answered)="answerDelete($event)" />
     }
   `,
-  styleUrl: './ai-page.css',
+  styleUrl: './ai-key-card.css',
 })
 export class AiKeyCard {
   private readonly api = inject(JobsApi);

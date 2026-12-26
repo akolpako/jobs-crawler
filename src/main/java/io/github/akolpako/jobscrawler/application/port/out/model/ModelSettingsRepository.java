@@ -4,7 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpda
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import java.util.Optional;
 
-/** Stores the single {@link ModelSettings} document of this machine. */
+/** Stores the single {@link AiSettings} document of this machine. */
 public interface ModelSettingsRepository {
 
     /** Empty until the settings are saved for the first time. */

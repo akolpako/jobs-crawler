@@ -1,11 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
 import io.github.akolpako.jobscrawler.adapter.in.scheduler.ServerSchedule;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
-import io.github.akolpako.jobscrawler.application.fake.FakeProviderAccessRepository;
-import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.collect.RecheckDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
@@ -27,9 +22,7 @@ import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplica
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.QueryModelCallsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
-import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigurePlanUseCase;
-import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageProvidersUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelOptionsQuery;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
@@ -48,19 +41,12 @@ import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalenda
 import io.github.akolpako.jobscrawler.application.port.in.tracker.TrackApplicationsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.util.Set;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -68,7 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  * A web slice with every REST controller over mocked use cases, so all REST tests share one cached Spring context
  * instead of starting one each. A test takes the mocks with {@code @Autowired} and adds nothing to the slice: another
  * bean, mock or property starts a new context. The main language is a spy over English, the calendar a mock a test
- * stubs with {@code FixedCalendar.stub}, and the model choices are the real service over fakes.
+ * stubs with {@code FixedCalendar.stub}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -78,7 +64,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             "jobs.web.allowed-origins=http://jobs.home.lan:8080",
             "spring.web.resources.static-locations=classpath:/ui-build/"
         })
-@Import(RestSliceTest.ModelChoices.class)
 @MockitoBean(
         types = {
             PipelineUseCase.class,
@@ -100,11 +85,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             RecheckDuplicatesUseCase.class,
             ReviewUseCase.class,
             ManageRuleProposalsUseCase.class,
-            ConfigureModelUseCase.class,
             ConfigurePlanUseCase.class,
             ModelOptionsQuery.class,
             ModelUsageQuery.class,
-            ManageModelKeyUseCase.class,
             ManageProvidersUseCase.class,
             ManageCriteriaUseCase.class,
             QueryModelCallsUseCase.class,
@@ -125,25 +108,4 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ServerSchedule.class
         })
 @MockitoSpyBean(types = MainLanguageQuery.class)
-public @interface RestSliceTest {
-
-    @TestConfiguration(proxyBeanMethods = false)
-    class ModelChoices {
-
-        @Bean
-        FakeProviderAccessRepository keys() {
-            return new FakeProviderAccessRepository();
-        }
-
-        @Bean
-        ModelChoicesService choices(FakeProviderAccessRepository keys) {
-            return new ModelChoicesService(
-                    new ModelSettingsService(
-                            new FakeModelSettingsRepository(),
-                            new PreferenceTables(Set.of(ProviderKind.ANTHROPIC)),
-                            new FakeModelTables(ModelTableFixture.create().build())),
-                    keys,
-                    new FakeModelTables(ModelTableFixture.create().build()));
-        }
-    }
-}
+public @interface RestSliceTest {}

@@ -9,19 +9,19 @@ import java.util.Objects;
 /**
  * What the built-in evaluation reads of the AI settings, the key and the tables of models.
  *
- * @param keyModels asks the provider for the models of the key and stores them with it
+ * @param checks asks the provider for the models of the key and stores them with it
  */
 public record ModelAccess(
         ModelSettingsRepository settings,
         ProviderAccessRepository keys,
         ModelTables tables,
-        ModelKeyService keyModels) {
+        ProviderCheckService checks) {
 
     public ModelAccess {
         Objects.requireNonNull(settings, "settings");
         Objects.requireNonNull(keys, "keys");
         Objects.requireNonNull(tables, "tables");
-        Objects.requireNonNull(keyModels, "keyModels");
+        Objects.requireNonNull(checks, "checks");
     }
 
     /** The settings as they are now. */

@@ -31,8 +31,8 @@ public record AiSettings(
             new AiSettings(Map.of(), StageWorker.API, StageWorker.API, ModelLimits.DEFAULT, null);
 
     /**
-     * What the server works with while nothing is saved. {@code /api/model/settings} knows no task without a model, so
-     * a key stored there works with this tier at once.
+     * What the server works with while nothing is saved and a key is there: every task on one tier, as it worked before
+     * the choice per task.
      */
     public static final AiSettings UNSAVED = preset(ModelTier.BALANCED);
 
@@ -59,16 +59,6 @@ public record AiSettings(
 
     public boolean isOff(AiTask task) {
         return choice(task) instanceof TaskChoice.Off;
-    }
-
-    /**
-     * The provider of the settings for the pages that know one for all tasks: that of the first task with a model. A
-     * task's own provider is in its {@link #choice}.
-     */
-    public ProviderKind provider() {
-        return chosen().flatMap(choice -> choice.provider().stream())
-                .findFirst()
-                .orElse(TaskChoice.PRESET_PROVIDER);
     }
 
     /** The one tier all tasks that are not off are on; {@code null} when they are on several or on models by hand. */

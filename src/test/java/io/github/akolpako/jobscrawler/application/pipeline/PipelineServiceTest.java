@@ -46,7 +46,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ProviderCheckService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
@@ -162,7 +162,7 @@ class PipelineServiceTest {
                     modelSettings,
                     modelKeys,
                     modelTables,
-                    new ModelKeyService(
+                    new ProviderCheckService(
                             modelKeys,
                             modelSettings,
                             new FakeModelCatalog(),

@@ -325,6 +325,7 @@ test.describe('Settings, AI', () => {
       await open(page);
       await preset(page, 'Economy').focus();
       await page.keyboard.press('Enter');
+      await expect(page.locator('app-ai-page .savebar .bar')).toBeVisible();
 
       const { reached, hidden } = await tabToSaveBar(page);
 

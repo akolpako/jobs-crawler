@@ -109,7 +109,7 @@ final class CardScreening {
         try {
             lists = ModelLists.of(
                     provider,
-                    parts.models().keyModels().refreshModelsQuickly(provider, access),
+                    parts.models().checks().refreshModelsQuickly(provider, access),
                     parts.model().searchesWeb(provider));
         } catch (ProviderException e) {
             return failed(CardCheckOutcome.PROVIDER_ERROR, e.getMessage());

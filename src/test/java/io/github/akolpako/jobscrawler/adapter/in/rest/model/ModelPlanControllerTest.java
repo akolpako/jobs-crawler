@@ -149,6 +149,27 @@ class ModelPlanControllerTest {
         ProblemAssert.assertThat(put(PLAN_JSON.replace(field, "\"other\""))).isProblem(HttpStatus.BAD_REQUEST, detail);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "choice": "preset", "tier": "cheap" | Unknown tasks.tier 'cheap'
+            "choice": "always"                  | Unknown tasks.choice 'always'
+            "tier": "balanced"                  | tasks.choice is required
+            """)
+    void put_badKeys_returnsBadRequest(String choice, String detail) {
+        ProblemAssert.assertThat(put(withRating(choice))).isProblem(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"vacanciesPerStage": 0, "costUsd": 2}     | limits.vacanciesPerStage must be from 1 to 1000
+            {"vacanciesPerStage": 10, "costUsd": 1001} | limits.costUsd must be from 0 to 1000.00 dollars, at most in cents
+            {"vacanciesPerStage": 10}                  | limits.costUsd is required
+            """)
+    void put_badLimits_returnsBadRequest(String limits, String detail) {
+        ProblemAssert.assertThat(put(PLAN_JSON.replace("{\"vacanciesPerStage\": 50, \"costUsd\": 0.75}", limits)))
+                .isProblem(HttpStatus.BAD_REQUEST, detail);
+    }
+
     private static String withRating(String choice) {
         return PLAN_JSON.replace(
                 "\"task\": \"rating\", \"choice\": \"preset\", \"tier\": \"balanced\", \"provider\": null, \"model\": null, \"effort\": null",

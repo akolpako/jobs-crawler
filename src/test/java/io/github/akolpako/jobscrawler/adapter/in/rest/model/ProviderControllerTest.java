@@ -31,6 +31,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -86,14 +88,15 @@ class ProviderControllerTest {
         assertThat(result).hasStatusOk().bodyJson().isStrictlyEqualTo(ACCEPTED_JSON);
     }
 
-    @Test
-    void put_badForm_isRefusedWithoutValue() {
-        MvcTestResult result = put(ANTHROPIC, "{\"key\": \"sk-0000\"}");
+    @ParameterizedTest
+    @ValueSource(strings = {"sk-test-0000000000000000 AbCd", "sk-0000", "sk-test-0000000000000000AbCd\\u00e4"})
+    void put_badForm_isRefusedWithoutValue(String key) {
+        MvcTestResult result = put(ANTHROPIC, "{\"key\": \"" + key + "\"}");
 
         ProblemAssert.assertThat(result)
                 .isProblem(
                         HttpStatus.BAD_REQUEST, "The key must be 20 to 300 printable ASCII characters without spaces");
-        assertThat(result).bodyText().doesNotContain("0000");
+        assertThat(result).bodyText().doesNotContain("0000", "AbCd", String.valueOf(key.length()));
         verify(providers, never()).save(any(), any());
     }
 

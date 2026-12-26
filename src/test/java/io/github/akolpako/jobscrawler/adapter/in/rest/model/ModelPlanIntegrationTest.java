@@ -25,7 +25,6 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 class ModelPlanIntegrationTest {
 
     private static final String PLAN = "/api/model/plan";
-    private static final String SETTINGS = "/api/model/settings";
     private static final String PROVIDER = "/api/model/providers/anthropic";
     private static final String PLAN_JSON = """
             {"tasks": [
@@ -76,33 +75,6 @@ class ModelPlanIntegrationTest {
                 .isProblem(
                         HttpStatus.CONFLICT,
                         "The AI settings were saved first elsewhere, for example in another tab: yours are not saved");
-    }
-
-    @Test
-    void getSettings_anotherChoiceForEachTask_showsTheModelsOfHardRulesAndRating() {
-        put(PLAN, PLAN_JSON);
-
-        assertThat(mvc.get().uri(SETTINGS)).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"provider": "anthropic", "mode": "manual", "tier": null, "smallModel": "claude-haiku-5-5",
-                 "largeModel": "claude-sonnet-5-5", "briefs": true, "translate": true, "cvAdvice": true,
-                 "limits": {"vacanciesPerStage": 50, "costUsd": 0.75}, "version": 0}""");
-    }
-
-    @Test
-    void putSettings_anotherLimitOverChoicePerTask_keepsEveryChoice() {
-        put(PLAN, PLAN_JSON);
-
-        put(SETTINGS, """
-                {"provider": "anthropic", "mode": "manual", "smallModel": "claude-haiku-5-5",
-                 "largeModel": "claude-sonnet-5-5", "briefs": true, "translate": true, "cvAdvice": true,
-                 "limits": {"vacanciesPerStage": 60, "costUsd": 0.75}, "version": 0}""");
-
-        assertThat(mvc.get().uri(PLAN))
-                .hasStatusOk()
-                .bodyJson()
-                .isStrictlyEqualTo(SAVED_JSON
-                        .replace("\"vacanciesPerStage\": 50", "\"vacanciesPerStage\": 60")
-                        .replace("\"version\": 0", "\"version\": 1"));
     }
 
     @Test

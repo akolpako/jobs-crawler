@@ -14,7 +14,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ProviderCheckService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceModel;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
@@ -78,7 +78,8 @@ abstract class CvAdviceHarness {
                                 settings,
                                 keys,
                                 tablesOf,
-                                new ModelKeyService(keys, settings, catalog, new UnknownModelsLine(tablesOf), clock)),
+                                new ProviderCheckService(
+                                        keys, settings, catalog, new UnknownModelsLine(tablesOf), clock)),
                         modelOf,
                         new CvGuides(),
                         new CvChecks(SECTIONS)),

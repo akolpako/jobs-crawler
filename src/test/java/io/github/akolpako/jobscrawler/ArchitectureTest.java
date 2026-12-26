@@ -19,7 +19,6 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import io.github.akolpako.jobscrawler.application.model.TaskModels;
-import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.shared.Localized;
@@ -135,14 +134,8 @@ class ArchitectureTest {
             .resideInAPackage(APPLICATION)
             .and()
             .doNotHaveFullyQualifiedName(TaskModels.class.getName())
-            .and()
-            .doNotHaveSimpleName("PairSettings")
             .should()
             .callMethod(ModelTable.class, "tier", ModelTier.class)
-            .orShould()
-            .callMethod(ModelChoice.Manual.class, "smallModel")
-            .orShould()
-            .callMethod(ModelChoice.Manual.class, "largeModel")
             .because("the model of a task comes from TaskModels; see docs/architecture.md");
 
     @ArchTest

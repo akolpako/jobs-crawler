@@ -57,7 +57,8 @@ class ProviderServiceTest {
     private ProviderService serviceOf(ProviderAccessRepository keysOf, ModelSettingsRepository settingsOf) {
         FakeModelTables tables = new FakeModelTables(ModelTableFixture.create().build());
         return new ProviderService(
-                new ModelKeyService(keysOf, settingsOf, catalog, new UnknownModelsLine(tables), new MutableClock(NOW)),
+                new ProviderCheckService(
+                        keysOf, settingsOf, catalog, new UnknownModelsLine(tables), new MutableClock(NOW)),
                 new ModelOptionsService(keysOf, tables, new FakeEvaluationModel(), new FakeAgentActivity()),
                 settingsOf,
                 keysOf);

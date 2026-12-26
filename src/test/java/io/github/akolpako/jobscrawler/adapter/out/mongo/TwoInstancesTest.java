@@ -68,7 +68,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ProviderCheckService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
@@ -512,7 +512,7 @@ class TwoInstancesTest {
                     modelSettings,
                     keys,
                     tables,
-                    new ModelKeyService(
+                    new ProviderCheckService(
                             keys,
                             modelSettings,
                             new FakeModelCatalog(),

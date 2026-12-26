@@ -125,6 +125,20 @@ describe('the plan Onboarding stores', () => {
       ).toEqual({ kind: 'preset', tier: 'balanced' });
     });
 
+    it('keeps the preset of the other tasks for a CV task switched on again', () => {
+      const stored = withTasks(
+        BALANCED,
+        ...TASKS.map((task) => presetChoice(task, 'quality')),
+        offChoice('cv_review'),
+        offChoice('cv_fit'),
+      );
+      const draft = onboardingPlan(OPTIONS, stored, { ...BUILTIN, cvAdvice: true });
+
+      expect(usedTier(draft)).toBe('quality');
+      expect(draft.choices.cv_review).toEqual({ kind: 'preset', tier: 'quality' });
+      expect(markedTier(stored, null)).toBe('quality');
+    });
+
     it('marks no preset once the tasks have their own choices', () => {
       expect(markedTier(CHOSEN, null)).toBeNull();
       expect(markedTier(BALANCED, null)).toBe('balanced');

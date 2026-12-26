@@ -6,7 +6,6 @@ import {
   isEmpty,
   PlanDraft,
   PRESET_PROVIDER,
-  presetOf,
   providerOf,
   toDraft,
 } from '../settings/ai/plan-draft';
@@ -36,7 +35,7 @@ export function adviceOn(stored: ModelPlan, answers: AiAnswers): boolean {
 /** The preset page 8 marks; `null` once the stored tasks have their own choices. */
 export function markedTier(stored: ModelPlan, tier: ModelTier | null): ModelTier | null {
   const draft = toDraft(stored);
-  return tier ?? presetOf(draft) ?? (isEmpty(draft) ? 'balanced' : null);
+  return tier ?? usedTier(draft) ?? (isEmpty(draft) ? 'balanced' : null);
 }
 
 /** The preset all tasks with a model are on; `null` when the choices differ. */
@@ -77,7 +76,7 @@ export function onboardingPlan(
   const onApi: PlanDraft = { ...was, evaluate: 'api', prepare: 'api' };
   if (!ready) return advice === false ? withChoices(onApi, CV_TASKS, { kind: 'off' }) : onApi;
 
-  const tier = answers.tier ?? presetOf(was) ?? 'balanced';
+  const tier = answers.tier ?? usedTier(was) ?? 'balanced';
   const preset: Choice = { kind: 'preset', tier };
   let draft = onApi;
   if (answers.tier !== null || isEmpty(was)) {

@@ -7,7 +7,7 @@
     </div>
     <app-load-problem [text]="error" (retried)="reload()" />
   </div>
-} @else if (sources.hasValue() && places.hasValue() && key.status() !== 'loading') {
+} @else if (sources.hasValue() && places.hasValue() && !modelLoading()) {
   <div class="page">
     <div class="screen-head">
       <div>
@@ -15,8 +15,8 @@
       </div>
     </div>
 
-    @if (keyError(); as error) {
-      <app-load-problem [text]="error" (retried)="key.reload()" />
+    @if (modelError(); as error) {
+      <app-load-problem [text]="error" (retried)="reloadModel()" />
     }
 
     <div class="srcs">
@@ -31,7 +31,7 @@
           [adapter]="adapter"
           [enabled]="draft.enabled"
           [cardCheck]="draft.cardCheck"
-          [keyStored]="keyStored()"
+          [cardCheckModel]="cardCheckModel()"
           [dirty]="dirty(draft)"
           [busy]="writes.has(target(draft.id))"
           [message]="messages()[draft.id] ?? null"

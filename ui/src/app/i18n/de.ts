@@ -653,7 +653,13 @@ export const de: Catalog = {
         cardCheck: 'Karten vor dem Laden mit dem Modell prüfen',
         cardCheckSends:
           'Stelle, Firma, Ort und weitere Angaben jeder neuen Karte gehen an den Modellanbieter, zusammen mit Ihren aktiven harten Regeln und Notizen.',
-        cardCheckNoKey: 'Braucht einen API-Schlüssel:',
+        cardCheckOff: (task: string) => `„${task}“ ist aus, deshalb werden keine Karten geprüft.`,
+        cardCheckNoModel: (task: string) =>
+          `„${task}“ hat kein Modell, deshalb werden keine Karten geprüft.`,
+        cardCheckNoKey: (provider: string) =>
+          `Es werden keine Karten geprüft: Für ${provider} gibt es keinen gültigen API-Schlüssel.`,
+        cardCheckGone: (task: string, provider: string) =>
+          `Es werden keine Karten geprüft: ${provider} bietet das Modell von „${task}“ nicht an.`,
         aiSettings: 'Einstellungen → KI',
       },
     },
@@ -1506,7 +1512,7 @@ export const de: Catalog = {
   },
   prepare: {
     title: 'Vorbereiten',
-    hint: 'Senden Sie jede Bewerbung selbst und markieren Sie sie dann als beworben. Ein Lebenslauf dient jeder Bewerbung: Ihr Lebenslauf prüft ihn ohne Modell, und mit einem API-Schlüssel empfiehlt Claude, was Sie ändern können. Der Agent macht dasselbe mit',
+    hint: 'Senden Sie jede Bewerbung selbst und markieren Sie sie dann als beworben. Ein Lebenslauf dient jeder Bewerbung: Ihr Lebenslauf prüft ihn ohne Modell, und ein Modell kann empfehlen, was Sie ändern können. Der Agent macht dasselbe mit',
     other: 'Weitere',
     pages: 'Seiten',
     goToReview: 'Zu Sichten',
@@ -1556,7 +1562,8 @@ export const de: Catalog = {
       inCv: 'In Ihrem Lebenslauf',
       notInCv: 'Nicht in Ihrem Lebenslauf',
       pickedByShape: 'Technische Wörter der Stelle, ohne Modell gefunden',
-      pickedByModel: 'Wörter der Stelle, von Claude gewählt; ein Punkt markiert, was sie verlangt',
+      pickedByModel:
+        'Wörter der Stelle, von einem Modell gewählt; ein Punkt markiert, was sie verlangt',
       importanceTip: { required: 'Von der Stelle verlangt', preferred: 'Von der Stelle erwünscht' },
       gapTip: 'Fügen Sie es nur hinzu, wenn Sie die Erfahrung dazu haben',
       noWords: 'Die Stelle nennt kein technisches Wort.',
@@ -1582,6 +1589,8 @@ export const de: Catalog = {
     title: 'Ihr Lebenslauf',
     dropTitle: 'Lebenslauf hinzufügen',
     dropText: 'PDF oder Word (.docx), bis 5 MB.',
+    sentOnUpload: (provider) =>
+      `Eine gewählte Datei wird sofort geprüft: ${provider} erhält Ihren Namen und den Text Ihres Lebenslaufs.`,
     chooseFile: 'Datei wählen',
     reading: 'Wird gelesen',
     readingFile: (name) => `${name} wird gelesen…`,
@@ -1706,10 +1715,13 @@ export const de: Catalog = {
     advice: {
       settings: 'Einstellungen → KI',
       noKeyLabel: 'Kein API-Schlüssel',
-      noKey: 'Empfehlungen brauchen einen API-Schlüssel.',
+      noKey: (provider) => `Empfehlungen brauchen einen Schlüssel von ${provider}.`,
       addKey: 'Schlüssel hinzufügen',
       offLabel: 'Aus',
-      off: 'Lebenslauf-Beratung ist aus: Ihr Lebenslauf wird nirgends hingeschickt.',
+      off: (task) => `„${task}“ ist aus: Ihr Lebenslauf wird dafür nicht verschickt.`,
+      noModelLabel: 'Kein Modell',
+      noModel: (task, provider) =>
+        `„${task}“ hat kein Modell: der Schlüssel von ${provider} kann das eingestellte nicht nutzen.`,
       turnOn: 'Einschalten',
       agentLabel: 'Agent',
       agentAdvises: 'Die Empfehlungen gibt Ihr Agent: Führen Sie /jobs prepare in Claude Code aus.',
@@ -1718,25 +1730,32 @@ export const de: Catalog = {
       start: 'Empfehlungen holen',
       again: 'Erneut prüfen',
       retry: 'Erneut versuchen',
-      readsCv: 'Claude liest Ihren Lebenslauf',
-      readsVacancy: 'Claude liest die Stelle neben Ihrem Lebenslauf',
+      readsCv: (provider) => `${provider} erhält Ihren Namen und den Text Ihres Lebenslaufs`,
+      readsVacancy: (provider) =>
+        `${provider} erhält die Stelle, Ihren Namen und den Text Ihres Lebenslaufs`,
       price: (cost) => `Etwa ${cost} (Einstellungen → KI)`,
-      running: 'Claude liest Ihren Lebenslauf…',
-      busy: 'Claude liest Ihren Lebenslauf, in einem anderen Tab gestartet…',
+      priceUnknown: 'Der Preis dieses Modells ist unbekannt',
+      running: (provider) => `${provider} liest Ihren Lebenslauf…`,
+      busy: (provider) => `${provider} liest Ihren Lebenslauf, in einem anderen Tab gestartet…`,
       runningTip: 'Läuft: eine halbe bis zwei Minuten; Sie können die Seite verlassen',
       failedLabel: 'Fehlgeschlagen',
       interruptedLabel: 'Unterbrochen',
       limitedLabel: 'Begrenzt',
       stopped: {
-        interrupted: 'Empfehlungen gestoppt: der Server fiel während der Prüfung aus.',
-        key_rejected: 'Empfehlungen gestoppt: Anthropic hat den API-Schlüssel abgelehnt.',
-        billing: 'Empfehlungen gestoppt: Anthropic lehnte wegen der Abrechnung ab.',
-        model_unavailable:
-          'Empfehlungen gestoppt: diesem Schlüssel steht kein Modell von Anthropic offen.',
-        unavailable: 'Empfehlungen gestoppt: Anthropic ist gerade nicht erreichbar.',
-        rate_limited: 'Empfehlungen gestoppt: Anthropic begrenzt die Anfragen dieses Schlüssels.',
-        rejected_request: 'Empfehlungen gestoppt: Anthropic hat die Anfrage abgelehnt.',
-        fault: 'Empfehlungen gestoppt: der Server ist ausgefallen; sein Protokoll sagt warum.',
+        interrupted: () => 'Empfehlungen gestoppt: der Server fiel während der Prüfung aus.',
+        key_rejected: (provider) =>
+          `Empfehlungen gestoppt: ${provider} hat den API-Schlüssel abgelehnt.`,
+        billing: (provider) => `Empfehlungen gestoppt: ${provider} lehnte wegen der Abrechnung ab.`,
+        model_unavailable: (provider) =>
+          `Empfehlungen gestoppt: diesem Schlüssel steht kein Modell von ${provider} offen.`,
+        unavailable: (provider) =>
+          `Empfehlungen gestoppt: ${provider} ist gerade nicht erreichbar.`,
+        rate_limited: (provider) =>
+          `Empfehlungen gestoppt: ${provider} begrenzt die Anfragen dieses Schlüssels.`,
+        rejected_request: (provider) =>
+          `Empfehlungen gestoppt: ${provider} hat die Anfrage abgelehnt.`,
+        fault: () =>
+          'Empfehlungen gestoppt: der Server ist ausgefallen; sein Protokoll sagt warum.',
       },
       stoppedOther: 'Empfehlungen gestoppt: die Prüfung ist fehlgeschlagen.',
       fixes: {
@@ -2068,13 +2087,14 @@ export const de: Catalog = {
             `${name}: Die Kartenprüfung hat ihr Kartenlimit pro Lauf erreicht.`,
           limit_cost: (name) => `${name}: Die Kartenprüfung hat ihr Kostenlimit pro Lauf erreicht.`,
           limit_time: (name) => `${name}: Die Kartenprüfung hat ihr Zeitlimit pro Lauf erreicht.`,
-          no_key: (name) => `${name}: Ohne Anthropic-Schlüssel lief keine Kartenprüfung.`,
+          no_key: (name) =>
+            `${name}: Die Kartenprüfung lief nicht: für ihr Modell fehlt ein API-Schlüssel.`,
           model_unavailable: (name) =>
-            `${name}: Die Kartenprüfung lief nicht, diesem Schlüssel steht kein Modell von Anthropic offen.`,
+            `${name}: Die Kartenprüfung lief nicht: der Schlüssel kann kein Modell dafür nutzen.`,
           price_unknown: (name) =>
             `${name}: Die Kartenprüfung lief nicht, der Preis des Modells ist unbekannt.`,
-          provider_error: (name, error) =>
-            `${name}: Die Kartenprüfung wurde abgebrochen, die Anfrage an Anthropic schlug fehl${error ? ` (${error})` : ''}.`,
+          provider_error: (name, provider, error) =>
+            `${name}: Die Kartenprüfung wurde abgebrochen, die Anfrage an ${provider ?? 'den Modellanbieter'} schlug fehl${error ? ` (${error})` : ''}.`,
           malformed_reply: (name) =>
             `${name}: Die Kartenprüfung wurde abgebrochen, die Antwort des Modells war nicht lesbar.`,
         },

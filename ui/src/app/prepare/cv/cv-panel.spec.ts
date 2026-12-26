@@ -1,13 +1,13 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CvResponse } from '../../api/cv';
+import { CvAdvice, CvResponse } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
 import { expectOneRequestPerPress } from '../../api/write-testing';
 import { Confirmation } from '../../shared/confirm/confirmation';
 import { ADVICE_POLL_MS, CvPanel } from './cv-panel';
 import { FOLLOW_UP_MS } from '../../shared/follow-up-clicks';
-import { cvResponse, finding, NOT_ASKED, storedCv } from './test-data';
+import { CAN_RUN, cvResponse, finding, NOT_ASKED, storedCv } from './test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 
 const NEW_FILE = new File(['%PDF-1.4 invented'], 'CV_Mira_Beispiel_2026.pdf', {
@@ -95,7 +95,10 @@ describe('CvPanel', () => {
       render(cvResponse(null));
 
       expect(texts('.drop h3')).toEqual(['Add your CV']);
-      expect(texts('.drop p')).toEqual(['PDF or Word (.docx), up to 5 MB.']);
+      expect(texts('.drop p')).toEqual([
+        'PDF or Word (.docx), up to 5 MB.',
+        'A file you choose is reviewed at once: Anthropic gets your name and the text of your CV.',
+      ]);
       expect(texts('.drop button')).toEqual(['Choose file']);
       expect(element.querySelector('input[type=file]')?.getAttribute('accept')).toBe('.pdf,.docx');
       expect(element.querySelector('section')).toBeNull();
@@ -134,6 +137,36 @@ describe('CvPanel', () => {
       ]);
       expect(stored).toEqual([]);
     });
+  });
+
+  describe('before a file is chosen', () => {
+    const LINE =
+      'A file you choose is reviewed at once: Anthropic gets your name and the text of your CV.';
+
+    function advised(blockedBy: CvAdvice['blockedBy'], cv = storedCv()): CvResponse {
+      return cvResponse(cv, { ...CAN_RUN, canRun: blockedBy === null, blockedBy });
+    }
+
+    it.each([null, 'no_text'] as const)('names who gets it, blocked by %s', (blockedBy) => {
+      render(advised(blockedBy));
+
+      expect(texts('.acts + .sends')).toEqual([LINE]);
+    });
+
+    it('names who gets a first file', () => {
+      render(cvResponse(null, { ...CAN_RUN, canRun: false, blockedBy: 'no_text' }));
+
+      expect(texts('.drop .sends')).toEqual([LINE]);
+    });
+
+    it.each(['by_agent', 'key_missing', 'advice_off', 'no_model'] as const)(
+      'claims nothing is sent, blocked by %s',
+      (blockedBy) => {
+        render(advised(blockedBy));
+
+        expect(element.querySelector('.acts + .sends')).toBeNull();
+      },
+    );
   });
 
   describe('with a CV', () => {
@@ -202,7 +235,7 @@ describe('CvPanel', () => {
           storedCv({
             findings: [finding({ key: 'extraction', severity: 'fail', level: 'none', chars: 0 })],
           }),
-          { canRun: false, blockedBy: 'no_text', estimateUsd: null },
+          { canRun: false, blockedBy: 'no_text', provider: 'anthropic', estimateUsd: null },
         ),
       );
 
@@ -349,11 +382,11 @@ describe('CvPanel', () => {
       await settle();
 
       expect(text(element.querySelector('app-cv-advice app-cv-line .words'))).toBe(
-        'Claude is reading your CV, started in another tab…',
+        'Anthropic is reading your CV, started in another tab…',
       );
     });
 
-    it('reads the CV again every 2 seconds while Claude reads it', async () => {
+    it('reads the CV again every 2 seconds while the model reads it', async () => {
       vi.useFakeTimers();
       render(cvResponse(storedCv({ review: { ...NOT_ASKED, state: 'running' } })));
       TestBed.tick();

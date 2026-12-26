@@ -24,6 +24,7 @@ const NOT_ASKED: AdviceCall = {
   at: null,
   by: null,
   model: null,
+  provider: null,
   costUsd: null,
 };
 

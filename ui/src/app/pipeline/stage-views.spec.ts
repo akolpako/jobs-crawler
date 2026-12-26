@@ -198,6 +198,13 @@ describe('stageViews', () => {
       );
     });
 
+    it('says nothing of skipped vacancies while Evaluate is left to the agent', () => {
+      const stage = evaluate({ ...READY, blockedBy: 'by_agent', skipped: 2 });
+
+      expect(stage.state).toBeNull();
+      expect(stage.stateTip).toBeUndefined();
+    });
+
     it('names the stage, the view and the reset as the interface does in its language', () => {
       const tip = (words: typeof ru) =>
         stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].stateTip;

@@ -162,15 +162,18 @@ test.describe('Settings, sources', () => {
     await expect(jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' })).toBeFocused();
   });
 
-  test('keeps the card check off and disabled without a key, with the way to enter one', async ({
+  test('says that no cards are checked while Card check is off, with the way to Settings → AI', async ({
     page,
   }) => {
     const jobsch = card(page, 'jobs.ch');
     const check = jobsch.getByRole('switch', { name: CARD_CHECK });
     await expect(check).not.toBeChecked();
-    await expect(check).toBeDisabled();
-    await expect(check).toHaveAccessibleDescription(/go to the model provider.*Needs an API key/);
+    await expect(check).toBeEnabled();
+    await expect(check).toHaveAccessibleDescription(
+      /go to the model provider.*“Card check” is off, so no cards are checked\./,
+    );
     await expect(card(page, 'careers').getByRole('switch', { name: CARD_CHECK })).toHaveCount(0);
+    await expectAccessible(page, 'app-root');
 
     await jobsch.getByRole('link', { name: 'Settings → AI' }).click();
 
@@ -306,7 +309,7 @@ for (const language of ['en', 'ru', 'de'] as const) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
 
-      await expect(check).toBeDisabled();
+      await expect(jobsch.locator('a[href="/settings/ai"]')).toBeVisible();
       expect(await lowControls(jobsch)).toEqual([]);
       expect(await sideScroll()).toBe(0);
 

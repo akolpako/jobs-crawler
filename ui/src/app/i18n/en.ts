@@ -3058,8 +3058,8 @@ export const en = {
       agent: 'Agent',
       builtin: 'Built-in evaluation',
       agentWhat: 'Claude Code with the /jobs skill evaluates at your command.',
-      builtinWhat:
-        'The server evaluates by itself when you press the play button of Evaluate, with your Anthropic API key.',
+      builtinWhat: (provider: string) =>
+        `The server evaluates by itself when you press the play button of Evaluate, with your ${provider} API key.`,
       inClaude: 'This is how it looks in Claude Code',
       inApp: 'This is how it looks in the app',
       console: [
@@ -3073,13 +3073,14 @@ export const en = {
       ] as readonly ConsoleLine[],
       install: 'Install the skill',
       connection: 'Connection',
-      mcpWhere: 'Add to the .mcp.json of the project where Claude Code runs:',
       copy: 'Copy',
       copied: 'Copied',
       later: 'Set the key later',
       modelsFailed: 'The models did not load: the server did not answer.',
       models: 'Models',
-      sent: 'Vacancy texts, your criteria and company names go to Anthropic; CVs, letters and applications do not.',
+      sent: (provider: string, what: string) => `${provider} gets ${what}.`,
+      tierNeedsKey:
+        'Without a key no preset is stored: the first key set in Settings → AI starts on Balanced.',
       info: [
         'The other way stays open: the agent always works, and the key can be set later in Settings → AI.',
       ] as readonly string[],
@@ -3098,8 +3099,8 @@ export const en = {
       tooBig: 'The file is larger than 5 MB.',
       wrongType: 'Only a PDF or a .docx file.',
       advice: 'CV recommendations by the built-in evaluation',
-      adviceWhat:
-        'Your name and the text of the CV go to Anthropic; addresses, phone numbers and links are replaced.',
+      adviceWhat: (provider: string) =>
+        `Your name and the text of the CV go to ${provider}; addresses, phone numbers and links are replaced.`,
       agentLine: 'The agent checks the CV against a vacancy at /jobs prepare.',
       skip: 'No CV: you can upload it later in Prepare.',
       info: [
@@ -3126,6 +3127,7 @@ export const en = {
         collection: 'Collection',
         who: 'Evaluated by',
         key: 'API key',
+        models: 'Models',
         cv: 'CV',
       },
       whoAgent: 'agent',
@@ -3140,7 +3142,13 @@ export const en = {
       changeOf: (part: string) => `Change: ${part}`,
       lackSites: 'A collection will find nothing: no source is on.',
       lackKey: 'The built-in evaluation will not start: no API key.',
-      keyFailed: 'The API key did not load: the server did not answer.',
+      aiFailed: 'The AI settings did not load: the server did not answer.',
+      cvSent: (provider: string) =>
+        `When you finish, your CV is reviewed at once: ${provider} gets your name and the text of your CV.`,
+      ownModels: 'your own choice',
+      openAi: 'Open Settings → AI',
+      planFailed: (message: string, cv: boolean) =>
+        `AI settings not saved: ${message}${cv ? ' CV not uploaded: upload it in Prepare.' : ''}`,
       saving: 'Saving…',
       notSaved: (message: string) => `Not saved: ${message}`,
       conflict: 'The settings were already saved in another tab.',

@@ -89,6 +89,14 @@ async function exportedConfiguration(request: APIRequestContext) {
   return { name: 'jobs-config.zip', mimeType: 'application/zip', buffer: await answer.body() };
 }
 
+/** The key every model of the provider of the end-to-end server takes. */
+const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
+const ON_SKILL = 'Run /jobs evaluate in Claude Code';
+
+function evaluateTile(page: Page) {
+  return page.locator('app-digest-page li.stage[data-stage="evaluate"]');
+}
+
 /** The words of the other two languages that the way through Onboarding and into the app reads. */
 const OTHER_LANGUAGES = [
   {
@@ -374,6 +382,48 @@ test.describe('Onboarding', () => {
     await expect(page.locator('app-summary-step app-load-problem button').first()).toHaveText(
       'Switch on sources',
     );
+  });
+
+  test('built in with a key, play on Digest runs the evaluation', async ({ page, request }) => {
+    await emptyDatabase(request);
+    await open(page);
+    await walkTo(page, 8);
+    await page.locator('app-evaluate-step .mode label', { hasText: 'Built-in evaluation' }).click();
+    await page.getByRole('button', { name: 'Set up: Anthropic' }).click();
+    await page.getByRole('dialog').locator('input').fill(KEY);
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(page.locator('app-evaluate-step [role=status]').last()).toContainText('accepted');
+    await walkFrom(page, 8, 10);
+    await page.getByRole('button', { name: 'Open the app' }).click();
+    await expect(page).toHaveURL(/\/digest$/);
+    await expect(
+      evaluateTile(page).getByRole('button', {
+        name: 'Nothing to evaluate: the queues are empty',
+      }),
+    ).toBeVisible();
+    expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
+    await page.reload();
+
+    const tile = evaluateTile(page);
+    await tile.getByRole('button', { name: 'Start the built-in evaluation' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Evaluate' }).click();
+
+    await expect(tile.locator('a.tile')).toHaveAttribute(
+      'aria-description',
+      /^Evaluate: built-in run done \d{2}:\d{2}: \d+ vacanc(y|ies) evaluated/,
+      { timeout: 20_000 },
+    );
+  });
+
+  test('with the agent play is grey and names /jobs', async ({ page, request }) => {
+    await emptyDatabase(request);
+    await open(page);
+    await walkFrom(page, 1, 10);
+    await page.getByRole('button', { name: 'Open the app' }).click();
+    await expect(page).toHaveURL(/\/digest$/);
+
+    const play = evaluateTile(page).getByRole('button', { name: ON_SKILL });
+    await expect(play).toHaveAttribute('aria-disabled', 'true');
   });
 
   test('the agent console plays without moving anything around it', async ({ page, request }) => {

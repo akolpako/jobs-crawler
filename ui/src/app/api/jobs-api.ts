@@ -282,8 +282,8 @@ export class JobsApi {
   }
 
   /** The stored choice for each AI task; `version` is null until one is saved. */
-  modelPlan() {
-    return httpResource<ModelPlan>(() => '/api/model/plan');
+  modelPlan(wanted: () => boolean = () => true) {
+    return httpResource<ModelPlan>(() => (wanted() ? '/api/model/plan' : undefined));
   }
 
   /** The options as they are now, after a key was changed. */

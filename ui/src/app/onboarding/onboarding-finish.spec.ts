@@ -10,7 +10,18 @@ import { OnboardingRequest } from '../api/onboarding';
 import { flushProblem } from '../api/problem-testing';
 import { SourceConfig } from '../api/source';
 import { PAGE_LOAD } from '../routing/stale-build';
-import { ACCEPTED_KEY, EXPECTED, NO_KEY, SETTINGS } from '../settings/ai/ai-testing';
+import { ModelOptions, ModelPlan } from '../api/model';
+import {
+  ANTHROPIC,
+  BALANCED,
+  EMPTY,
+  NO_PROVIDER_KEY,
+  offChoice,
+  OPTIONS,
+  presetChoice,
+  withProvider,
+  withTasks,
+} from '../settings/ai/plan-testing';
 import { AnswersSnapshot, OnboardingAnswers } from './onboarding-answers';
 import { scheduleZone } from './sites-step';
 import { DRAFT_KEY, readDraft } from './onboarding-draft';
@@ -60,6 +71,7 @@ const LOCAL = {
 const WORLD = source('world', 'World Board', []);
 const SOURCES = [LOCAL, WORLD, { ...source('gone', 'Gone', []), adapter: false }];
 const CV = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
+const NO_KEY = withProvider(NO_PROVIDER_KEY);
 const TOO_BIG = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf');
 
 describe('OnboardingPage, pages 7 to 10 and the write', () => {
@@ -129,6 +141,8 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
   }
 
   afterEach(() => {
+    // The read of the pipeline that the end of Onboarding asks for.
+    http.match('/api/pipeline');
     http.verify();
     localStorage.clear();
     vi.unstubAllGlobals();
@@ -178,22 +192,51 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     return http.expectOne({ method: 'POST', url: '/api/onboarding' });
   }
 
-  function modelRead(
-    failing: string,
-    url: string,
-    reads: Record<string, unknown>,
-  ): Parameters<TestRequest['flush']> {
-    return failing === url
-      ? [null, { status: 503, statusText: 'Unavailable' }]
-      : [reads[url] as object];
+  async function flushModels(
+    options: ModelOptions = OPTIONS,
+    plan: ModelPlan = EMPTY,
+  ): Promise<void> {
+    http.expectOne('/api/model/options').flush(options);
+    http.expectOne('/api/model/plan').flush(plan);
+    await turn();
   }
 
-  async function onSummary(answers: Partial<AnswersSnapshot> = {}, key = NO_KEY): Promise<void> {
+  async function onSummary(
+    answers: Partial<AnswersSnapshot> = {},
+    options: ModelOptions = NO_KEY,
+    plan: ModelPlan = EMPTY,
+  ): Promise<void> {
     await openOn(10, answers);
-    if (answers.mode === 'builtin') http.expectOne('/api/model/key').flush(key);
+    if (answers.mode === 'builtin') await flushModels(options, plan);
     if (answers.sites?.length) await flushSources();
     await turn();
   }
+
+  /** The CV is chosen on page 9, as the draft does not keep the file, and page 10 is opened. */
+  async function onSummaryWithCv(
+    answers: Partial<AnswersSnapshot>,
+    options: ModelOptions = OPTIONS,
+    plan: ModelPlan = EMPTY,
+  ): Promise<void> {
+    await openOn(9, answers);
+    if (answers.mode === 'builtin') await flushModels(options, plan);
+    await chooseFile(CV);
+    await click(primary());
+    if (answers.mode === 'builtin') await flushModels(options, plan);
+  }
+
+  async function planWritten(
+    options: ModelOptions = OPTIONS,
+    plan: ModelPlan = EMPTY,
+  ): Promise<TestRequest> {
+    http.expectOne({ method: 'GET', url: '/api/model/plan' }).flush(plan);
+    http.expectOne({ method: 'GET', url: '/api/model/options' }).flush(options);
+    await turn();
+    return http.expectOne({ method: 'PUT', url: '/api/model/plan' });
+  }
+
+  const notes = () => [...element.querySelectorAll('.note')].map(text);
+  const cvSentence = () => notes().find((note) => note.startsWith('When you finish'));
 
   const summaryRows = () => [...element.querySelectorAll('.sum li > span')].map(text);
   const summaryRow = (name: string) => summaryRows().find((row) => row.startsWith(`${name}: `));
@@ -332,12 +375,26 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await openOn(8);
 
       await click(element.querySelector<HTMLInputElement>('input[name=ob-mode][value=builtin]')!);
-      http.expectOne('/api/model/key').flush(NO_KEY);
-      http.expectOne('/api/model/settings').flush(SETTINGS);
-      http.expectOne('/api/model/choices').flush(EXPECTED);
-      await turn();
+      await flushModels(NO_KEY);
 
       expect(answers().mode).toBe('builtin');
+    });
+
+    it('shows the command that connects Claude Code to this server', async () => {
+      await openOn(8);
+
+      expect(text(element.querySelector('pre'))).toBe(
+        `claude mcp add --transport http --scope user jobs ${location.origin}/mcp`,
+      );
+    });
+
+    it('opens with the preset of a draft stored before', async () => {
+      await openOn(8, { mode: 'builtin', tier: 'economy', cvAdvice: false });
+      await flushModels(NO_KEY);
+
+      expect(element.querySelector<HTMLInputElement>('input[name=ob-tier]:checked')!.value).toBe(
+        'economy',
+      );
     });
 
     it('says Copied once the clipboard took the connection', async () => {
@@ -366,66 +423,86 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
     it('saves the key at once and keeps the tier, not the key, in the draft', async () => {
       await openOn(8, { mode: 'builtin' });
-      http.expectOne('/api/model/key').flush(NO_KEY);
-      http.expectOne('/api/model/settings').flush(SETTINGS);
-      http.expectOne('/api/model/choices').flush(EXPECTED);
-      await turn();
+      await flushModels(NO_KEY);
 
-      const field = element.querySelector<HTMLInputElement>('app-ai-key-card input')!;
+      await click(element.querySelector<HTMLButtonElement>('app-provider-list button')!);
+      const field = element.querySelector<HTMLInputElement>('app-provider-dialog input')!;
       field.value = 'sk-ant-example-0000000000000000';
       field.dispatchEvent(new Event('input'));
       await turn();
-      element.querySelector<HTMLFormElement>('app-ai-key-card form')!.requestSubmit();
+      element.querySelector<HTMLFormElement>('app-provider-dialog form')!.requestSubmit();
       await turn();
-      const saved = http.expectOne({ method: 'PUT', url: '/api/model/key' });
+      const saved = http.expectOne({ method: 'PUT', url: '/api/model/providers/anthropic' });
       expect(saved.request.body).toEqual({ key: 'sk-ant-example-0000000000000000' });
-      saved.flush(ACCEPTED_KEY);
+      saved.flush(ANTHROPIC);
       await turn();
+      await flushModels();
       await click(element.querySelector<HTMLInputElement>('input[name=ob-tier][value=quality]')!);
 
+      expect(element.querySelector('app-provider-dialog')).toBeNull();
+      expect(text(element.querySelector('[role=status].note'))).toBe(
+        'Anthropic: key accepted, 3 models.',
+      );
       expect(localStorage.getItem(DRAFT_KEY)).not.toContain('sk-ant');
       expect(answers().tier).toBe('quality');
     });
 
-    it('prices each tier as a first run of 100 vacancies, briefs included', async () => {
+    it('offers only the provider of the presets and not the skill', async () => {
       await openOn(8, { mode: 'builtin' });
-      http.expectOne('/api/model/key').flush(NO_KEY);
-      http.expectOne('/api/model/settings').flush(SETTINGS);
-      http.expectOne('/api/model/choices').flush(EXPECTED);
-      await turn();
+      await flushModels();
 
-      expect(text(element.querySelector('#h-tier'))).toBe('Models · per 100 vacancies, first run');
+      expect([...element.querySelectorAll('app-provider-list b')].map(text)).toEqual(['Anthropic']);
+    });
+
+    it('prices each preset for the estimate of the server', async () => {
+      await openOn(8, { mode: 'builtin' });
+      await flushModels(NO_KEY);
+
+      expect(text(element.querySelector('#h-tier'))).toBe('Models · per 100 vacancies');
       expect([...element.querySelectorAll('.tiers .cost')].map(text)).toEqual([
-        '≈ $0.71',
-        '≈ $1.70',
-        '≈ $3.84',
+        '≈ $1.30',
+        '≈ $6.50',
+        '≈ $13.00',
       ]);
     });
 
-    it.each(['/api/model/settings', '/api/model/choices'])(
-      'keeps the tier names and reads the models again when %s fails',
+    it('says what the provider gets, and without a key that a preset is not kept', async () => {
+      await openOn(8, { mode: 'builtin', tier: 'quality' });
+      await flushModels(NO_KEY);
+
+      expect(notes().some((note) => note.startsWith('Anthropic gets '))).toBe(true);
+      expect(notes()).toContain(
+        'Without a key no preset is stored: the first key set in Settings → AI starts on Balanced.',
+      );
+    });
+
+    it('leaves what the provider gets to its row once the key is stored', async () => {
+      await openOn(8, { mode: 'builtin' });
+      await flushModels();
+
+      expect(notes().some((note) => note.startsWith('Anthropic gets '))).toBe(false);
+      expect(text(element.querySelector('app-provider-list .about'))).toContain('Gets ');
+    });
+
+    it.each(['/api/model/options', '/api/model/plan'])(
+      'says when %s fails and reads the models again',
       async (failing) => {
         await openOn(8, { mode: 'builtin' });
-        http.expectOne('/api/model/key').flush(NO_KEY);
-        const reads = { '/api/model/settings': SETTINGS, '/api/model/choices': EXPECTED };
-        http
-          .expectOne('/api/model/settings')
-          .flush(...modelRead(failing, '/api/model/settings', reads));
-        http
-          .expectOne('/api/model/choices')
-          .flush(...modelRead(failing, '/api/model/choices', reads));
+        for (const url of ['/api/model/options', '/api/model/plan']) {
+          const request = http.expectOne(url);
+          if (url === failing) request.flush(null, { status: 503, statusText: 'Unavailable' });
+          else request.flush(url === '/api/model/options' ? OPTIONS : EMPTY);
+        }
         await turn();
 
         expect(problems()).toEqual(['The models did not load: the server did not answer. · Retry']);
-        expect(element.querySelectorAll('input[name=ob-tier]')).toHaveLength(3);
-        expect(element.querySelectorAll('.tiers .cost')).toHaveLength(0);
+        expect(element.querySelectorAll('input[name=ob-tier]')).toHaveLength(0);
 
         await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
-        http.expectOne(failing).flush(reads[failing as keyof typeof reads]);
-        await turn();
+        await flushModels();
 
         expect(problems()).toEqual([]);
-        expect(element.querySelectorAll('.tiers .cost')).toHaveLength(3);
+        expect(element.querySelectorAll('input[name=ob-tier]')).toHaveLength(3);
       },
     );
   });
@@ -451,14 +528,27 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
     it('takes a PDF and offers the AI advice with the built-in evaluation', async () => {
       await openOn(9, { mode: 'builtin' });
+      await flushModels(NO_KEY);
 
       await chooseFile(CV);
 
+      expect(notes()).toContain(
+        'Your name and the text of the CV go to Anthropic; addresses, phone numbers and links are replaced.',
+      );
+      expect(element.querySelector<HTMLInputElement>('.switch input')!.checked).toBe(true);
       expect(text(element.querySelector('.drop'))).toContain('cv.pdf');
       expect(text(element.querySelector('.switch'))).toBe(
         'CV recommendations by the built-in evaluation',
       );
       expect(primary().getAttribute('aria-disabled')).toBe(null);
+    });
+
+    it('leaves the advice off where the stored CV tasks are off', async () => {
+      await openOn(9, { mode: 'builtin' });
+      await flushModels(OPTIONS, withTasks(BALANCED, offChoice('cv_review'), offChoice('cv_fit')));
+      await chooseFile(CV);
+
+      expect(element.querySelector<HTMLInputElement>('.switch input')!.checked).toBe(false);
     });
 
     it('writes the size of the file in the words and numbers of the language', async () => {
@@ -488,20 +578,20 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(text(element.querySelector('h1'))).toBe('Where to search?');
     });
 
-    it('shows the summary when the key could not be read and reads it again', async () => {
+    it('shows the summary when the AI settings could not be read and reads them again', async () => {
       await openOn(10, { mode: 'builtin' });
-      http.expectOne('/api/model/key').flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne('/api/model/options').flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne('/api/model/plan').flush(EMPTY);
       await turn();
 
       expect(problems()).toEqual([
-        'The API key did not load: the server did not answer. · Retry',
+        'The AI settings did not load: the server did not answer. · Retry',
         'A collection will find nothing: no source is on. · Switch on sources',
       ]);
       expect(summaryRow('Countries')).toBe('Countries: Switzerland');
 
       await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
-      http.expectOne('/api/model/key').flush(ACCEPTED_KEY);
-      await turn();
+      await flushModels();
 
       expect(problems()).toEqual([
         'A collection will find nothing: no source is on. · Switch on sources',
@@ -514,27 +604,31 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect([...element.querySelectorAll('.sum li')].map(text)).toContain(
         'Evaluated by: agentChange',
       );
-      http.expectNone('/api/model/key');
+      http.expectNone((request) => request.url.startsWith('/api/model/'));
       expect(problems()).toEqual([
         'A collection will find nothing: no source is on. · Switch on sources',
       ]);
     });
 
-    it('writes no AI settings with the agent, whatever the tier and the advice say', async () => {
+    it('leaves Evaluate and Prepare to /jobs with the agent, whatever the preset says', async () => {
       await onSummary({ sites: ['world'], mode: 'agent', tier: 'quality' });
 
       (await openApp()).flush({});
       await turn();
+      const saved = await planWritten();
+      expect(saved.request.body).toMatchObject({ evaluate: 'agent', prepare: 'agent' });
+      expect(saved.request.body.tasks).toEqual(EMPTY.tasks);
+      expect(http.match('/api/pipeline')).toEqual([]);
+      saved.flush(EMPTY);
+      await turn();
 
-      http.expectNone('/api/model/settings');
       expect(TestBed.inject(Router).url).toBe('/digest');
+      http.expectOne('/api/pipeline');
     });
 
-    it('writes the answers, then the tier and the CV, and opens Digest', async () => {
-      await onSummary(
-        { sites: ['world'], schedule: true, mode: 'builtin', tier: 'quality' },
-        ACCEPTED_KEY,
-      );
+    it('writes the answers, then the plan, then the CV, and opens Digest', async () => {
+      await onSummaryWithCv({ sites: ['world'], schedule: true, mode: 'builtin', tier: 'quality' });
+      await flushSources();
 
       const write = await openApp();
       const body: OnboardingRequest = write.request.body;
@@ -560,16 +654,100 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(body.criteria!.hardRules!.map((r) => r.countries)).toEqual([[], [], ['CH'], [], []]);
       write.flush({});
       await turn();
-      http.expectOne({ method: 'GET', url: '/api/model/settings' }).flush(SETTINGS);
+      const saved = await planWritten();
+      http.expectNone('/api/cv');
+      expect(saved.request.body).toMatchObject({
+        evaluate: 'api',
+        prepare: 'api',
+        limits: EMPTY.limits,
+        version: null,
+      });
+      expect(saved.request.body.tasks).toEqual(
+        EMPTY.tasks.map((task) => presetChoice(task.task, 'quality')),
+      );
+      saved.flush(BALANCED);
       await turn();
-      const model = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
-      expect(model.request.body).toEqual({ ...SETTINGS, tier: 'quality' });
-      model.flush({ ...SETTINGS, tier: 'quality' });
+      http.expectOne({ method: 'POST', url: '/api/cv' }).flush({});
       await turn();
 
       expect(TestBed.inject(Router).url).toBe('/digest');
       expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
       expect((await TestBed.inject(OnboardingGate).read()).needed).toBe(false);
+    });
+
+    it('writes no plan when its pages change nothing of the stored one', async () => {
+      await onSummary({ mode: 'builtin' }, OPTIONS, BALANCED);
+
+      (await openApp()).flush({});
+      await turn();
+      http.expectOne('/api/model/plan').flush(BALANCED);
+      http.expectOne('/api/model/options').flush(OPTIONS);
+      await turn();
+
+      expect(TestBed.inject(Router).url).toBe('/digest');
+    });
+
+    it.each([
+      {
+        refused: 'the write',
+        status: 409 as const,
+        detail: 'The settings were changed elsewhere.',
+      },
+      {
+        refused: 'the write',
+        status: 503 as const,
+        detail: 'The server failed; its log says why.',
+      },
+    ])(
+      'keeps the CV and says on Digest that $refused of the plan failed with $status',
+      async ({ status, detail }) => {
+        await onSummaryWithCv({ mode: 'builtin' });
+
+        (await openApp()).flush({});
+        await turn();
+        flushProblem(await planWritten(), status, detail);
+        await turn();
+
+        const notice = TestBed.inject(OnboardingNotice);
+        http.expectNone('/api/cv');
+        expect(TestBed.inject(Router).url).toBe('/digest');
+        expect(notice.message()).toBe(
+          `AI settings not saved: ${detail} CV not uploaded: upload it in Prepare.`,
+        );
+        expect(notice.toAiSettings()).toBe(true);
+      },
+    );
+
+    it('says on Digest that the plan could not be read', async () => {
+      await onSummary();
+
+      (await openApp()).flush({});
+      await turn();
+      flushProblem(http.expectOne('/api/model/plan'), 503, 'The server failed; its log says why.');
+      http.expectOne('/api/model/options');
+      await turn();
+
+      const notice = TestBed.inject(OnboardingNotice);
+      expect(notice.message()).toBe('AI settings not saved: The server failed; its log says why.');
+      expect(notice.toAiSettings()).toBe(true);
+    });
+
+    it('says before the finish button that the provider gets the CV', async () => {
+      await onSummaryWithCv({ mode: 'builtin' });
+
+      expect(cvSentence()).toBe(
+        'When you finish, your CV is reviewed at once: Anthropic gets your name and the text of your CV.',
+      );
+    });
+
+    it.each([
+      { why: 'the agent', answers: { mode: 'agent' }, options: OPTIONS },
+      { why: 'no key', answers: { mode: 'builtin' }, options: NO_KEY },
+      { why: 'no advice', answers: { mode: 'builtin', cvAdvice: false }, options: OPTIONS },
+    ] as const)('says nothing of sending the CV with $why', async ({ answers, options }) => {
+      await onSummaryWithCv(answers, options);
+
+      expect(cvSentence()).toBeUndefined();
     });
 
     it('writes only Spain and the sites it shows, without a Languages rule that rejects nothing', async () => {
@@ -788,6 +966,8 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await click(primary());
 
       (await openApp()).flush({});
+      await turn();
+      (await planWritten()).flush(EMPTY);
       await turn();
       flushProblem(
         http.expectOne({ method: 'POST', url: '/api/cv' }),

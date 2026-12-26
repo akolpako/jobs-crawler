@@ -39,27 +39,29 @@ import { sentTo } from './task-models';
           </button>
         </li>
       }
-      <li class="prov">
-        <span class="mark"><app-stage-picture key="collect" /></span>
-        <b>{{ w().skill }}</b>
-        <span class="about">
-          @if (lastUsed(); as at) {
-            <span [appTip]="w().usedTip" tipReach>{{ w().used(at) }}</span>
-            <span>{{ w().subscription }}</span>
-          } @else {
-            <span>{{ w().noApiKey }}</span>
-          }
-        </span>
-        <button
-          type="button"
-          class="btn"
-          aria-haspopup="dialog"
-          [attr.aria-label]="w().action(skillAction(), w().skill)"
-          (click)="opened.emit('skill')"
-        >
-          {{ skillAction() }}
-        </button>
-      </li>
+      @if (skill()) {
+        <li class="prov">
+          <span class="mark"><app-stage-picture key="collect" /></span>
+          <b>{{ w().skill }}</b>
+          <span class="about">
+            @if (lastUsed(); as at) {
+              <span [appTip]="w().usedTip" tipReach>{{ w().used(at) }}</span>
+              <span>{{ w().subscription }}</span>
+            } @else {
+              <span>{{ w().noApiKey }}</span>
+            }
+          </span>
+          <button
+            type="button"
+            class="btn"
+            aria-haspopup="dialog"
+            [attr.aria-label]="w().action(skillAction(), w().skill)"
+            (click)="opened.emit('skill')"
+          >
+            {{ skillAction() }}
+          </button>
+        </li>
+      }
     </ul>
   `,
   styles: `
@@ -129,6 +131,8 @@ export class ProviderList {
 
   readonly options = input.required<ModelOptions>();
   readonly draft = input.required<PlanDraft>();
+  /** Whether the list has a row for the `/jobs` skill. */
+  readonly skill = input(true);
   /** When Claude Code last called this server, in words; `null` when it never did. */
   readonly lastUsed = input.required<string | null>();
   /** The provider, or the skill, whose dialog the user asks for. */

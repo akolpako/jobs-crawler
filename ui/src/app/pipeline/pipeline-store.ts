@@ -255,7 +255,8 @@ export class PipelineStore {
     this.resource.reload();
   }
 
-  private async readAgain(): Promise<void> {
+  /** Reads the pipeline after a write, and resolves once an answer asked after that write is shown. */
+  async readAgain(): Promise<void> {
     // A read under way was asked before the write: its answer does not count.
     if (this.resource.isLoading()) await this.nextChange(this.answers);
     const answered = this.nextChange(this.answers);

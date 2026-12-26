@@ -16,6 +16,11 @@ import { modal } from './modal';
 type System = 'unix' | 'windows';
 
 /** The commands of `docs/skill.md`, run in the folder of the repository. */
+/** The command that connects Claude Code to the server the page is read from. */
+export function connectCommand(origin: string | undefined): string {
+  return `claude mcp add --transport http --scope user jobs ${origin}/mcp`;
+}
+
 const INSTALL: Readonly<Record<System, string>> = {
   unix: [
     'mkdir -p ~/.claude/skills ~/.claude/agents',
@@ -202,7 +207,7 @@ export class SkillDialog {
     /Win/.test(this.window?.navigator.userAgent ?? '') ? 'windows' : 'unix',
   );
   protected readonly install = computed(() => INSTALL[this.system()]);
-  protected readonly connect = `claude mcp add --transport http --scope user jobs ${this.window?.location.origin}/mcp`;
+  protected readonly connect = connectCommand(this.window?.location.origin);
   protected readonly agents = '~/.claude/agents/jobs-*.md';
   protected readonly uses = computed(() => {
     const { evaluate, prepare, logos, status } = this.w().uses;

@@ -1,7 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
 import { fileSize } from '../shared/file-size';
 import { CvChoice, OnboardingAnswers } from './onboarding-answers';
+import { adviceOn, adviceProvider } from './onboarding-ai';
 import { StepIcon } from './step-icon';
 import { StepMore } from './step-more';
 
@@ -86,12 +88,14 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
               <input
                 type="checkbox"
                 role="switch"
-                [checked]="answers.cvAdvice() ?? true"
+                [checked]="advised()"
                 (change)="advice($event)"
               />
               {{ w().advice }}
             </label>
-            <p class="note">{{ w().adviceWhat }}</p>
+            @if (recipient(); as provider) {
+              <p class="note">{{ w().adviceWhat(provider) }}</p>
+            }
           } @else {
             <p class="note">{{ w().agentLine }}</p>
           }
@@ -174,6 +178,22 @@ export class CvStep {
     { value: 'file', name: this.w().upload, what: '' },
     { value: 'none', name: this.w().none, what: this.w().noneWhat },
   ]);
+
+  private readonly api = inject(JobsApi);
+  private readonly builtin = computed(() => this.answers.mode() === 'builtin');
+  private readonly models = this.api.modelOptions(() => this.builtin());
+  private readonly plan = this.api.modelPlan(() => this.builtin());
+  protected readonly advised = computed(() =>
+    this.plan.hasValue()
+      ? adviceOn(this.plan.value(), this.answers.snapshot())
+      : (this.answers.cvAdvice() ?? true),
+  );
+  /** The name of the provider the CV would go to with the advice on. */
+  protected readonly recipient = computed(() => {
+    if (!this.models.hasValue() || !this.plan.hasValue()) return null;
+    const answers = this.answers.snapshot();
+    return adviceProvider(this.models.value(), this.plan.value(), answers)?.name ?? null;
+  });
 
   protected size(file: File): string {
     return fileSize(this.t().cv, this.i18n.formats(), file.size);

@@ -8,8 +8,12 @@ import { Service, signal } from '@angular/core';
 export class OnboardingNotice {
   readonly message = signal('');
 
-  say(message: string): void {
+  /** The message is about the AI settings, so it comes with a way to them. */
+  readonly toAiSettings = signal(false);
+
+  say(message: string, { toAiSettings = false } = {}): void {
     this.message.set(message);
+    this.toAiSettings.set(toAiSettings);
   }
 
   dismiss(): void {

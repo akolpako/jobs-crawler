@@ -2999,8 +2999,8 @@ export const de: Catalog = {
       agent: 'Agent',
       builtin: 'Eingebaute Bewertung',
       agentWhat: 'Claude Code mit dem Skill /jobs bewertet auf Ihren Befehl.',
-      builtinWhat:
-        'Der Server bewertet selbst, wenn Sie die Starttaste bei „Bewerten“ drücken, mit Ihrem Anthropic-API-Schlüssel.',
+      builtinWhat: (provider: string) =>
+        `Der Server bewertet selbst, wenn Sie die Starttaste bei „Bewerten“ drücken, mit Ihrem API-Schlüssel von ${provider}.`,
       inClaude: 'So sieht es in Claude Code aus',
       inApp: 'So sieht es in der App aus',
       console: [
@@ -3014,13 +3014,14 @@ export const de: Catalog = {
       ] as readonly ConsoleLine[],
       install: 'Skill installieren',
       connection: 'Verbindung',
-      mcpWhere: 'Fügen Sie in die .mcp.json des Projekts ein, in dem Claude Code läuft:',
       copy: 'Kopieren',
       copied: 'Kopiert',
       later: 'Schlüssel später eingeben',
       modelsFailed: 'Die Modelle wurden nicht geladen: Der Server hat nicht geantwortet.',
       models: 'Modelle',
-      sent: 'Texte der Stellen, Ihre Kriterien und Firmennamen gehen an Anthropic; Lebensläufe, Briefe und Bewerbungen nicht.',
+      sent: (provider: string, what: string) => `${provider} bekommt ${what}.`,
+      tierNeedsKey:
+        'Ohne Schlüssel wird keine Voreinstellung gespeichert: Der erste Schlüssel unter Einstellungen → KI beginnt mit „Ausgewogen“.',
       info: [
         'Der andere Weg bleibt offen: Der Agent arbeitet immer, und den Schlüssel können Sie später in Einstellungen → KI eingeben.',
       ],
@@ -3039,8 +3040,8 @@ export const de: Catalog = {
       tooBig: 'Die Datei ist größer als 5 MB.',
       wrongType: 'Nur eine PDF- oder .docx-Datei.',
       advice: 'Empfehlungen zum Lebenslauf der eingebauten Bewertung',
-      adviceWhat:
-        'Ihr Name und der Text des Lebenslaufs gehen an Anthropic; Adressen, Telefonnummern und Links werden ersetzt.',
+      adviceWhat: (provider: string) =>
+        `${provider} erhält Ihren Namen und den Text des Lebenslaufs; Adressen, Telefonnummern und Links werden ersetzt.`,
       agentLine: 'Der Agent prüft den Lebenslauf gegen eine Stelle mit /jobs prepare.',
       skip: 'Kein Lebenslauf: Sie können ihn später in Vorbereiten hochladen.',
       info: [
@@ -3068,6 +3069,7 @@ export const de: Catalog = {
         collection: 'Sammlung',
         who: 'Bewertet von',
         key: 'API-Schlüssel',
+        models: 'Modelle',
         cv: 'Lebenslauf',
       },
       whoAgent: 'Agent',
@@ -3082,7 +3084,13 @@ export const de: Catalog = {
       changeOf: (part: string) => `Ändern: ${part}`,
       lackSites: 'Eine Sammlung findet nichts: Keine Quelle ist eingeschaltet.',
       lackKey: 'Die eingebaute Bewertung startet nicht: kein API-Schlüssel.',
-      keyFailed: 'Der API-Schlüssel wurde nicht geladen: Der Server hat nicht geantwortet.',
+      aiFailed: 'Die KI-Einstellungen wurden nicht geladen: Der Server hat nicht geantwortet.',
+      cvSent: (provider: string) =>
+        `Beim Abschluss wird Ihr Lebenslauf sofort geprüft: ${provider} erhält Ihren Namen und den Text Ihres Lebenslaufs.`,
+      ownModels: 'eigene Auswahl',
+      openAi: 'Einstellungen → KI öffnen',
+      planFailed: (message: string, cv: boolean) =>
+        `KI-Einstellungen nicht gespeichert: ${message}${cv ? ' Lebenslauf nicht hochgeladen: Laden Sie ihn unter „Vorbereiten“ hoch.' : ''}`,
       saving: 'Speichere…',
       notSaved: (message: string) => `Nicht gespeichert: ${message}`,
       conflict: 'Die Einstellungen wurden schon in einem anderen Tab gespeichert.',

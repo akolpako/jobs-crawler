@@ -217,29 +217,12 @@ export const de: Catalog = {
         anthropic: 'Anthropic',
       },
       key: {
-        title: 'API-Schlüssel',
         field: 'API-Schlüssel',
         newField: 'Neuer API-Schlüssel',
-        hint: 'Bleibt auf diesem Server: wird nie wieder angezeigt und nie exportiert.',
-        stays: 'Der aktuelle Schlüssel gilt, bis der neue gespeichert ist.',
         save: 'Schlüssel speichern',
         cancel: 'Abbrechen',
-        set: 'Gesetzt',
-        notAccepted: 'Nicht angenommen',
-        saved: (day: string) => `gespeichert ${day}`,
-        replace: 'Ersetzen',
-        delete: 'Löschen',
         check: 'Schlüssel prüfen',
         checking: 'Prüfe…',
-        accepted: (models: number, at: string) =>
-          `Angenommen · Modelle: ${num(models)} · geprüft ${at}`,
-        rejected: 'Ersetzen Sie ihn durch einen Schlüssel, den Anthropic annimmt.',
-        unreachable:
-          'Der Schlüssel ist gespeichert, aber nicht geprüft: Anthropic war nicht erreichbar. „Schlüssel prüfen“ prüft ihn.',
-        deleteTitle: 'API-Schlüssel löschen?',
-        deleteText:
-          'Die eingebaute Bewertung funktioniert erst wieder mit einem neuen Schlüssel. Der Chat ist nicht betroffen. Damit der Schlüssel nutzlos wird, widerrufen Sie ihn in der Anthropic-Konsole.',
-        deleted: 'Der Schlüssel ist gelöscht.',
       },
       models: 'Modelle',
       tiers: {
@@ -248,7 +231,6 @@ export const de: Catalog = {
         quality: 'Besser',
       },
       byDefault: 'Standard',
-      perHundred: 'pro 100 Stellen, erster Lauf',
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'Letzte 30 Tage: keine Läufe.'
@@ -257,8 +239,6 @@ export const de: Catalog = {
       cost: 'Stopp bei … $ pro Lauf (leer: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
       costInvalid: 'Erlaubt: bis 1000, auf Cent genau; leer: kein Limit.',
-      prices: (day: string) =>
-        `Zu den Preisen vom ${day}; die Rechnung steht in der Anthropic-Konsole.`,
       save: 'Speichern',
       saving: 'Speichere…',
       saved: 'Gespeichert.',

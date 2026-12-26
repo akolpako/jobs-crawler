@@ -1133,28 +1133,27 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(problems()[0]).toBe('Not saved: The server is not reachable.');
     });
 
-    it('opens Digest with a notice when the CV is refused after the settings', async () => {
-      await openOn(9);
-      await flushStored({}, OPTIONS, EMPTY);
-      await chooseFile(CV);
-      await click(primary());
-      await flushStored({}, OPTIONS, EMPTY);
+    it.each(['The file has 14 pages, at most 10.', 'The file has 14 pages, at most 10'])(
+      'opens Digest with a notice when the CV is refused with “%s”',
+      async (detail) => {
+        await openOn(9);
+        await flushStored({}, OPTIONS, EMPTY);
+        await chooseFile(CV);
+        await click(primary());
+        await flushStored({}, OPTIONS, EMPTY);
 
-      (await openApp()).flush({});
-      await turn();
-      (await planWritten()).flush(EMPTY);
-      await turn();
-      flushProblem(
-        http.expectOne({ method: 'POST', url: '/api/cv' }),
-        400,
-        'The file has 14 pages, at most 10.',
-      );
-      await turn();
+        (await openApp()).flush({});
+        await turn();
+        (await planWritten()).flush(EMPTY);
+        await turn();
+        flushProblem(http.expectOne({ method: 'POST', url: '/api/cv' }), 400, detail);
+        await turn();
 
-      expect(TestBed.inject(Router).url).toBe('/digest');
-      expect(TestBed.inject(OnboardingNotice).message()).toBe(
-        'CV not uploaded: The file has 14 pages, at most 10. Upload it in Prepare.',
-      );
-    });
+        expect(TestBed.inject(Router).url).toBe('/digest');
+        expect(TestBed.inject(OnboardingNotice).message()).toBe(
+          'CV not uploaded: The file has 14 pages, at most 10. Upload it in Prepare.',
+        );
+      },
+    );
   });
 });

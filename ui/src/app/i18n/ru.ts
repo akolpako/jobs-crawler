@@ -221,29 +221,12 @@ export const ru: Catalog = {
         anthropic: 'Anthropic',
       },
       key: {
-        title: 'API-ключ',
         field: 'API-ключ',
         newField: 'Новый API-ключ',
-        hint: 'Хранится только на этом сервере: больше не показывается и не выгружается.',
-        stays: 'Текущий ключ действует, пока новый не сохранён.',
         save: 'Сохранить ключ',
         cancel: 'Отмена',
-        set: 'Задан',
-        notAccepted: 'Не принят',
-        saved: (day: string) => `сохранён ${day}`,
-        replace: 'Заменить',
-        delete: 'Удалить',
         check: 'Проверить ключ',
         checking: 'Проверяю…',
-        accepted: (models: number, at: string) =>
-          `Принят · моделей: ${num(models)} · проверен ${at}`,
-        rejected: 'Замените его ключом, который Anthropic примет.',
-        unreachable:
-          'Ключ сохранён, но не проверен: Anthropic недоступен. Проверить его можно кнопкой «Проверить ключ».',
-        deleteTitle: 'Удалить API-ключ?',
-        deleteText:
-          'Встроенная оценка перестанет работать, пока не сохранён новый ключ. Чат это не затронет. Чтобы ключ стал бесполезен, отзовите его в консоли Anthropic.',
-        deleted: 'Ключ удалён.',
       },
       models: 'Модели',
       tiers: {
@@ -252,7 +235,6 @@ export const ru: Catalog = {
         quality: 'Качественнее',
       },
       byDefault: 'по умолчанию',
-      perHundred: 'на 100 вакансий, первый запуск',
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'За 30 дней: запусков не было.'
@@ -261,7 +243,6 @@ export const ru: Catalog = {
       cost: 'Стоп на … $ за запуск (пусто: без лимита)',
       vacanciesInvalid: 'Допустимо: целое число от 1 до 1000.',
       costInvalid: 'Допустимо: до 1000, не точнее центов; пусто — без лимита.',
-      prices: (day: string) => `По ценам на ${day}; счёт в консоли Anthropic.`,
       save: 'Сохранить',
       saving: 'Сохраняю…',
       saved: 'Сохранено.',

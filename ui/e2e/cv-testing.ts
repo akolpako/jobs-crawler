@@ -29,8 +29,43 @@ export const CV_LINES = [
 
 export const PDF = { name: FILE_NAME, mimeType: 'application/pdf', buffer: inventedPdf(CV_LINES) };
 
+interface Plan {
+  evaluate: string;
+  prepare: string;
+  limits: { vacanciesPerStage: number; costUsd: number };
+  tasks: { task: string; choice: string; tier: string | null; model: string | null }[];
+}
+
+export async function storedPlan(request: APIRequestContext): Promise<Plan> {
+  return (await request.get(`${SERVER}/api/model/plan`)).json();
+}
+
+/** Stores the plan of the AI tasks with what `change` gives for the stored one. */
+export async function changePlan(
+  request: APIRequestContext,
+  change: (stored: Plan) => object,
+): Promise<void> {
+  const stored = await storedPlan(request);
+  const data = { ...stored, ...change(stored) };
+  expect((await request.put(`${SERVER}/api/model/plan`, { data })).ok()).toBe(true);
+}
+
+export async function storeKey(request: APIRequestContext, key: string): Promise<void> {
+  const response = await request.put(`${SERVER}/api/model/providers/anthropic`, { data: { key } });
+  expect(response.ok()).toBe(true);
+}
+
+export function balanced({ tasks }: Plan): object {
+  return { tasks: tasks.map((task) => ({ ...task, choice: 'preset', tier: 'balanced' })) };
+}
+
+/** Stores the key; while no task has a model, every task follows Balanced then. */
 export async function saveKey(request: APIRequestContext, key: string): Promise<void> {
-  expect((await request.put(`${SERVER}/api/model/key`, { data: { key } })).ok()).toBe(true);
+  await storeKey(request, key);
+  const { tasks } = await storedPlan(request);
+  if (tasks.every((task) => task.choice === 'unset' || task.choice === 'off')) {
+    await changePlan(request, balanced);
+  }
 }
 
 /** Changes the stored plan of the AI tasks: the switches of the stages and the choice of a task. */
@@ -38,15 +73,11 @@ export async function storePlan(
   request: APIRequestContext,
   change: { evaluate?: 'api' | 'agent'; prepare?: 'api' | 'agent'; off?: string },
 ): Promise<void> {
-  const stored = await (await request.get(`${SERVER}/api/model/plan`)).json();
   const { off, ...stages } = change;
-  const tasks = stored.tasks.map((task: { task: string }) =>
-    task.task === off ? { task: task.task, choice: 'off' } : task,
-  );
-  const response = await request.put(`${SERVER}/api/model/plan`, {
-    data: { ...stored, ...stages, tasks },
-  });
-  expect(response.ok()).toBe(true);
+  await changePlan(request, ({ tasks }) => ({
+    ...stages,
+    tasks: tasks.map((task) => (task.task === off ? { task: task.task, choice: 'off' } : task)),
+  }));
 }
 
 /** The CV as changed in another tab: another file than {@link PDF}. */

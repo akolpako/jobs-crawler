@@ -259,10 +259,16 @@ async function searchOfAMonth(request) {
     }),
   );
   await done(
-    await request.put(`${server}/api/model/key`, {
+    await request.put(`${server}/api/model/providers/anthropic`, {
       data: { key: 'sk-ant-e2e-invented-0000-Xq7d' },
     }),
   );
+  // A key alone switches no task on: every task follows Balanced.
+  const plan = await request.get(`${server}/api/model/plan`);
+  await done(plan);
+  const stored = await plan.json();
+  const tasks = stored.tasks.map((task) => ({ ...task, choice: 'preset', tier: 'balanced' }));
+  await done(await request.put(`${server}/api/model/plan`, { data: { ...stored, tasks } }));
 }
 
 /** A day with the app: what was filtered out and why, the review with the keyboard, an application sent. */

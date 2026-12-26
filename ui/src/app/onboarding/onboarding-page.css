@@ -414,6 +414,12 @@
   .draft button {
     min-height: 40px;
   }
+  /* 40px less a whole line leaves an even rest: the usual 21px starts the text on a half pixel, which rounds
+     differently from one paint to the next. */
+  .foot .btn,
+  .foot .link {
+    line-height: 20px;
+  }
 }
 /* The spider of page 10 comes up from behind the foot while the settings are written. */
 .peek {

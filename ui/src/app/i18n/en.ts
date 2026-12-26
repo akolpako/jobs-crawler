@@ -223,29 +223,12 @@ export const en = {
         anthropic: 'Anthropic',
       },
       key: {
-        title: 'API key',
         field: 'API key',
         newField: 'New API key',
-        hint: 'Stays on this server: never shown again, never exported.',
-        stays: 'The key in use stays until the new one is saved.',
         save: 'Save key',
         cancel: 'Cancel',
-        set: 'Set',
-        notAccepted: 'Not accepted',
-        saved: (day: string) => `saved ${day}`,
-        replace: 'Replace',
-        delete: 'Delete',
         check: 'Check key',
         checking: 'Checking…',
-        accepted: (models: number, at: string) =>
-          `Accepted · models: ${num(models)} · checked ${at}`,
-        rejected: 'Replace it with a key that Anthropic accepts.',
-        unreachable:
-          'The key is saved but not checked: Anthropic could not be reached. “Check key” checks it.',
-        deleteTitle: 'Delete the API key?',
-        deleteText:
-          'The built-in evaluation stops working until a new key is saved. The chat is not affected. To make the key useless, revoke it in the Anthropic console.',
-        deleted: 'The key is deleted.',
       },
       models: 'Models',
       tiers: {
@@ -254,7 +237,6 @@ export const en = {
         quality: 'Better',
       },
       byDefault: 'default',
-      perHundred: 'per 100 vacancies, first run',
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'Last 30 days: no runs.'
@@ -263,7 +245,6 @@ export const en = {
       cost: 'Stop at … $ a run (empty: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
       costInvalid: 'Allowed: up to 1000, in whole cents, or empty for no limit.',
-      prices: (day: string) => `At the prices of ${day}; the bill is in the Anthropic console.`,
       save: 'Save',
       saving: 'Saving…',
       saved: 'Saved.',

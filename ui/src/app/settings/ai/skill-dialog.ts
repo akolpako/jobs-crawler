@@ -15,12 +15,12 @@ import { modal } from './modal';
 
 type System = 'unix' | 'windows';
 
-/** The commands of `docs/skill.md`, run in the folder of the repository. */
 /** The command that connects Claude Code to the server the page is read from. */
 export function connectCommand(origin: string | undefined): string {
   return `claude mcp add --transport http --scope user jobs ${origin}/mcp`;
 }
 
+/** The commands of `docs/skill.md`, run in the folder of the repository. */
 const INSTALL: Readonly<Record<System, string>> = {
   unix: [
     'mkdir -p ~/.claude/skills ~/.claude/agents',

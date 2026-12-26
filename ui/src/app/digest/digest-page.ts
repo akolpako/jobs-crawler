@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { OnboardingNotice } from '../onboarding/onboarding-notice';
 import { JobsApi } from '../api/jobs-api';
 import { lastAnswer } from '../api/last-answer';
@@ -46,6 +47,7 @@ export function isoDay(now: Date, zone: string, days = 0): string {
     StatusIcon,
     Usage,
     LoadProblem,
+    RouterLink,
   ],
   templateUrl: './digest-page.html',
   styleUrl: './digest-page.css',

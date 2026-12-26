@@ -11,6 +11,11 @@
   @if (notice.message(); as message) {
     <div class="notice-warn message toast" role="alert">
       <span>{{ message }}</span>
+      @if (notice.toAiSettings()) {
+        <a class="btn" routerLink="/settings/ai" (click)="notice.dismiss()">{{
+          t().onboarding.finish.openAi
+        }}</a>
+      }
       <button type="button" class="btn" (click)="notice.dismiss()">
         {{ t().onboarding.finish.close }}
       </button>

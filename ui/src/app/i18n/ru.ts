@@ -2961,8 +2961,8 @@ export const ru: Catalog = {
       agent: 'Агент',
       builtin: 'Встроенная оценка',
       agentWhat: 'Claude Code со скилом /jobs оценивает по вашей команде.',
-      builtinWhat:
-        'Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе «Оценка», на вашем ключе API Anthropic.',
+      builtinWhat: (provider: string) =>
+        `Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе «Оценка», на вашем ключе API ${provider}.`,
       inClaude: 'Так это выглядит в Claude Code',
       inApp: 'Так это выглядит в приложении',
       console: [
@@ -2976,13 +2976,14 @@ export const ru: Catalog = {
       ] as readonly ConsoleLine[],
       install: 'Установить скил',
       connection: 'Подключение',
-      mcpWhere: 'Добавьте в .mcp.json проекта, где работает Claude Code:',
       copy: 'Копировать',
       copied: 'Скопировано',
       later: 'Ввести ключ позже',
       modelsFailed: 'Модели не загрузились: сервер не ответил.',
       models: 'Модели',
-      sent: 'В Anthropic уходят тексты вакансий, критерии и названия компаний; CV, письма и отклики не уходят.',
+      sent: (provider: string, what: string) => `${provider} получает ${what}.`,
+      tierNeedsKey:
+        'Без ключа набор моделей не сохраняется: первый ключ в Настройках → ИИ начинает со «Сбалансировано».',
       info: [
         'Второй способ не теряется: агент работает всегда, а ключ можно ввести потом в Настройках → ИИ.',
       ],
@@ -3001,7 +3002,8 @@ export const ru: Catalog = {
       tooBig: 'Файл больше 5 МБ.',
       wrongType: 'Только файл PDF или .docx.',
       advice: 'Рекомендации встроенной оценки к CV',
-      adviceWhat: 'В Anthropic уходят имя и текст CV; адреса, телефоны и ссылки заменяются.',
+      adviceWhat: (provider: string) =>
+        `${provider} получает ваше имя и текст CV; адреса, телефоны и ссылки заменяются.`,
       agentLine: 'Агент сверит CV с вакансией по команде /jobs prepare.',
       skip: 'Без CV: загрузить его можно потом в Подготовке.',
       info: [
@@ -3026,7 +3028,9 @@ export const ru: Catalog = {
         rules: 'Правила',
         collection: 'Сбор',
         who: 'Оценивает',
+        prepare: 'Готовит',
         key: 'Ключ API',
+        models: 'Модели',
         cv: 'CV',
       },
       whoAgent: 'агент',
@@ -3041,11 +3045,19 @@ export const ru: Catalog = {
       changeOf: (part: string) => `Изменить: ${part}`,
       lackSites: 'Сбор ничего не найдёт: ни один источник не включён.',
       lackKey: 'Встроенная оценка не запустится: нет ключа API.',
-      keyFailed: 'Ключ API не загрузился: сервер не ответил.',
+      aiFailed: 'Настройки ИИ не загрузились: сервер не ответил.',
+      cvSent: (provider: string) =>
+        `По окончании настройки CV сразу проверяется: ${provider} получает ваше имя и текст CV.`,
+      ownModels: 'ваш выбор',
+      openAi: 'Открыть Настройки → ИИ',
+      planFailed: (message: string, cv: boolean) =>
+        `Настройки ИИ не сохранены: ${message}${cv ? ' CV не загружено: загрузите его в Подготовке.' : ''}`,
       saving: 'Сохраняю…',
       notSaved: (message: string) => `Не сохранено: ${message}`,
       conflict: 'Настройки уже заданы в другой вкладке.',
       openApp: 'Открыть приложение',
+      cvNotShown: (provider: string) =>
+        `CV не загружено: ${provider} получил бы его на проверку сразу, а до завершения об этом не было сказано. Загрузите его в Подготовке.`,
       cvFailed: (message: string) => `CV не загружено: ${message} Загрузите его в Подготовке.`,
       close: 'Закрыть',
       fixSites: 'Включить источники',

@@ -1,14 +1,14 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { httpResource } from '@angular/common/http';
-import { ModelKey } from '../api/model';
+import { JobsApi } from '../api/jobs-api';
 import { SourceConfig } from '../api/source';
 import { I18n } from '../i18n/i18n';
 import { OWN_NAMES } from '../i18n/language';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { andList, countryName, covers } from './country-presets';
-import { keyWorks } from './evaluate-step';
 import { ruleName } from './hard-rules';
 import { OnboardingAnswers } from './onboarding-answers';
+import { canEvaluate, cvRecipient, onboardingPlan, stagesOf, usedTier } from './onboarding-ai';
 import { Point, pointShort, pointText } from './points';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
@@ -45,7 +45,7 @@ interface SummaryRow {
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
-    @if (!key.isLoading() && !sources.isLoading()) {
+    @if (!loading()) {
       <div class="body split">
         @if (refusal(); as refused) {
           @if (refused.kind === 'conflict') {
@@ -64,8 +64,8 @@ interface SummaryRow {
             />
           }
         }
-        @if (key.error()) {
-          <app-load-problem [text]="w().keyFailed" (retried)="key.reload()" />
+        @if (models.error() || plan.error()) {
+          <app-load-problem [text]="w().aiFailed" (retried)="reloadAi()" />
         }
         @if (sources.error()) {
           <app-load-problem [text]="t().onboarding.sites.loadFailed" (retried)="sources.reload()" />
@@ -111,6 +111,9 @@ interface SummaryRow {
           }
         </ul>
       </div>
+      @if (cvTo(); as provider) {
+        <p class="note">{{ w().cvSent(provider) }}</p>
+      }
     }
   `,
   styleUrls: ['./step.css'],
@@ -209,12 +212,39 @@ export class SummaryStep {
   /** The settings exist already: the app opens. */
   readonly openApp = output();
 
-  private readonly builtin = computed(() => this.answers.mode() === 'builtin');
-  /** The key is read only with the built-in evaluation, as on page 8. */
-  protected readonly key = httpResource<ModelKey>(() =>
-    this.builtin() ? '/api/model/key' : undefined,
+  private readonly api = inject(JobsApi);
+  /** Read unless the agent is chosen: an untouched choice keeps what is stored. */
+  protected readonly plan = this.api.modelPlan(() => this.answers.chosenMode() !== 'agent');
+  /** Who will do Evaluate and Prepare; `null` until the stored plan says. */
+  private readonly workers = computed(() =>
+    stagesOf(this.answers.chosenMode(), this.plan.hasValue() ? this.plan.value() : null),
   );
-  private readonly hasKey = computed(() => this.key.hasValue() && keyWorks(this.key.value()));
+  /** The models are read only when the app does a stage. */
+  private readonly inApp = computed(() => {
+    const workers = this.workers();
+    return !!workers && (workers.evaluate === 'api' || workers.prepare === 'api');
+  });
+  protected readonly models = this.api.modelOptions(() => this.inApp());
+  /** What will be stored for the AI tasks; `null` until it is known or when the agent does both stages. */
+  private readonly planned = computed(() => {
+    if (!this.inApp() || !this.models.hasValue() || !this.plan.hasValue()) return null;
+    const options = this.models.value();
+    const draft = onboardingPlan(options, this.plan.value(), this.answers.snapshot());
+    const works = draft.evaluate === 'api' ? canEvaluate(options, draft) : null;
+    return { options, draft, works };
+  });
+  /** The name of the provider that gets the CV once Onboarding ends. */
+  protected readonly cvTo = computed(() => {
+    const planned = this.planned();
+    if (!planned || !this.answers.cvFile()) return null;
+    const answers = this.answers.snapshot();
+    return cvRecipient(planned.options, this.plan.value()!, answers)?.name ?? null;
+  });
+  private readonly loading = computed(
+    () => this.models.isLoading() || this.plan.isLoading() || this.sources.isLoading(),
+  );
+  /** The provider the page names above the finish button; the CV is sent for review to no other. */
+  readonly cvShown = computed(() => (this.loading() ? null : this.cvTo()));
   /** Read for the names of the chosen sites; none chosen, nothing to name. */
   protected readonly sources = httpResource<SourceConfig[]>(
     () => (this.answers.sites().length ? '/api/sources' : undefined),
@@ -235,16 +265,22 @@ export class SummaryStep {
     const p = this.w().phrases;
     return STAGES.map((key) => ({
       key,
-      phrase: key === 'evaluate' ? (this.builtin() ? p.evaluateApp : p.evaluateAgent) : p[key],
+      phrase: key === 'evaluate' ? this.evaluatePhrase() : p[key],
     }));
   });
+
+  private evaluatePhrase(): string {
+    const p = this.w().phrases;
+    const worker = this.workers()?.evaluate;
+    if (!worker) return '';
+    return worker === 'api' ? p.evaluateApp : p.evaluateAgent;
+  }
 
   protected readonly lacks = computed(() => {
     const w = this.w();
     const lacks: { text: string; fix: string; page: number }[] = [];
     if (!this.answers.sites().length) lacks.push({ text: w.lackSites, fix: w.fixSites, page: 7 });
-    if (this.builtin() && this.key.hasValue() && !this.hasKey())
-      lacks.push({ text: w.lackKey, fix: w.fixKey, page: 8 });
+    if (this.planned()?.works === false) lacks.push({ text: w.lackKey, fix: w.fixKey, page: 8 });
     return lacks;
   });
 
@@ -305,10 +341,31 @@ export class SummaryStep {
     const w = this.w();
     const r = w.rows;
     const a = this.answers;
-    const rows = [{ name: r.who, value: this.builtin() ? w.whoApp : w.whoAgent, page: 8 }];
-    if (this.builtin() && this.hasKey()) rows.push({ name: r.key, value: w.yes, page: 8 });
+    const rows = this.workerRows();
+    const planned = this.planned();
+    if (planned?.works) {
+      const tier = usedTier(planned.draft);
+      const models = tier ? this.t().settings.ai.tiers[tier] : w.ownModels;
+      rows.push({ name: r.key, value: w.yes, page: 8 });
+      rows.push({ name: r.models, value: models, page: 8 });
+    }
     const cv = a.cv() === 'file' && !!a.cvFile();
     rows.push({ name: r.cv, value: cv ? w.chosen : w.no, page: 9 });
+    return rows;
+  }
+
+  /** Who evaluates, and who prepares when that is someone else. */
+  private workerRows(): SummaryRow[] {
+    const workers = this.workers();
+    if (!workers) return [];
+    const w = this.w();
+    const row = (name: string, worker: string) => ({
+      name,
+      value: worker === 'api' ? w.whoApp : w.whoAgent,
+      page: 8,
+    });
+    const rows = [row(w.rows.who, workers.evaluate)];
+    if (workers.prepare !== workers.evaluate) rows.push(row(w.rows.prepare, workers.prepare));
     return rows;
   }
 
@@ -326,6 +383,11 @@ export class SummaryStep {
     if (!items.length) return this.w().empty;
     const shown = items.slice(0, LISTED).join(SEPARATOR);
     return items.length > LISTED ? `${shown} ${this.w().andMore(items.length - LISTED)}` : shown;
+  }
+
+  protected reloadAi(): void {
+    this.models.reload();
+    this.plan.reload();
   }
 
   protected go(page: number, event: Event): void {

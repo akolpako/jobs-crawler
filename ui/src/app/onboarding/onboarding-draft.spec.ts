@@ -57,10 +57,13 @@ describe('The draft of Onboarding', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
-  it.each([
-    ['no choice', null],
-    ['an unknown one', 'cloud'],
-  ])('reads the agent from a draft whose mode is %s', (_, mode) => {
+  it.each<[string, Record<string, unknown>, string | null]>([
+    ['no choice', {}, null],
+    ['an unknown one', { chosenMode: 'cloud' }, null],
+    ['the agent page 8 opened with before', { mode: 'agent' }, null],
+    ['the built-in evaluation chosen before', { mode: 'builtin' }, 'builtin'],
+    ['the agent chosen', { chosenMode: 'agent' }, 'agent'],
+  ])('reads the choice of page 8 from a draft with %s', (_, stored, chosen) => {
     localStorage.setItem(
       DRAFT_KEY,
       JSON.stringify({
@@ -80,12 +83,12 @@ describe('The draft of Onboarding', () => {
           rules: null,
           points: null,
           notes: null,
-          mode,
+          ...stored,
         },
       }),
     );
 
-    expect(readDraft(localStorage)?.answers?.mode).toBe('agent');
+    expect(readDraft(localStorage)?.answers?.chosenMode).toBe(chosen);
   });
 
   it('counts the farthest page seen from the page open at least', () => {

@@ -153,6 +153,7 @@ export class OnboardingPage {
   });
   protected readonly last = computed(() => this.page() === PAGES);
 
+  private readonly summary = viewChild(SummaryStep);
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
   private readonly pageView = viewChild<ElementRef<HTMLElement>>('pageView');
 
@@ -243,11 +244,12 @@ export class OnboardingPage {
     if (this.saving()) return;
     this.saving.set(true);
     this.refusal.set(null);
+    const cvShown = this.summary()?.cvShown() ?? null;
     const peeked = this.motion
       ? new Promise<void>((resolve) => (this.spiderDone = resolve))
       : Promise.resolve();
     if (this.motion) this.peek.set(true);
-    const refusal = await this.writer.write();
+    const refusal = await this.writer.write(cvShown);
     if (refusal) {
       this.peek.set(false);
       this.spiderDone = null;

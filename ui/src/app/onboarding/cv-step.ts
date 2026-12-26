@@ -1,7 +1,10 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
 import { fileSize } from '../shared/file-size';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { CvChoice, OnboardingAnswers } from './onboarding-answers';
+import { adviceOn, adviceProvider, stagesOf } from './onboarding-ai';
 import { StepIcon } from './step-icon';
 import { StepMore } from './step-more';
 
@@ -23,7 +26,7 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
  */
 @Component({
   selector: 'app-cv-step',
-  imports: [StepIcon, StepMore],
+  imports: [LoadProblem, StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="9" />
@@ -81,19 +84,24 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
           <p class="err" role="alert">{{ why }}</p>
         }
         @if (answers.cvFile()) {
-          @if (answers.mode() === 'builtin') {
+          @if (prepare() === 'api') {
             <label class="switch">
               <input
                 type="checkbox"
                 role="switch"
-                [checked]="answers.cvAdvice() ?? true"
+                [checked]="advised()"
                 (change)="advice($event)"
               />
               {{ w().advice }}
             </label>
-            <p class="note">{{ w().adviceWhat }}</p>
-          } @else {
+            @if (recipient(); as provider) {
+              <p class="note">{{ w().adviceWhat(provider) }}</p>
+            }
+          } @else if (prepare() === 'agent') {
             <p class="note">{{ w().agentLine }}</p>
+          }
+          @if (prepare() !== 'agent' && (models.error() || plan.error())) {
+            <app-load-problem [text]="t().onboarding.finish.aiFailed" (retried)="reloadAi()" />
           }
         }
       }
@@ -174,6 +182,31 @@ export class CvStep {
     { value: 'file', name: this.w().upload, what: '' },
     { value: 'none', name: this.w().none, what: this.w().noneWhat },
   ]);
+
+  private readonly api = inject(JobsApi);
+  protected readonly plan = this.api.modelPlan(() => this.answers.chosenMode() !== 'agent');
+  /** Who will do Prepare; `null` until the stored plan says. */
+  protected readonly prepare = computed(() => {
+    const stored = this.plan.hasValue() ? this.plan.value() : null;
+    return stagesOf(this.answers.chosenMode(), stored)?.prepare ?? null;
+  });
+  protected readonly models = this.api.modelOptions(() => this.prepare() === 'api');
+  protected readonly advised = computed(() =>
+    this.plan.hasValue()
+      ? adviceOn(this.plan.value(), this.answers.snapshot())
+      : (this.answers.cvAdvice() ?? true),
+  );
+  /** The name of the provider the CV would go to with the advice on. */
+  protected readonly recipient = computed(() => {
+    if (!this.models.hasValue() || !this.plan.hasValue()) return null;
+    const answers = this.answers.snapshot();
+    return adviceProvider(this.models.value(), this.plan.value(), answers)?.name ?? null;
+  });
+
+  protected reloadAi(): void {
+    this.models.reload();
+    this.plan.reload();
+  }
 
   protected size(file: File): string {
     return fileSize(this.t().cv, this.i18n.formats(), file.size);

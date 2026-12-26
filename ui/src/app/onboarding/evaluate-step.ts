@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { httpResource } from '@angular/common/http';
-import { ModelChoices, ModelKey, ModelSettings } from '../api/model';
-import { usd } from '../api/money';
+import { JobsApi } from '../api/jobs-api';
+import { ProviderOption } from '../api/model';
 import { I18n } from '../i18n/i18n';
-import { AiKeyCard } from '../settings/ai/ai-key-card';
-import { TIERS, tierView } from '../settings/ai/model-choice';
+import { toDraft, usersOf } from '../settings/ai/plan-draft';
+import { ProviderDialog } from '../settings/ai/provider-dialog';
+import { ProviderList } from '../settings/ai/provider-list';
+import { connectCommand } from '../settings/ai/skill-dialog';
+import { money, sentTo } from '../settings/ai/task-models';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { EvaluationMode, OnboardingAnswers, Tier } from './onboarding-answers';
+import { markedTier, offeredProvider, onboardingPlan, stagesOf, tierPrice } from './onboarding-ai';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
 import { StepMore } from './step-more';
@@ -17,15 +20,24 @@ export const SKILL_URL = 'https://github.com/akolpako/jobs-crawler#the-jobs-skil
 
 const MODES: readonly EvaluationMode[] = ['agent', 'builtin'];
 const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
+const TIERS: readonly Tier[] = ['economy', 'balanced', 'quality'];
 
 /**
  * Page 8: who evaluates. The agent shows a console that plays `/jobs evaluate` and `/jobs prepare` once, and the MCP
- * connection; the built-in evaluation the stages of the app, the key form of Settings → AI and the tiers.
- * The key is saved at once and never goes into the draft.
+ * connection; the built-in evaluation the stages of the app, the provider with its key dialog of Settings → AI and
+ * the presets. The key is saved at once and never goes into the draft.
  */
 @Component({
   selector: 'app-evaluate-step',
-  imports: [AgentConsole, AiKeyCard, LoadProblem, StagePicture, StepIcon, StepMore],
+  imports: [
+    AgentConsole,
+    LoadProblem,
+    ProviderDialog,
+    ProviderList,
+    StagePicture,
+    StepIcon,
+    StepMore,
+  ],
   template: `
     <header class="head">
       <app-step-icon [page]="8" />
@@ -36,20 +48,23 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
     <div class="body split">
       <div class="mode" role="radiogroup" [attr.aria-label]="w().who">
         @for (mode of modes; track mode) {
-          <label [class.on]="answers.mode() === mode">
+          <label [class.on]="shown() === mode">
             <input
               class="sr"
               type="radio"
               name="ob-mode"
               [value]="mode"
-              [checked]="answers.mode() === mode"
-              (change)="answers.change(answers.mode, mode)"
+              [checked]="shown() === mode"
+              (change)="answers.change(answers.chosenMode, mode)"
             />
             {{ w()[mode] }}
           </label>
         }
       </div>
-      @switch (answers.mode()) {
+      @if (!shown() && plan.error()) {
+        <app-load-problem [text]="t().onboarding.finish.aiFailed" (retried)="plan.reload()" />
+      }
+      @switch (shown()) {
         @case ('agent') {
           <p class="what">{{ w().agentWhat }}</p>
           <section class="part aside" aria-labelledby="h-ex">
@@ -61,15 +76,15 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
           </section>
           <section class="part" aria-labelledby="h-set">
             <h2 id="h-set">{{ w().connection }}</h2>
-            <p class="small">{{ w().mcpWhere }}</p>
-            <pre>{{ mcpJson }}</pre>
+            <p class="small">{{ t().settings.aiPlan.connect.server }}</p>
+            <pre>{{ connect }}</pre>
             <button type="button" class="btn" (click)="copy()">
               {{ copied() ? w().copied : w().copy }}
             </button>
           </section>
         }
         @case ('builtin') {
-          <p class="what">{{ w().builtinWhat }}</p>
+          <p class="what">{{ w().builtinWhat(name()) }}</p>
           <section class="part aside" aria-labelledby="h-ex">
             <h2 id="h-ex">{{ w().inApp }}</h2>
             <ol class="stages" aria-hidden="true">
@@ -93,20 +108,25 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
               }
             </ol>
           </section>
-          @if (read()) {
-            @if (key.hasValue()) {
-              <app-ai-key-card [key]="key.value()" [models]="0" (changed)="key.set($event)" />
-            } @else if (key.error()) {
-              <app-load-problem [text]="t().problem.unreachable" (retried)="key.reload()" />
+          @if (options.hasValue() && plan.hasValue()) {
+            @if (listed(); as listed) {
+              <app-provider-list
+                [options]="listed"
+                [draft]="proposed()"
+                [skill]="false"
+                [lastUsed]="null"
+                (opened)="dialog.set(true)"
+              />
             }
+            <p class="note" role="status">{{ saved() }}</p>
             <p class="note">
               <button type="button" class="linkish" (click)="later.emit()">{{ w().later }}</button>
             </p>
             <section class="part" aria-labelledby="h-tier">
-              <h2 id="h-tier">{{ w().models }} · {{ t().settings.ai.perHundred }}</h2>
-              @if (modelsFailed()) {
-                <app-load-problem [text]="w().modelsFailed" (retried)="reloadModels()" />
-              }
+              <h2 id="h-tier">
+                {{ w().models }} ·
+                {{ t().settings.aiPlan.total(options.value().estimate.vacancies) }}
+              </h2>
               <div class="tiers" role="radiogroup" aria-labelledby="h-tier">
                 @for (row of tiers(); track row.tier) {
                   <label [class.on]="row.chosen">
@@ -127,8 +147,26 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
                   </label>
                 }
               </div>
-              <p class="note">{{ w().sent }}</p>
+              @if (tierNeedsKey()) {
+                <p class="note">{{ w().tierNeedsKey }}</p>
+              }
+              <!-- With a key the provider's row says it itself. -->
+              @if (provider()?.hint === null) {
+                <p class="note">{{ sent() }}</p>
+              }
             </section>
+            @if (dialog() && provider(); as provider) {
+              <app-provider-dialog
+                [provider]="provider"
+                [users]="users()"
+                (closed)="dialog.set(false)"
+                (stored)="keyStored($event)"
+                (checked)="reload()"
+                (deleted)="keyDeleted()"
+              />
+            }
+          } @else if (options.error() || plan.error()) {
+            <app-load-problem [text]="w().modelsFailed" (retried)="reload()" />
           }
         }
       }
@@ -329,7 +367,7 @@ export class EvaluateStep {
   protected readonly modes = MODES;
   protected readonly appStages = APP_STAGES;
   protected readonly skillUrl = SKILL_URL;
-  protected readonly mcpJson = `{"mcpServers": {"jobs": {"type": "http",\n  "url": "${globalThis.location?.origin ?? ''}/mcp"}}}`;
+  protected readonly connect = connectCommand(globalThis.location?.origin);
   protected readonly copied = signal(false);
 
   /** No motion: the console stands on its last frame. */
@@ -338,52 +376,86 @@ export class EvaluateStep {
   /** "Ввести ключ позже": the next page. */
   readonly later = output();
 
-  /** The AI settings are read only once the built-in evaluation is chosen. */
-  private readonly builtin = computed(() => this.answers.mode() === 'builtin');
-  protected readonly key = httpResource<ModelKey>(() =>
-    this.builtin() ? '/api/model/key' : undefined,
-  );
-  private readonly settings = httpResource<ModelSettings>(() =>
-    this.builtin() ? '/api/model/settings' : undefined,
-  );
-  private readonly choices = httpResource<ModelChoices>(() =>
-    this.builtin() ? '/api/model/choices' : undefined,
-  );
+  private readonly api = inject(JobsApi);
+  /** Read unless the agent is chosen: an untouched choice shows what is stored. */
+  /** A signal of its own: a resource reads again whenever what its function reads changes. */
+  private readonly planWanted = computed(() => this.answers.chosenMode() !== 'agent');
+  protected readonly plan = this.api.modelPlan(() => this.planWanted());
+  /** Who evaluates as the page shows it; `null` until the stored plan says. */
+  protected readonly shown = computed<EvaluationMode | null>(() => {
+    const stored = this.plan.hasValue() ? this.plan.value() : null;
+    const stages = stagesOf(this.answers.chosenMode(), stored);
+    if (!stages) return null;
+    return stages.evaluate === 'agent' ? 'agent' : 'builtin';
+  });
+  protected readonly options = this.api.modelOptions(() => this.shown() === 'builtin');
 
-  /** The key, the settings and the choices are read: the block below the example shows at once, in its place. */
-  protected readonly read = computed(
-    () => !this.key.isLoading() && !this.settings.isLoading() && !this.choices.isLoading(),
-  );
+  protected readonly dialog = signal(false);
+  /** What storing or deleting the key has answered. */
+  protected readonly saved = signal('');
 
-  /** The tier chosen here, or the one the server keeps. */
-  private readonly tier = computed<Tier>(
-    () => this.answers.tier() ?? this.storedSettings()?.tier ?? 'balanced',
+  protected readonly provider = computed(() =>
+    this.options.hasValue() ? offeredProvider(this.options.value()) : undefined,
   );
-  /** A failed read keeps the tier names without prices and offers to read again. */
-  protected readonly modelsFailed = computed(
-    () => !!this.settings.error() || !!this.choices.error(),
+  protected readonly name = computed(() => this.provider()?.name ?? '');
+  /** The options with the one provider Onboarding offers. */
+  protected readonly listed = computed(() => {
+    const provider = this.provider();
+    if (!provider || !this.options.hasValue()) return null;
+    return { ...this.options.value(), providers: [provider] };
+  });
+  /** The plan as it would be stored with a key: what it sends and to whom. */
+  protected readonly proposed = computed(() =>
+    onboardingPlan(this.options.value()!, this.plan.value()!, this.answers.snapshot(), true),
   );
-  private readonly storedSettings = computed(() =>
-    this.settings.hasValue() ? this.settings.value() : undefined,
+  protected readonly users = computed(() => {
+    const provider = this.provider();
+    return provider ? usersOf(provider.provider, toDraft(this.plan.value()!)) : [];
+  });
+  protected readonly sent = computed(() => {
+    const provider = this.provider();
+    if (!provider) return '';
+    const words = this.t().settings.aiPlan;
+    const sent = sentTo(this.options.value()!, this.proposed(), provider.provider);
+    return this.w().sent(provider.name, sent.map((kind) => words.sent[kind]).join(', '));
+  });
+  /** A preset is stored only with a key, so without one the choice is not kept. */
+  protected readonly tierNeedsKey = computed(
+    () =>
+      this.provider()?.state === 'missing' &&
+      this.answers.tier() !== null &&
+      this.answers.tier() !== 'balanced',
   );
   protected readonly tiers = computed(() => {
-    const choices = this.choices.hasValue() ? this.choices.value() : undefined;
-    const settings = this.storedSettings();
+    const options = this.options.value()!;
+    const plan = this.plan.value()!;
+    const marked = markedTier(plan, this.answers.tier());
     return TIERS.map((tier) => {
-      const choice = choices?.tiers.find((c) => c.tier === tier);
-      const view = choices && choice && settings ? tierView(choices, choice, settings) : null;
-      const estimate = view?.estimate ?? null;
-      return {
-        tier,
-        chosen: this.tier() === tier,
-        price: estimate === null ? '' : usd(estimate),
-      };
+      const price = tierPrice(options, plan, tier);
+      return { tier, chosen: marked === tier, price: price === null ? '' : money(price) };
     });
   });
 
-  protected reloadModels(): void {
-    if (this.settings.error()) this.settings.reload();
-    if (this.choices.error()) this.choices.reload();
+  protected reload(): void {
+    this.options.reload();
+    this.plan.reload();
+  }
+
+  protected keyStored(provider: ProviderOption): void {
+    this.dialog.set(false);
+    const words = this.t().settings.aiPlan.dialog;
+    this.saved.set(
+      provider.state === 'accepted'
+        ? words.saved(provider.name, provider.models.length)
+        : words.savedUnchecked(provider.name),
+    );
+    this.reload();
+  }
+
+  protected keyDeleted(): void {
+    this.dialog.set(false);
+    this.saved.set(this.t().settings.aiPlan.dialog.deleted(this.name()));
+    this.reload();
   }
 
   protected pickTier(tier: Tier): void {
@@ -394,15 +466,10 @@ export class EvaluateStep {
     const clipboard = globalThis.navigator?.clipboard;
     if (!clipboard) return;
     try {
-      await clipboard.writeText(this.mcpJson.replace('\n  ', ' '));
+      await clipboard.writeText(this.connect);
       this.copied.set(true);
     } catch {
       this.copied.set(false);
     }
   }
-}
-
-/** Whether the key the server keeps passed its last check. */
-export function keyWorks(key: ModelKey | undefined): boolean {
-  return !!key?.set && key.checkOutcome === 'accepted';
 }

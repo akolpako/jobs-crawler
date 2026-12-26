@@ -87,7 +87,7 @@ final class RunProviders {
         }
         try {
             return new Answer.Listed(ModelLists.of(
-                    provider, models.keyModels().refreshModels(provider, opened), model.searchesWeb(provider)));
+                    provider, models.checks().refreshModels(provider, opened), model.searchesWeb(provider)));
         } catch (ProviderException e) {
             return new Answer.Failed(e);
         }

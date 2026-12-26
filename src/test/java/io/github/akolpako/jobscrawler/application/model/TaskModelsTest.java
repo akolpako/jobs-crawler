@@ -23,10 +23,8 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
-import io.github.akolpako.jobscrawler.domain.model.TierChoice;
 import java.util.List;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -88,6 +86,14 @@ class TaskModelsTest {
         void resolve_providerNotAsked_countsEveryModelAsOffered() {
             assertThat(resolve(AiTask.COMPANY_BRIEFS, BALANCED, ModelLists.NOT_ASKED))
                     .isEqualTo(new TaskModel.Ready(AiTask.COMPANY_BRIEFS, anthropic(SONNET), Effort.HIGH, null));
+        }
+
+        @Test
+        void preset_tableWithoutTiers_choosesNothing() {
+            TaskModels withoutTiers = over(ModelTableFixture.create().withoutTiers());
+
+            assertThat(withoutTiers.preset(AiTask.RATING, ModelTier.BALANCED, offered(HAIKU, SONNET)))
+                    .isNull();
         }
 
         @Test
@@ -225,46 +231,6 @@ class TaskModelsTest {
         @Test
         void known_modelOutsideTheTable_isEmpty() {
             assertThat(models.known(anthropic(NEW_SONNET))).isEmpty();
-        }
-    }
-
-    @Nested
-    class TierOfTheSettings {
-
-        @Test
-        void tier_firstMissing_takesNextAsFallback() {
-            assertThat(tier(ModelTier.BALANCED, offered(HAIKU_OLD, OPUS)))
-                    .isEqualTo(new TierChoice(
-                            ModelTier.BALANCED, new RoleChoice(HAIKU_OLD, HAIKU), new RoleChoice(OPUS, SONNET)));
-        }
-
-        @Test
-        void tier_onlyOneRoleOffered_leavesOtherEmpty() {
-            assertThat(tier(ModelTier.BALANCED, offered(HAIKU)))
-                    .isEqualTo(new TierChoice(ModelTier.BALANCED, new RoleChoice(HAIKU, HAIKU), null));
-        }
-
-        @Test
-        void tier_onlyModelOutsideTable_choosesNothing() {
-            assertThat(tier(ModelTier.QUALITY, offered(NEW_SONNET)))
-                    .isEqualTo(new TierChoice(ModelTier.QUALITY, null, null));
-        }
-
-        @Test
-        void tier_noneOffered_isIncomplete() {
-            assertThat(tier(ModelTier.ECONOMY, offered()).complete()).isFalse();
-        }
-
-        @Test
-        void tier_tableWithoutTiers_choosesNothing() {
-            TaskModels withoutTiers = over(ModelTableFixture.create().withoutTiers());
-
-            assertThat(withoutTiers.tier(ModelTier.BALANCED, offered(HAIKU, SONNET)))
-                    .isEqualTo(new TierChoice(ModelTier.BALANCED, null, null));
-        }
-
-        private TierChoice tier(ModelTier tier, ModelLists lists) {
-            return models.tier(tier, lists);
         }
     }
 

@@ -29,7 +29,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ProviderCheckService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
@@ -164,10 +164,10 @@ abstract class CollectHarness {
     }
 
     private CardScreeningParts cardParts() {
-        ModelKeyService keyModels =
-                new ModelKeyService(keys, modelSettings, catalog, new UnknownModelsLine(tablesInUse), clock);
+        ProviderCheckService checks =
+                new ProviderCheckService(keys, modelSettings, catalog, new UnknownModelsLine(tablesInUse), clock);
         return new CardScreeningParts(
-                new ModelAccess(modelSettings, keys, tablesInUse, keyModels),
+                new ModelAccess(modelSettings, keys, tablesInUse, checks),
                 modelInUse,
                 new EvaluationGuides(),
                 new CityPlacesService(placesInUse));

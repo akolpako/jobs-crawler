@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-class ModelKeyServiceTest {
+class ProviderCheckServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
     private static final ApiKey NEW_KEY = new ApiKey("sk-test-1111111111111111WxYz");
@@ -52,47 +52,33 @@ class ModelKeyServiceTest {
     private final FakeProviderAccessRepository keys = new FakeProviderAccessRepository();
     private final FakeModelCatalog catalog = new FakeModelCatalog();
     private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
-    private final ModelKeyService service = serviceOf(keys, catalog);
+    private final ProviderCheckService service = serviceOf(keys, catalog);
 
     @Test
-    void key_none_isEmpty() {
-        assertThat(service.key()).isEmpty();
-    }
-
-    @Test
-    void saveKey_noPlanYet_keepsTheOneTheServerWorkedWith() {
-        service.saveKey(NEW_KEY);
+    void save_noPlanYet_keepsTheFirstPlanGiven() {
+        save(service, NEW_KEY);
 
         assertThat(settings.find())
                 .contains(AiSettings.preset(ModelTier.BALANCED).withVersion(0L));
     }
 
     @Test
-    void saveKey_planSaved_leavesIt() {
+    void save_planSaved_leavesIt() {
         AiSettings plan = settings.save(AiSettingsFixture.differentPerTask().build());
 
-        service.saveKey(NEW_KEY);
+        save(service, NEW_KEY);
 
         assertThat(settings.find()).contains(plan);
     }
 
-    @Test
-    void deleteKey_stored_leavesNone() {
-        keys.save(ModelKeyFixture.create().build());
-
-        service.deleteKey();
-
-        assertThat(service.key()).isEmpty();
-    }
-
     @Nested
-    class SaveKey {
+    class Save {
 
         @Test
         void accepted_storesKeyWithOutcomeAndModelsInOneWrite() {
             catalog.offers(List.of(OfferedModelFixture.create().build(), SONNET.build()));
 
-            service.saveKey(NEW_KEY);
+            save(service, NEW_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -106,7 +92,7 @@ class ModelKeyServiceTest {
 
         @Test
         void accepted_summarisesItWithoutKey() {
-            KeySummary saved = service.saveKey(NEW_KEY);
+            KeySummary saved = save(service, NEW_KEY);
 
             assertThat(saved)
                     .isEqualTo(new KeySummary(
@@ -115,7 +101,7 @@ class ModelKeyServiceTest {
 
         @Test
         void accepted_asksQuicklyWithNewKey() {
-            service.saveKey(NEW_KEY);
+            save(service, NEW_KEY);
 
             assertThat(catalog.askedQuickly()).containsExactly(NEW_ACCESS);
             assertThat(catalog.asked()).isEmpty();
@@ -125,7 +111,7 @@ class ModelKeyServiceTest {
         void rejectedWithoutEarlierKey_isRefusedAndStoresNothing() {
             catalog.failsWith(ProviderFailure.KEY_REJECTED);
 
-            assertThatThrownBy(() -> service.saveKey(NEW_KEY))
+            assertThatThrownBy(() -> save(service, NEW_KEY))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("Anthropic did not accept the key: check it or create a new one");
 
@@ -137,7 +123,7 @@ class ModelKeyServiceTest {
             keys.save(acceptedEarlier());
             catalog.failsWith(ProviderFailure.KEY_REJECTED);
 
-            assertThatThrownBy(() -> service.saveKey(NEW_KEY)).isInstanceOf(InvalidValueException.class);
+            assertThatThrownBy(() -> save(service, NEW_KEY)).isInstanceOf(InvalidValueException.class);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -152,7 +138,7 @@ class ModelKeyServiceTest {
         void unreachableWithoutEarlierKey_storesKeyUnchecked(ProviderFailure failure) {
             catalog.failsWith(failure);
 
-            service.saveKey(NEW_KEY);
+            save(service, NEW_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -168,7 +154,7 @@ class ModelKeyServiceTest {
             keys.save(acceptedEarlier());
             catalog.failsWith(ProviderFailure.UNAVAILABLE);
 
-            service.saveKey(NEW_KEY);
+            save(service, NEW_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -182,18 +168,18 @@ class ModelKeyServiceTest {
         @Test
         void keyDeletedWhileAsking_storesNewKey() {
             keys.save(acceptedEarlier());
-            ModelKeyService racing = serviceOf(keys, new KeyDeletedWhileAsked(catalog, keys));
+            ProviderCheckService racing = serviceOf(keys, new KeyDeletedWhileAsked(catalog, keys));
 
-            racing.saveKey(NEW_KEY);
+            save(racing, NEW_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC)).map(ModelKey::access).contains(NEW_ACCESS);
         }
 
         @Test
         void anotherKeySavedWhileAsking_isReplacedByLaterWrite() {
-            ModelKeyService racing = serviceOf(keys, new KeySavedWhileAsked(catalog, keys));
+            ProviderCheckService racing = serviceOf(keys, new KeySavedWhileAsked(catalog, keys));
 
-            racing.saveKey(NEW_KEY);
+            save(racing, NEW_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -208,9 +194,9 @@ class ModelKeyServiceTest {
         @Test
         void anotherWriteBetweenReadAndSave_isRetried() {
             keys.save(ModelKeyFixture.create().build());
-            ModelKeyService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
+            ProviderCheckService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
 
-            racing.saveKey(LATER_KEY);
+            save(racing, LATER_KEY);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -224,14 +210,14 @@ class ModelKeyServiceTest {
     }
 
     @Nested
-    class CheckKey {
+    class Check {
 
         @Test
         void accepted_recordsOutcomeAndAllModels() {
             keys.save(ModelKeyFixture.create().build());
             catalog.offers(List.of(OfferedModelFixture.create().build(), SONNET.build()));
 
-            service.checkKey();
+            service.check(ProviderKind.ANTHROPIC);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -245,7 +231,7 @@ class ModelKeyServiceTest {
         void accepted_answersWithOutcome() {
             keys.save(ModelKeyFixture.create().build());
 
-            KeySummary checked = service.checkKey();
+            KeySummary checked = service.check(ProviderKind.ANTHROPIC);
 
             assertThat(checked.check()).isEqualTo(new KeyCheck(NOW, KeyCheckOutcome.ACCEPTED));
         }
@@ -254,7 +240,7 @@ class ModelKeyServiceTest {
         void accepted_asksWithStoredKey() {
             keys.save(ModelKeyFixture.create().build());
 
-            service.checkKey();
+            service.check(ProviderKind.ANTHROPIC);
 
             assertThat(catalog.asked()).containsExactly(ProviderAccess.of(new ApiKey(ModelKeyFixture.KEY)));
         }
@@ -264,7 +250,7 @@ class ModelKeyServiceTest {
             keys.save(acceptedEarlier());
             catalog.failsWith(ProviderFailure.KEY_REJECTED);
 
-            assertThatThrownBy(service::checkKey).isInstanceOf(InvalidValueException.class);
+            assertThatThrownBy(() -> service.check(ProviderKind.ANTHROPIC)).isInstanceOf(InvalidValueException.class);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC))
                     .contains(ModelKeyFixture.create()
@@ -278,7 +264,7 @@ class ModelKeyServiceTest {
             keys.save(ModelKeyFixture.create().build());
             catalog.failsWith(ProviderFailure.KEY_REJECTED);
 
-            assertThatThrownBy(service::checkKey)
+            assertThatThrownBy(() -> service.check(ProviderKind.ANTHROPIC))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("Anthropic did not accept the key: check it or create a new one");
         }
@@ -289,7 +275,7 @@ class ModelKeyServiceTest {
             keys.save(acceptedEarlier());
             catalog.failsWith(failure);
 
-            assertThatThrownBy(service::checkKey)
+            assertThatThrownBy(() -> service.check(ProviderKind.ANTHROPIC))
                     .isInstanceOf(ProviderUnreachableException.class)
                     .hasMessage("Anthropic cannot be reached now: try again later");
 
@@ -303,7 +289,7 @@ class ModelKeyServiceTest {
 
         @Test
         void noKey_isRefusedWithoutAskingProvider() {
-            assertThatThrownBy(service::checkKey)
+            assertThatThrownBy(() -> service.check(ProviderKind.ANTHROPIC))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("Anthropic has no key: save one first");
 
@@ -313,16 +299,20 @@ class ModelKeyServiceTest {
         @Test
         void keyReplacedWhileAsking_leavesNewKeyUnchecked() {
             keys.save(ModelKeyFixture.create().build());
-            ModelKeyService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
+            ProviderCheckService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
 
-            racing.checkKey();
+            racing.check(ProviderKind.ANTHROPIC);
 
             assertThat(keys.find(ProviderKind.ANTHROPIC).orElseThrow().check()).isNull();
         }
     }
 
-    private ModelKeyService serviceOf(ProviderAccessRepository keys, ModelCatalog catalog) {
-        return new ModelKeyService(
+    private static KeySummary save(ProviderCheckService target, ApiKey key) {
+        return target.save(ProviderKind.ANTHROPIC, ProviderAccess.of(key), AiSettings.UNSAVED);
+    }
+
+    private ProviderCheckService serviceOf(ProviderAccessRepository keys, ModelCatalog catalog) {
+        return new ProviderCheckService(
                 keys,
                 settings,
                 catalog,

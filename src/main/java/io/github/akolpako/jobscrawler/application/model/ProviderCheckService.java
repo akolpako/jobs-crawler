@@ -1,7 +1,6 @@
 package io.github.akolpako.jobscrawler.application.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
-import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
@@ -11,7 +10,6 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
-import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
@@ -24,19 +22,17 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Keeps the keys of the providers; the calls without a provider are about the one the AI settings name. A new key is
- * written once, after the provider answered about it and together with that answer; no write waits on the provider, and
- * of two writes the later one wins.
+ * Stores the key of a provider and asks the provider about it. A new key is written once, after the provider answered
+ * about it and together with that answer; no write waits on the provider, and of two writes the later one wins.
  */
-public class ModelKeyService implements ManageModelKeyUseCase {
+public class ProviderCheckService {
 
-    private static final Logger log = LoggerFactory.getLogger(ModelKeyService.class);
+    private static final Logger log = LoggerFactory.getLogger(ProviderCheckService.class);
 
     private final ProviderAccessRepository keys;
     private final ModelSettingsRepository settings;
@@ -44,7 +40,7 @@ public class ModelKeyService implements ManageModelKeyUseCase {
     private final UnknownModelsLine unknownModels;
     private final Clock clock;
 
-    public ModelKeyService(
+    public ProviderCheckService(
             ProviderAccessRepository keys,
             ModelSettingsRepository settings,
             ModelCatalog catalog,
@@ -57,23 +53,8 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         this.clock = clock;
     }
 
-    @Override
-    public ProviderKind provider() {
-        return settings.find().orElse(AiSettings.UNSAVED).provider();
-    }
-
-    @Override
-    public Optional<KeySummary> key() {
-        return keys.find(provider()).map(KeySummary::of);
-    }
-
-    @Override
-    public KeySummary saveKey(ApiKey key) {
-        return save(provider(), ProviderAccess.of(key), AiSettings.UNSAVED);
-    }
-
     /**
-     * Stores the access unless the provider refuses it, as {@link #saveKey} does.
+     * Stores the access unless the provider refuses it.
      *
      * @param firstPlan stored with the key while no plan is saved; from then on it is the plan of the user
      * @throws InvalidValueException when the provider refused the key; what was stored before stays
@@ -122,13 +103,8 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         return new InvalidValueException(ModelRefusal.KEY_REJECTED.with(provider.display()), cause);
     }
 
-    @Override
-    public KeySummary checkKey() {
-        return check(provider());
-    }
-
     /**
-     * Asks the provider about its stored key, as {@link #checkKey} does.
+     * Asks the provider about its stored key.
      *
      * @throws InvalidValueException when there is no key or the provider refused it
      * @throws ProviderUnreachableException when the provider could not be asked
@@ -192,11 +168,6 @@ public class ModelKeyService implements ManageModelKeyUseCase {
         OptimisticRetry.run(() -> keys.find(provider)
                 .filter(stored -> stored.access().equals(access))
                 .ifPresent(stored -> keys.save(stored.checked(check, models))));
-    }
-
-    @Override
-    public void deleteKey() {
-        keys.delete(provider());
     }
 
     private record Answer(KeyCheckOutcome outcome, List<OfferedModel> models) {}

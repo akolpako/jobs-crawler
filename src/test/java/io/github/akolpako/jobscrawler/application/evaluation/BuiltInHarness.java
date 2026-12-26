@@ -27,7 +27,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ProviderCheckService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.CityPlacesService;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
@@ -137,10 +137,10 @@ abstract class BuiltInHarness {
             BuiltInJournal journalOf,
             EvaluationModel modelOf,
             ModelTables tablesOf) {
-        ModelKeyService keyModels =
-                new ModelKeyService(keys, settings, catalog, new UnknownModelsLine(tablesOf), clock);
+        ProviderCheckService checks =
+                new ProviderCheckService(keys, settings, catalog, new UnknownModelsLine(tablesOf), clock);
         return new BuiltInEvaluationService(
-                new ModelAccess(settings, keys, tablesOf, keyModels),
+                new ModelAccess(settings, keys, tablesOf, checks),
                 new BuiltInSteps(
                         new WaitingWork(evaluationOf(vacanciesOf), spellingsOf(vacanciesOf)),
                         modelOf,

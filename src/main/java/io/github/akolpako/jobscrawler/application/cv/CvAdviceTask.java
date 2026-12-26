@@ -78,7 +78,7 @@ final class CvAdviceTask implements Runnable {
         ModelAccess models = wiring.parts().models();
         AiTask task = vacancy == null ? AiTask.CV_REVIEW : AiTask.CV_FIT;
         ProviderKind provider = settings.choice(task).provider().orElseThrow();
-        ModelLists lists = ModelLists.of(provider, models.keyModels().refreshModels(provider, access), true);
+        ModelLists lists = ModelLists.of(provider, models.checks().refreshModels(provider, access), true);
         return switch (models.tasks().resolve(task, settings, lists)) {
             case TaskModel.Blocked blocked -> {
                 wiring.journal().change(runId, run -> run.addError(blocked.detail()));

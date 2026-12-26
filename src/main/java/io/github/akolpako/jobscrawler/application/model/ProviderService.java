@@ -14,17 +14,17 @@ import java.util.List;
 /** Sets up, checks and deletes the providers, and answers each as the options of the plan show it. */
 public class ProviderService implements ManageProvidersUseCase {
 
-    private final ModelKeyService keyModels;
+    private final ProviderCheckService checks;
     private final ModelOptionsService options;
     private final ModelSettingsRepository settings;
     private final ProviderAccessRepository keys;
 
     public ProviderService(
-            ModelKeyService keyModels,
+            ProviderCheckService checks,
             ModelOptionsService options,
             ModelSettingsRepository settings,
             ProviderAccessRepository keys) {
-        this.keyModels = keyModels;
+        this.checks = checks;
         this.options = options;
         this.settings = settings;
         this.keys = keys;
@@ -32,13 +32,13 @@ public class ProviderService implements ManageProvidersUseCase {
 
     @Override
     public ProviderOption save(ProviderKind provider, ProviderAccess access) {
-        keyModels.save(provider, access, UnsavedPlan.of(keys));
+        checks.save(provider, access, UnsavedPlan.of(keys));
         return options.provider(provider);
     }
 
     @Override
     public ProviderOption check(ProviderKind provider) {
-        keyModels.check(provider);
+        checks.check(provider);
         return options.provider(provider);
     }
 

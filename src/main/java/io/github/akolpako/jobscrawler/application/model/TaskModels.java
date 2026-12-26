@@ -14,7 +14,6 @@ import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
-import io.github.akolpako.jobscrawler.domain.model.TierChoice;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -68,11 +67,6 @@ public record TaskModels(ModelTables tables) {
     /** What the server knows of the model; empty for one only the user knows, which has no price. */
     public Optional<KnownModel> known(ModelRef model) {
         return tables.table(model.provider()).flatMap(table -> table.find(model.model()));
-    }
-
-    /** What a client that knows two models shows of a tier: the model of the hard rules and the one of the rating. */
-    public TierChoice tier(ModelTier tier, ModelLists lists) {
-        return new TierChoice(tier, preset(AiTask.HARD_RULES, tier, lists), preset(AiTask.RATING, tier, lists));
     }
 
     /** Whether a run with these limits can count the model against its limit by money; one without a limit needs no price. */

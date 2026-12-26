@@ -16,4 +16,9 @@ public record ReplyTool(String name, String description, JsonNode schema, boolea
         Objects.requireNonNull(description, "description");
         Objects.requireNonNull(schema, "schema");
     }
+
+    /** What a model that ended its turn without the call is told, once. */
+    public String askForCall() {
+        return "Give your answer now by calling the tool " + name + ".";
+    }
 }

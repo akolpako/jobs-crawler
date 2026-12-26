@@ -132,7 +132,7 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
 
     @Override
     public Company saveBrief(String companyId, BriefUpdate update) {
-        Company.Brief written = new Company.Brief(update.text(), clock.today());
+        Company.Brief written = new Company.Brief(update.text(), clock.today(), update.sources());
         return OptimisticRetry.call(() -> {
             Company company = companies.findById(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
             Company.Briefs briefs = switch (update.kind()) {

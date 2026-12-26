@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -14,15 +16,27 @@ import tools.jackson.databind.JsonNode;
  * @param stopReason why the model ended its turn, in the provider's words
  * @param usage      of every call the request took
  * @param raw        the answer as the provider sent it, to hand back to the model when it has to correct it
+ * @param pages      the web pages a search of the request cites or read, of every call it took; empty from a
+ *                   provider whose sources the server does not keep
  */
 public record ProviderReply(
-        @Nullable JsonNode toolInput, String text, String stopReason, TokenUsage usage, String raw) {
+        @Nullable JsonNode toolInput,
+        String text,
+        String stopReason,
+        TokenUsage usage,
+        String raw,
+        List<WebPage> pages) {
 
     public ProviderReply {
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(stopReason, "stopReason");
         Objects.requireNonNull(usage, "usage");
         Objects.requireNonNull(raw, "raw");
+        pages = List.copyOf(pages);
+    }
+
+    public ProviderReply(@Nullable JsonNode toolInput, String text, String stopReason, TokenUsage usage, String raw) {
+        this(toolInput, text, stopReason, usage, raw, List.of());
     }
 
     /**

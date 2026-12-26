@@ -1,0 +1,13 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "gpt-6-luna", "object": "model", "created": 1790000000, "owned_by": "system"},
+    {"id": "text-embedding-3-large", "object": "model", "created": 1700000000, "owned_by": "system"},
+    {"id": "gpt-6.1-terra", "object": "model", "created": 1791000000, "owned_by": "system"},
+    {"id": "gpt-6.1-terra-2026-10-01", "object": "model", "created": 1791000000, "owned_by": "system"},
+    {"id": "gpt-image-2", "object": "model", "created": 1780000000, "owned_by": "system"}
+  ],
+  "first_id": "gpt-6-luna",
+  "last_id": "gpt-image-2",
+  "has_more": true
+}

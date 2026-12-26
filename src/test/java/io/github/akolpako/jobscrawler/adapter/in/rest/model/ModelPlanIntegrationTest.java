@@ -89,7 +89,8 @@ class ModelPlanIntegrationTest {
                    {"task": "rating", "mayBeOff": false}, {"task": "translation", "mayBeOff": true},
                    {"task": "cv_review", "stage": "prepare", "costPer": "call"}, {"task": "cv_fit", "stage": "prepare"}],
                  "providers": [{"provider": "anthropic", "name": "Anthropic", "state": "unchecked", "hint": "AbCd",
-                                "modelsAsOf": null, "webSearch": true}],
+                                "modelsAsOf": null, "webSearch": true},
+                               {"provider": "openai", "name": "OpenAI", "state": "missing", "hint": null}],
                  "estimate": {"vacancies": 100, "followsEffort": false}}""");
     }
 

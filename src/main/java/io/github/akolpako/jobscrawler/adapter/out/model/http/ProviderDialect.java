@@ -22,7 +22,7 @@ public interface ProviderDialect {
      */
     ProviderException failure(Refusal refusal);
 
-    /** Whether the same call may be answered later; a limit of requests (429) always may and is not asked about. */
+    /** Whether the same call may be answered later; a limit of requests (429) always may and is not asked about, and a refusal for billing never is. */
     default boolean isTemporary(Refusal refusal) {
         return TEMPORARY.contains(refusal.status());
     }

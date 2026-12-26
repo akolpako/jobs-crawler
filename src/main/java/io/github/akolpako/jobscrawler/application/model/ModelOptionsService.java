@@ -127,7 +127,8 @@ public class ModelOptionsService implements ModelOptionsQuery {
                 .flatMap(table -> table.find(model.id()).map(found -> known(table, found)))
                 .map(known -> new ModelOption(
                         known.id(),
-                        model.name(),
+                        // A provider that names no model gives its id for the name.
+                        model.name().equals(model.id()) ? known.name() : model.name(),
                         known.efforts(),
                         known.defaultEffort(),
                         model.webSearch(),

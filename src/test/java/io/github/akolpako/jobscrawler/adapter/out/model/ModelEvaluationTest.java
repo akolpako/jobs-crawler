@@ -1464,6 +1464,8 @@ class ModelEvaluationTest {
     @Nested
     class Brief {
 
+        private static final Company.WebPage NEWS_PAGE = new Company.WebPage("https://example.com/news", "News");
+
         @Test
         void brief_sendsCompanyAloneAndAllowsThreeSearches() {
             evaluation.brief(BRIEF_CALL);
@@ -1575,6 +1577,32 @@ class ModelEvaluationTest {
                     .containsExactly(ProviderTurn.Role.USER, ProviderTurn.Role.ASSISTANT, ProviderTurn.Role.USER);
             assertThat(request.turns().get(1).text()).isEqualTo("{\"text\":\"Parcels.\"}");
             assertThat(request.turns().get(2).text()).contains("not in German");
+        }
+
+        @Test
+        void brief_searchGavePages_carriesThemWithTheBrief() {
+            client.searched(NEWS_PAGE);
+
+            BriefReply reply = brief("""
+                    {"text": "Example Post AG liefert Pakete und betreibt die Logistik für Geschäfte."}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            BriefReply.Written.class,
+                            written -> assertThat(written.brief().sources()).containsExactly(NEWS_PAGE));
+        }
+
+        @Test
+        void brief_refusedAfterSearch_keepsItsPages() {
+            client.searched(NEWS_PAGE);
+
+            BriefReply reply = brief("""
+                    {"text": "Example Post AG delivers parcels and runs the logistics for shops."}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            BriefReply.Refused.class,
+                            refused -> assertThat(refused.sources()).containsExactly(NEWS_PAGE));
         }
 
         @Test

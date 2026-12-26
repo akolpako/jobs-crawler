@@ -11,12 +11,14 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.company.Company.Brief;
 import io.github.akolpako.jobscrawler.domain.company.Company.Briefs;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.company.CompanyLogo;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Date;
+import java.util.List;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -78,6 +80,41 @@ class MongoCompanyRepositoryTest extends CompanyRepositoryContract {
                 .hasField(
                         "brief",
                         new Document("short", new Document("text", "## Summary").append("checkedAt", "2026-11-13")));
+    }
+
+    @Test
+    void insert_briefWithSources_storesThePages() {
+        Company stored = repository.insert(CompanyFixture.create()
+                .unsaved()
+                .withBrief(new Briefs(
+                        new Brief(
+                                "## Summary",
+                                LocalDate.of(2026, 11, 13),
+                                List.of(new WebPage("https://example.com/news", "News"))),
+                        null))
+                .build());
+
+        documents
+                .assertThat(CompanyDocument.COLLECTION, stored.id())
+                .hasField("brief.short.sources[0].url", "https://example.com/news")
+                .hasField("brief.short.sources[0].title", "News");
+    }
+
+    @Test
+    void findById_briefStoredWithoutSources_readsNone() {
+        mongo.insert(
+                new Document("_id", new ObjectId("0123456789abcdef01234567"))
+                        .append("name", "Example AG")
+                        .append(
+                                "brief",
+                                new Document(
+                                        "short", new Document("text", "## Summary").append("checkedAt", "2026-11-13"))),
+                CompanyDocument.COLLECTION);
+
+        assertThat(repository.findById("0123456789abcdef01234567"))
+                .get()
+                .extracting(Company::brief)
+                .isEqualTo(new Briefs(new Brief("## Summary", LocalDate.of(2026, 11, 13)), null));
     }
 
     @Test

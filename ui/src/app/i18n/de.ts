@@ -215,6 +215,7 @@ export const de: Catalog = {
       loadFailed: 'Die KI-Einstellungen konnten nicht gelesen werden',
       providers: {
         anthropic: 'Anthropic',
+        openai: 'OpenAI',
       },
       key: {
         field: 'API-Schlüssel',

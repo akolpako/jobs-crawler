@@ -3,8 +3,10 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.flaggedBrief;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformedRating;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.noBrief;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.plainBrief;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.rated;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.refusedBrief;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.refusedBriefAfterSearch;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,11 +14,13 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.ReadRatings;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
@@ -39,12 +43,18 @@ import io.github.akolpako.jobscrawler.domain.fixture.AiSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.Effort;
+import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -266,6 +276,11 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
     private Rating storedRating(Vacancy vacancy) {
         return vacancies.get(vacancy).evaluation().findRating().orElseThrow();
+    }
+
+    private static FilterReply passingAt(FilterCall call, TokenUsage usage) {
+        return new FilterReply.Answered(
+                call.batch().vacancies().stream().map(FakeEvaluationModel::pass).toList(), List.of(), usage, "answer");
     }
 
     @Nested
@@ -1264,6 +1279,16 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
         }
 
         @Test
+        void run_refusedBriefSearchedAndCorrectionDidNot_savesThePagesOfTheSearch() {
+            Company.WebPage news = new Company.WebPage("https://example.com/news", "News");
+            model.thenBriefs(call -> refusedBriefAfterSearch("{}", "The brief is not in English", news));
+
+            startedAndRun();
+
+            assertThat(storedCompany().brief().shortBrief().sources()).containsExactly(news);
+        }
+
+        @Test
         void run_briefRefusedAfterEveryCorrection_storesNoneAndSaysSo() {
             model.thenBriefs(call -> refusedBrief("{}", "first"))
                     .thenBriefs(call -> refusedBrief("{}", "second"))
@@ -1438,8 +1463,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     @Nested
     class MoneyLimit {
 
-        private static final TokenUsage FREE = new TokenUsage(0, 0, 0, 0, 0);
         private static final TokenUsage HALF_A_CENT_ON_HAIKU = new TokenUsage(50_000, 0, 0, 0, 0);
+
+        private static final TokenUsage FREE = new TokenUsage(0, 0, 0, 0, 0);
         private static final TokenUsage EIGHT_CENTS_ON_SONNET = new TokenUsage(40_000, 0, 0, 0, 0);
         private static final Instant A_DAY_LATER = NOW.plus(Duration.ofDays(1));
 
@@ -1449,16 +1475,6 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .withTranslate(false)
                     .withLimits(100, costUsd)
                     .build());
-        }
-
-        private static FilterReply passingAt(FilterCall call, TokenUsage usage) {
-            return new FilterReply.Answered(
-                    call.batch().vacancies().stream()
-                            .map(FakeEvaluationModel::pass)
-                            .toList(),
-                    List.of(),
-                    usage,
-                    "answer");
         }
 
         private void fetchedWithoutCompany(int count) {
@@ -1572,6 +1588,97 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStopReason(StopReason.LIMIT_COST)
                     .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 0, 0, 2));
+        }
+    }
+
+    @Nested
+    class TwoProviders {
+
+        private static final TokenUsage EIGHT_TENTHS_OF_A_CENT_ON_HAIKU = new TokenUsage(80_000, 0, 0, 0, 0);
+        private static final TokenUsage TWO_SEARCHES = new TokenUsage(1_000, 200, 0, 0, 2);
+        private static final OfferedModel TERRA = OfferedModelFixture.of(
+                        ModelTableFixture.TERRA, "GPT-6.1 Terra", "gpt")
+                .build();
+
+        private BuiltInEvaluationService overBoth;
+
+        @BeforeEach
+        void keyAndModelsOfBoth() {
+            keys.save(ModelKeyFixture.create().withProvider(ProviderKind.OPENAI).build());
+            catalog.offers(List.of(HAIKU, TERRA));
+            overBoth = serviceOver(
+                    model, new FakeModelTables(ModelTableFixture.create().build(), ModelTableFixture.openAi()));
+            model.thenBriefs(call -> searched(plainBrief(call)));
+        }
+
+        private static BriefReply searched(BriefReply reply) {
+            return new BriefReply.Written(((BriefReply.Written) reply).brief(), TWO_SEARCHES);
+        }
+
+        private void filterOnAnthropicAndTheRestOnOpenAi(String costUsd) {
+            ModelRef haiku = ModelRefFixture.anthropic(ModelTableFixture.HAIKU);
+            ModelRef terra = ModelRefFixture.openAi(ModelTableFixture.TERRA);
+            settings.save(AiSettingsFixture.create()
+                    .with(AiTask.HARD_RULES, new TaskChoice.Fixed(haiku, Effort.LOW))
+                    .with(AiTask.RATING, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .with(AiTask.COMPANY_BRIEFS, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .withTranslate(false)
+                    .withLimits(100, costUsd)
+                    .build());
+        }
+
+        private void filterAndTheRestOnOpenAi() {
+            ModelRef terra = ModelRefFixture.openAi(ModelTableFixture.TERRA);
+            settings.save(AiSettingsFixture.create()
+                    .with(AiTask.HARD_RULES, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .with(AiTask.REJECTION_CHECK, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .with(AiTask.RATING, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .with(AiTask.COMPANY_BRIEFS, new TaskChoice.Fixed(terra, Effort.LOW))
+                    .withTranslate(false)
+                    .build());
+        }
+
+        private Run ran() {
+            String runId = overBoth.start();
+            executor.runAll();
+            return runs.get(runId);
+        }
+
+        @Test
+        void run_modelsOfBothProviders_costsBothAndTheSearches() {
+            filterOnAnthropicAndTheRestOnOpenAi("1.00");
+
+            Run run = ran();
+
+            RunAssert.assertThat(run).isOk();
+            assertThat(model.ratingCalls())
+                    .singleElement()
+                    .satisfies(call -> assertThat(call.target().provider()).isEqualTo(ProviderKind.OPENAI));
+            assertThat(run.modelCostUsd()).isEqualByComparingTo("0.0242");
+        }
+
+        @Test
+        void run_openAiKeyAlone_evaluatesWithIt() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            filterAndTheRestOnOpenAi();
+
+            Run run = ran();
+
+            RunAssert.assertThat(run).isOk();
+            assertThat(model.ratingCalls())
+                    .singleElement()
+                    .satisfies(call -> assertThat(call.target().provider()).isEqualTo(ProviderKind.OPENAI));
+        }
+
+        @Test
+        void run_lessMoneyThanOneRatingOnOpenAi_endsAtTheLimit() {
+            filterOnAnthropicAndTheRestOnOpenAi("0.01");
+            model.then(call -> passingAt(call, EIGHT_TENTHS_OF_A_CENT_ON_HAIKU));
+
+            Run run = ran();
+
+            assertThat(model.ratingCalls()).isEmpty();
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST);
         }
     }
 }

@@ -1,0 +1,20 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "gpt-6.2-sol", "object": "model", "created": 1792000000, "owned_by": "system"},
+    {"id": "gpt-6-luna-audio-preview", "object": "model", "created": 1792000000, "owned_by": "system"},
+    {"id": "gpt-6-luna-search-api", "object": "model", "created": 1792000000, "owned_by": "system"},
+    {"id": "gpt-4-0613", "object": "model", "created": 1686000000, "owned_by": "openai"},
+    {"id": "gpt-4o", "object": "model", "created": 1720000000, "owned_by": "system"},
+    {"id": "gpt-4.1", "object": "model", "created": 1720000000, "owned_by": "system"},
+    {"id": "gpt-3.5-turbo", "object": "model", "created": 1720000000, "owned_by": "system"},
+    {"id": "gpt-5-chat-latest", "object": "model", "created": 1720000000, "owned_by": "system"},
+    {"id": "o9-mini", "object": "model", "created": 1792000000, "owned_by": "system"},
+    {"id": "gpt-7-nova", "object": "model", "created": 1793000000, "owned_by": "system"},
+    {"id": "gpt-5.1", "object": "model", "created": 1760000000, "owned_by": "system", "shutdown_date": "2026-12-01"},
+    {"id": "gpt-5.5", "object": "model", "created": 1770000000, "owned_by": "system", "shutdown_date": "2027-03-01"}
+  ],
+  "first_id": "gpt-6.2-sol",
+  "last_id": "gpt-5.5",
+  "has_more": false
+}

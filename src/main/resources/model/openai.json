@@ -1,0 +1,39 @@
+{
+  "provider": "openai",
+  "pricesAsOf": "2026-12-26",
+  "pricesUrl": "https://developers.openai.com/api/docs/pricing",
+  "webSearchPer1000": "10",
+  "models": [
+    {"id": "gpt-6-luna", "name": "GPT-6 Luna", "line": "luna",
+     "efforts": ["none", "low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
+     "price": {"input": "0.10", "output": "0.50", "cacheWrite": "0.125", "cacheRead": "0.01"},
+     "longPrompt": {"aboveTokens": 272000,
+                    "price": {"input": "0.20", "output": "0.75", "cacheWrite": "0.25", "cacheRead": "0.02"}},
+     "forcedToolChoice": true},
+    {"id": "gpt-6.1-terra", "name": "GPT-6.1 Terra", "line": "terra",
+     "efforts": ["none", "low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
+     "price": {"input": "1", "output": "5", "cacheWrite": "1.25", "cacheRead": "0.05"},
+     "longPrompt": {"aboveTokens": 272000,
+                    "price": {"input": "2", "output": "7.50", "cacheWrite": "2.50", "cacheRead": "0.10"}},
+     "forcedToolChoice": true},
+    {"id": "gpt-6.2-sol", "name": "GPT-6.2 Sol", "line": "sol",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
+     "price": {"input": "2", "output": "10", "cacheWrite": "2.50", "cacheRead": "0.10"},
+     "longPrompt": {"aboveTokens": 272000,
+                    "price": {"input": "4", "output": "15", "cacheWrite": "5", "cacheRead": "0.20"}},
+     "forcedToolChoice": true},
+    {"id": "gpt-6.3-astra", "name": "GPT-6.3 Astra", "line": "astra",
+     "efforts": ["low", "medium", "high", "xhigh", "max"], "defaultEffort": "medium",
+     "price": {"input": "8", "output": "40", "cacheWrite": "10", "cacheRead": "0.40"},
+     "longPrompt": {"aboveTokens": 272000,
+                    "price": {"input": "16", "output": "60", "cacheWrite": "20", "cacheRead": "0.80"}},
+     "forcedToolChoice": true}
+  ],
+  "tiers": {},
+  "ignored": {
+    "gpt-6.2-astra": "a newer model of its line is in the table",
+    "gpt-6-astra": "a newer model of its line is in the table",
+    "gpt-6.1-sol": "a newer model of its line is in the table",
+    "gpt-6-sol": "a newer model of its line is in the table"
+  }
+}

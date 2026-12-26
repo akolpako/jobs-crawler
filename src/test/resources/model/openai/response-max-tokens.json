@@ -1,0 +1,8 @@
+{
+  "id": "resp_0ExampleCut",
+  "object": "response",
+  "status": "incomplete",
+  "incomplete_details": {"reason": "max_output_tokens"},
+  "output": [{"type": "reasoning", "id": "rs_0ExampleCut", "summary": [], "encrypted_content": "Y3V0"}],
+  "usage": {"input_tokens": 1000, "output_tokens": 4000}
+}

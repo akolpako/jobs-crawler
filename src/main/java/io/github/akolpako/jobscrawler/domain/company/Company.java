@@ -3,12 +3,16 @@ package io.github.akolpako.jobscrawler.domain.company;
 import io.github.akolpako.jobscrawler.domain.evaluation.SystemFlag;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -333,6 +337,31 @@ public record Company(
     }
 
     /**
+     * A page of the web.
+     *
+     * @param title {@code null} when the search gave none
+     */
+    public record WebPage(String url, @Nullable String title) {
+
+        public WebPage {
+            Objects.requireNonNull(url, "url");
+            title = title == null || title.isBlank() ? null : title;
+        }
+
+        /** Whether the address is one a browser opens as a page: {@code http} or {@code https} with a host. */
+        public boolean isWebAddress() {
+            try {
+                URI address = new URI(url);
+                String scheme = address.getScheme();
+                return ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))
+                        && address.getRawAuthority() != null;
+            } catch (URISyntaxException e) {
+                return false;
+            }
+        }
+    }
+
+    /**
      * The company's briefs.
      *
      * @param shortBrief {@code null} until the rating step writes one
@@ -349,8 +378,13 @@ public record Company(
      * brackets); every fact carries its source and date.
      *
      * @param checkedAt when the facts were gathered
+     * @param sources   the web pages the search of the brief used, shown under it: web addresses only, each once, at
+     *                  most {@value #MAX_SOURCES}; empty when the writer of the brief gives none
      */
-    public record Brief(String text, LocalDate checkedAt) {
+    public record Brief(String text, LocalDate checkedAt, List<WebPage> sources) {
+
+        /** More pages than this are not kept: the first ones are. */
+        public static final int MAX_SOURCES = 20;
 
         /** A brief older than this is written again. */
         public static final int FRESH_MONTHS = 3;
@@ -358,6 +392,17 @@ public record Company(
         public Brief {
             Texts.requireNonBlank(text, "text");
             Objects.requireNonNull(checkedAt, "checkedAt");
+            sources = sources.stream()
+                    .filter(WebPage::isWebAddress)
+                    .collect(Collectors.toMap(WebPage::url, page -> page, (first, same) -> first, LinkedHashMap::new))
+                    .values()
+                    .stream()
+                    .limit(MAX_SOURCES)
+                    .toList();
+        }
+
+        public Brief(String text, LocalDate checkedAt) {
+            this(text, checkedAt, List.of());
         }
 
         /** Older than {@value #FRESH_MONTHS} months on {@code today}. */

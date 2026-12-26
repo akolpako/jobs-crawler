@@ -291,14 +291,18 @@ export class AiPage implements HasUnsavedChanges {
     if (worker === 'agent' && !this.lastUsed()) this.dialog.set({ kind: 'skill' });
   }
 
-  /** A first key fills an empty page with Balanced, or the one task it was entered for; Save decides. */
+  /**
+   * A first key fills the one task it was entered for, or an empty page with Balanced when the presets are of its
+   * provider; Save decides.
+   */
   protected async keyStored(provider: ProviderOption): Promise<void> {
     const dialog = this.dialog();
     const task = dialog?.kind === 'provider' ? dialog.task : null;
     this.dialog.set(null);
     await this.readAgain(provider);
     if (task) this.chooseFirst(task, provider.provider);
-    else if (isEmpty(this.draft())) this.draft.update((draft) => filled(draft, 'balanced'));
+    else if (provider.provider === PRESET_PROVIDER && isEmpty(this.draft()))
+      this.draft.update((draft) => filled(draft, 'balanced'));
     const words = this.p().dialog;
     this.keyNote.set(
       provider.state === 'accepted'

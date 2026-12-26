@@ -149,6 +149,7 @@ export function company(overrides: Partial<Company> = {}): Company {
       text: 'Card acquirer for Swiss merchants.',
       checkedAt: '2026-11-10',
       stale: false,
+      sources: [],
     },
     fullBrief: null,
     reapplyAfter: null,

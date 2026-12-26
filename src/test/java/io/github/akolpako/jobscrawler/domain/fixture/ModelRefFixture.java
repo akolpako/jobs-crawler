@@ -8,6 +8,10 @@ public final class ModelRefFixture {
 
     private ModelRefFixture() {}
 
+    public static ModelRef openAi(String model) {
+        return new ModelRef(ProviderKind.OPENAI, model);
+    }
+
     public static ModelRef anthropic(String model) {
         return new ModelRef(ProviderKind.ANTHROPIC, model);
     }

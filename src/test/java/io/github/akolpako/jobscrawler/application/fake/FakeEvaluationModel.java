@@ -273,6 +273,11 @@ public final class FakeEvaluationModel implements EvaluationModel {
         return new BriefReply.NotWritten(problem, USAGE);
     }
 
+    /** A refused brief whose search read {@code sources}. */
+    public static BriefReply refusedBriefAfterSearch(String answer, String problem, Company.WebPage... sources) {
+        return new BriefReply.Refused(answer, problem, USAGE, List.of(sources));
+    }
+
     /** A brief the server does not take, as {@code answer} gave it. */
     public static BriefReply refusedBrief(String answer, String problem) {
         return new BriefReply.Refused(answer, problem, USAGE);

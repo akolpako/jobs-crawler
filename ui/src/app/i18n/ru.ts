@@ -219,6 +219,7 @@ export const ru: Catalog = {
       loadFailed: 'Не удалось прочитать настройки ИИ',
       providers: {
         anthropic: 'Anthropic',
+        openai: 'OpenAI',
       },
       key: {
         field: 'API-ключ',

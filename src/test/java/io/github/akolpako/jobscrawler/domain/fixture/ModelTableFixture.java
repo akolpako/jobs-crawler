@@ -34,6 +34,8 @@ public final class ModelTableFixture {
     public static final String SONNET = "claude-sonnet-5-5";
     public static final String OPUS = "claude-opus-5-5";
 
+    public static final String TERRA = "gpt-6.1-terra";
+
     private static final List<Effort> EFFORTS =
             List.of(Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.XHIGH, Effort.MAX);
     public static final String WITHOUT_PRICE_IGNORED = "claude-fable-5-2";
@@ -62,6 +64,21 @@ public final class ModelTableFixture {
     public ModelTableFixture withoutTiers() {
         this.tiers = Map.of();
         return this;
+    }
+
+    /** A table of OpenAI with one model, at a price in dollars of 1 and 5 for a million tokens in and out. */
+    public static ModelTable openAi() {
+        ModelTable anthropic = create().withoutTiers().build();
+        return new ModelTable(
+                ProviderKind.OPENAI,
+                anthropic.pricesAsOf(),
+                anthropic.pricesUrl(),
+                anthropic.webSearchPer1000(),
+                List.of(new KnownModel(
+                        TERRA, "GPT-6.1 Terra", "gpt", price("1", "5"), null, true, false, EFFORTS, Effort.MEDIUM)),
+                Map.of(),
+                Map.of(),
+                anthropic.profile());
     }
 
     public ModelTable build() {

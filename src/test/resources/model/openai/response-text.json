@@ -1,0 +1,10 @@
+{
+  "id": "resp_0ExampleTextAnswer",
+  "object": "response",
+  "status": "completed",
+  "output": [
+    {"type": "message", "id": "msg_0ExampleText", "role": "assistant", "status": "completed",
+     "content": [{"type": "output_text", "text": "They all pass.", "annotations": []}]}
+  ],
+  "usage": {"input_tokens": 900, "output_tokens": 20}
+}

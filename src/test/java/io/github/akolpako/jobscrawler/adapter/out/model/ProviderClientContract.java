@@ -64,6 +64,9 @@ public abstract class ProviderClientContract {
     /** The pauses the client asked for between attempts, in their order. */
     protected abstract List<Duration> waits();
 
+    /** Why the provider ends an answer that calls the tool, in its words. */
+    protected abstract String stopReasonOfCall();
+
     /** The provider lists its models over two pages; returns the ids it offers, retired ones left out. */
     protected abstract List<String> givenModelsOverTwoPages();
 
@@ -184,7 +187,7 @@ public abstract class ProviderClientContract {
 
         ProviderReply reply = client().send(KEY, request("submit_filter", true));
 
-        assertThat(reply.stopReason()).isEqualTo("tool_use");
+        assertThat(reply.stopReason()).isEqualTo(stopReasonOfCall());
     }
 
     @Test

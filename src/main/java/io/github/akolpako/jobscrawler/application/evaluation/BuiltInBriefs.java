@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompanyException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
@@ -117,6 +118,7 @@ final class BuiltInBriefs {
         }
         List<ModelCorrection> corrections = new ArrayList<>();
         BriefReply reply = ask(model, company, city, corrections);
+        List<Company.WebPage> searched = reply instanceof BriefReply.Refused first ? first.sources() : List.of();
         while (reply instanceof BriefReply.Refused rejected
                 && corrections.size() < BuiltInFilter.CORRECTIONS
                 && meter.beforeCall().isEmpty()) {
@@ -125,7 +127,7 @@ final class BuiltInBriefs {
         }
         return switch (reply) {
             case null -> Optional.empty();
-            case BriefReply.Written written -> save(company, written);
+            case BriefReply.Written written -> save(company, written.brief(), searched);
             case BriefReply.Refused rejected -> none(company, rejected.problem());
             case BriefReply.NotWritten notWritten -> none(company, notWritten.problem());
         };
@@ -165,9 +167,11 @@ final class BuiltInBriefs {
         return Optional.empty();
     }
 
-    private Optional<Company> save(Company company, BriefReply.Written written) {
+    /** @param searched the pages of the first answer, when what is saved is its correction, which did not search */
+    private Optional<Company> save(Company company, BriefUpdate brief, List<Company.WebPage> searched) {
+        BriefUpdate sourced = brief.sources().isEmpty() ? brief.withSources(searched) : brief;
         try {
-            return Optional.of(steps.companies().saveBrief(idOf(company), written.brief()));
+            return Optional.of(steps.companies().saveBrief(idOf(company), sourced));
         } catch (InvalidValueException | UnknownCompanyException e) {
             return none(company, String.valueOf(e.getMessage()));
         }

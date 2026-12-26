@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.port.in.company;
 import io.github.akolpako.jobscrawler.domain.company.Company.EmployerRating;
 import io.github.akolpako.jobscrawler.domain.company.Company.InterviewStyle;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.SharedRefusal;
 import java.util.List;
@@ -17,13 +18,15 @@ import org.jspecify.annotations.Nullable;
  * @param redFlags       {@code null} to keep the stored red flags; otherwise they replace them, empty clears them
  * @param rating         {@code null} to keep the stored employer rating
  * @param interviewStyle {@code null} to keep the stored interview style
+ * @param sources        the web pages the search of the brief used; empty from the agent
  */
 public record BriefUpdate(
         Kind kind,
         String text,
         @Nullable List<RedFlag> redFlags,
         @Nullable EmployerRating rating,
-        @Nullable InterviewStyle interviewStyle) {
+        @Nullable InterviewStyle interviewStyle,
+        List<WebPage> sources) {
 
     public BriefUpdate {
         Objects.requireNonNull(kind, "kind");
@@ -31,6 +34,20 @@ public record BriefUpdate(
             throw new InvalidValueException(SharedRefusal.BLANK.with("text"));
         }
         redFlags = redFlags == null ? null : List.copyOf(redFlags);
+        sources = List.copyOf(sources);
+    }
+
+    public BriefUpdate(
+            Kind kind,
+            String text,
+            @Nullable List<RedFlag> redFlags,
+            @Nullable EmployerRating rating,
+            @Nullable InterviewStyle interviewStyle) {
+        this(kind, text, redFlags, rating, interviewStyle, List.of());
+    }
+
+    public BriefUpdate withSources(List<WebPage> pages) {
+        return new BriefUpdate(kind, text, redFlags, rating, interviewStyle, pages);
     }
 
     /** Which of the company's briefs is written. */

@@ -106,6 +106,11 @@ class AnthropicClientTest extends ProviderClientContract {
     }
 
     @Override
+    protected String stopReasonOfCall() {
+        return "tool_use";
+    }
+
+    @Override
     protected List<String> givenModelsOverTwoPages() {
         server.expect(requestTo(API + "/v1/models?limit=1000")).andRespond(json("models-page-1.json"));
         server.expect(requestTo(API + "/v1/models?limit=1000&after_id=claude-sonnet-5-5"))
@@ -456,6 +461,15 @@ class AnthropicClientTest extends ProviderClientContract {
 
     @Nested
     class Retries {
+
+        @Test
+        void send_rateLimitEveryTime_waitsTwoFourAndEightSeconds() {
+            givenFailure(ProviderFailure.RATE_LIMITED, 4);
+
+            assertThatThrownBy(() -> client.send(KEY, request("submit_filter", true)))
+                    .isInstanceOf(ProviderException.class);
+            assertThat(waits).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(4), Duration.ofSeconds(8));
+        }
 
         @Test
         void apiErrorWithShouldRetryFalse_failsAtOnce() {

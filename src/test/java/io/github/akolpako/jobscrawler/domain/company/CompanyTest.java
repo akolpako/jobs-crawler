@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.company.Company.Brief;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -141,6 +143,47 @@ class CompanyTest {
         boolean stale = brief.stale(today);
 
         assertThat(stale).isEqualTo(expected);
+    }
+
+    @Nested
+    class BriefSources {
+
+        private static final LocalDate CHECKED = LocalDate.of(2026, 8, 15);
+        private static final WebPage NEWS = new WebPage("https://example.com/news", "News");
+
+        @ParameterizedTest
+        @ValueSource(strings = {"oai-weather", "ftp://example.com/file", "javascript:alert(1)", "https:news", ""})
+        void brief_sourceThatIsNoWebAddress_isLeftOut(String url) {
+            Brief brief = new Brief("## Summary", CHECKED, List.of(new WebPage(url, null), NEWS));
+
+            assertThat(brief.sources()).containsExactly(NEWS);
+        }
+
+        @Test
+        void brief_sameAddressTwice_keepsTheFirst() {
+            WebPage about = new WebPage("http://example.com/about", null);
+
+            Brief brief = new Brief(
+                    "## Summary", CHECKED, List.of(NEWS, about, new WebPage("https://example.com/news", "Again")));
+
+            assertThat(brief.sources()).containsExactly(NEWS, about);
+        }
+
+        @Test
+        void brief_moreSourcesThanTheCap_keepsTheFirstOnes() {
+            List<WebPage> pages = IntStream.range(0, Brief.MAX_SOURCES + 5)
+                    .mapToObj(number -> new WebPage("https://example.com/" + number, null))
+                    .toList();
+
+            Brief brief = new Brief("## Summary", CHECKED, pages);
+
+            assertThat(brief.sources()).containsExactlyElementsOf(pages.subList(0, Brief.MAX_SOURCES));
+        }
+
+        @Test
+        void webPage_blankTitle_hasNone() {
+            assertThat(new WebPage("https://example.com", "  ").title()).isNull();
+        }
     }
 
     @Test

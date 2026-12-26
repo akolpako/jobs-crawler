@@ -208,6 +208,10 @@ public final class E2eServer {
                         proposals.seed();
                         return ServerResponse.noContent().build();
                     })
+                    .POST("/e2e/brief-sources", request -> {
+                        data.addBriefSources();
+                        return ServerResponse.noContent().build();
+                    })
                     .POST("/e2e/filter-batch", request -> {
                         filterBatch.seed();
                         return ServerResponse.noContent().build();

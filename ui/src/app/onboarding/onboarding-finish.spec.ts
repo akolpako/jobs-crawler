@@ -535,7 +535,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
       expect(notes().some((note) => note.startsWith('Anthropic gets '))).toBe(true);
       expect(notes()).toContain(
-        'Without a key no preset is stored: the first key set in Settings → AI starts on Balanced.',
+        'Without an Anthropic key no preset is stored: the first one set in Settings → AI starts on Balanced.',
       );
     });
 
@@ -659,6 +659,18 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await turn();
 
       expect(text(element.querySelector('h1'))).toBe('Where to search?');
+    });
+
+    it('asks for a model, not for a key, of a user with a key of another provider', async () => {
+      const openai = { ...ANTHROPIC, provider: 'openai', name: 'OpenAI' } as const;
+      await onSummary(
+        { chosenMode: 'builtin' },
+        { ...OPTIONS, providers: [NO_PROVIDER_KEY, openai] },
+      );
+
+      expect(problems()[1]).toBe(
+        'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI. · Set an Anthropic key',
+      );
     });
 
     it('shows the summary when the AI settings could not be read and reads them again', async () => {

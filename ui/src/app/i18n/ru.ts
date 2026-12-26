@@ -304,6 +304,8 @@ export const ru: Catalog = {
       inClaudeCode: 'в Claude Code',
       notWithSkill: 'с /jobs не используется',
       choose: 'Выберите модель',
+      chooseEach: (provider: string) =>
+        `Наборы есть только для ${provider}: выберите модель для каждой задачи ниже.`,
       noModels: (provider: string) =>
         `Этот ключ ${provider} не открывает ни одной модели из наборов.`,
       off: 'Выключено',
@@ -1266,6 +1268,8 @@ export const ru: Catalog = {
       size: 'Размер',
       reviews: 'Отзывы',
       interviews: 'Собеседования',
+      sources: 'Источники',
+      moreSources: (n: number) => `Ещё источники: ${n}`,
     },
     bands: { green: 'Зелёные', yellow: 'Жёлтые', red: 'Красные' },
     interviewStyles: {
@@ -2964,8 +2968,8 @@ export const ru: Catalog = {
       modelsFailed: 'Модели не загрузились: сервер не ответил.',
       models: 'Модели',
       sent: (provider: string, what: string) => `${provider} получает ${what}.`,
-      tierNeedsKey:
-        'Без ключа набор моделей не сохраняется: первый ключ в Настройках → ИИ начинает со «Сбалансировано».',
+      tierNeedsKey: (provider: string) =>
+        `Без ключа ${provider} набор моделей не сохраняется: первый такой ключ в Настройках → ИИ начинает со «Сбалансировано».`,
       info: [
         'Второй способ не теряется: агент работает всегда, а ключ можно ввести потом в Настройках → ИИ.',
       ],
@@ -3044,6 +3048,9 @@ export const ru: Catalog = {
       close: 'Закрыть',
       fixSites: 'Включить источники',
       fixKey: 'Ввести ключ',
+      lackModels:
+        'Встроенная оценка пока не запустится: после настройки выберите модель для каждой задачи в Настройках → ИИ.',
+      fixOfferedKey: (provider: string) => `Ввести ключ ${provider}`,
     },
   },
 };

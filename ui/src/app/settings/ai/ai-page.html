@@ -29,25 +29,30 @@
   <section>
     <div class="bar">
       <h3>{{ w().models }}</h3>
-      <div
-        class="seg"
-        role="group"
-        [attr.aria-label]="p().fill"
-        [class.changed]="preset() !== storedPreset()"
-      >
-        @for (tier of tiers; track tier) {
-          <button
-            type="button"
-            [appTip]="p().presetTip"
-            [attr.aria-pressed]="preset() === tier"
-            (click)="fill(tier)"
-          >
-            {{ w().tiers[tier] }}
-          </button>
-        }
-      </div>
+      @if (presetsOffered()) {
+        <div
+          class="seg"
+          role="group"
+          [attr.aria-label]="p().fill"
+          [class.changed]="preset() !== storedPreset()"
+        >
+          @for (tier of tiers; track tier) {
+            <button
+              type="button"
+              [appTip]="p().presetTip"
+              [attr.aria-pressed]="preset() === tier"
+              (click)="fill(tier)"
+            >
+              {{ w().tiers[tier] }}
+            </button>
+          }
+        </div>
+      }
     </div>
     <div aria-live="polite">
+      @if (chooseEach(); as text) {
+        <p class="note">{{ text }}</p>
+      }
       @if (noModels(); as text) {
         <app-load-problem
           class="no-models"

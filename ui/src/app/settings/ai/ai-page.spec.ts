@@ -242,6 +242,50 @@ describe('AiPage', () => {
     });
   });
 
+  describe('with a key of OpenAI only', () => {
+    const openai = {
+      ...ANTHROPIC,
+      provider: 'openai',
+      name: 'OpenAI',
+      models: [{ ...HAIKU, id: 'gpt-6-luna', name: 'GPT-6 Luna' }],
+    } as const;
+    const options = { ...OPTIONS, providers: [NO_PROVIDER_KEY, openai] };
+    const presetControl = () => element.querySelector('[aria-label="Fill all from a preset"]');
+    const hint = () =>
+      [...element.querySelectorAll('.note')]
+        .map(textOf)
+        .filter((note) => note.startsWith('Presets are for'));
+
+    it('offers no preset and says to choose a model for each task', async () => {
+      await open(EMPTY, options);
+
+      expect(presetControl()).toBeNull();
+      expect(hint()).toEqual([
+        'Presets are for Anthropic only: choose a model for each task below.',
+      ]);
+    });
+
+    it('says it no longer once every task has a model or is off', async () => {
+      const chosen = withTasks(
+        EMPTY,
+        fixedTask('hard_rules', 'gpt-6-luna', 'medium', 'openai'),
+        fixedTask('rating', 'gpt-6-luna', 'medium', 'openai'),
+      );
+
+      await open(chosen, options);
+
+      expect(presetControl()).toBeNull();
+      expect(hint()).toEqual([]);
+    });
+
+    it('offers the presets next to a key of Anthropic', async () => {
+      await open(EMPTY, { ...OPTIONS, providers: [ANTHROPIC, openai] });
+
+      expect(presetControl()).not.toBeNull();
+      expect(hint()).toEqual([]);
+    });
+  });
+
   describe('the first key', () => {
     it('has nothing chosen before it', async () => {
       await open(EMPTY, NO_KEY);

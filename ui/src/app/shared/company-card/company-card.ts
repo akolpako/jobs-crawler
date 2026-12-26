@@ -3,6 +3,7 @@ import { booleanAttribute, Component, computed, inject, input } from '@angular/c
 import { More } from '../more/more';
 import { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
+import { BriefSource, BriefSources } from './brief-sources';
 import { briefBlocks, splitLead } from './brief-text';
 
 /** How a company interviews, as the API keys it. */
@@ -11,11 +12,11 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
  * exists. Markdown signs are not shown. `short` shows its first sentence and the known facts, the rest behind one
- * disclosure.
+ * disclosure. The sources stand under the whole text: behind that disclosure where there is one.
  */
 @Component({
   selector: 'app-company-card',
-  imports: [More, NgTemplateOutlet],
+  imports: [BriefSources, More, NgTemplateOutlet],
   template: `
     <ng-template #text let-blocks>
       @for (block of blocks; track $index) {
@@ -52,7 +53,10 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
               [ngTemplateOutlet]="text"
               [ngTemplateOutletContext]="{ $implicit: shown().rest }"
             />
+            <app-brief-sources [sources]="sources()" />
           </app-more>
+        } @else {
+          <app-brief-sources [sources]="sources()" />
         }
       } @else {
         <p class="none">{{ t().shared.companyCard.none }}</p>
@@ -104,6 +108,8 @@ export class CompanyCard {
   protected readonly t = inject(I18n).t;
   /** `null` until the agent wrote a brief; lines that start with `- `, `* ` or `+ ` are a list. */
   readonly brief = input.required<string | null>();
+  /** The web pages the brief was written from; empty when none are kept. */
+  readonly sources = input<readonly BriefSource[]>([]);
   /** Headcount; `null` when unknown. */
   readonly size = input<string | null>(null);
   /** Reviews in short; `null` when unknown. */

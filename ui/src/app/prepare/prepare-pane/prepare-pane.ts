@@ -219,6 +219,7 @@ export type PrepareTab = 'cv' | 'vacancy';
           <h4>{{ t().review.company }}</h4>
           <app-company-card
             [brief]="text"
+            [sources]="briefSources()"
             [reviews]="reviews()"
             [interviewStyle]="interview()"
             short
@@ -496,6 +497,7 @@ export class PreparePane {
     recentRedFlags(this.company()?.redFlags ?? [], new Date()),
   );
   protected readonly brief = computed(() => this.company()?.shortBrief?.text || null);
+  protected readonly briefSources = computed(() => this.company()?.shortBrief?.sources ?? []);
   protected readonly reviews = computed(() =>
     reviewsText(this.t(), this.i18n.formats(), this.company()),
   );

@@ -43,6 +43,7 @@ import {
   PlanDraft,
   presetOf,
   PRESET_PROVIDER,
+  providerOf,
   rebaseDraft,
   rebaseLimits,
   released,
@@ -184,6 +185,28 @@ export class AiPage implements HasUnsavedChanges {
       changed: stage !== 'collect' && this.draft()[stage] !== this.stored()[stage],
       tasks: options.filter((task) => task.stage === stage),
     }));
+  });
+  /** A preset fills from Anthropic's models: it is not offered to who set up another provider only. */
+  protected readonly presetsOffered = computed(() => {
+    if (!this.options.hasValue()) return false;
+    const options = this.options.value();
+    const provider = providerIn(options, PRESET_PROVIDER);
+    return (!!provider && isReady(provider)) || !options.providers.some(isReady);
+  });
+  /** Without presets, the line that says what to do instead, for as long as a task of the app has no model. */
+  protected readonly chooseEach = computed(() => {
+    if (!this.options.hasValue() || this.presetsOffered()) return null;
+    const options = this.options.value();
+    const waits = this.stages().some(
+      (row) =>
+        !row.agent &&
+        row.tasks.some(({ task }) => {
+          const choice = this.draft().choices[task];
+          const provider = providerIn(options, providerOf(choice));
+          return choice.kind !== 'off' && !(provider && isReady(provider));
+        }),
+    );
+    return waits ? this.p().chooseEach(providerIn(options, PRESET_PROVIDER)?.name ?? '') : null;
   });
   /** Why tasks wait for a model: the key opens none that a preset names. `null` when that is not the case. */
   protected readonly noModels = computed(() => {

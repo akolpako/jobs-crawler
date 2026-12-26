@@ -1589,6 +1589,8 @@ export const de: Catalog = {
     title: 'Ihr Lebenslauf',
     dropTitle: 'Lebenslauf hinzufügen',
     dropText: 'PDF oder Word (.docx), bis 5 MB.',
+    sentOnUpload: (provider) =>
+      `Eine gewählte Datei wird sofort geprüft: ${provider} erhält Ihren Namen und den Text Ihres Lebenslaufs.`,
     chooseFile: 'Datei wählen',
     reading: 'Wird gelesen',
     readingFile: (name) => `${name} wird gelesen…`,

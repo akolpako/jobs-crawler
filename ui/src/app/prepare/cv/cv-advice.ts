@@ -46,7 +46,8 @@ interface Retry {
  * command, not asked yet as the button alone, running as a line, failed as a row with the fix, and done as the
  * recommendations (projected) with the day they were checked, the model and what it cost, or the agent that wrote them,
  * and Check again. Done ones stay when a blocker comes later: its row stands under them instead of the button.
- * The provider of the model and the price of the next call are in the bubble of its button.
+ * Wherever a button sends something, a line before it says which provider gets what; the price of the call is in the
+ * bubble of the button.
  */
 @Component({
   selector: 'app-cv-advice',
@@ -56,6 +57,9 @@ interface Retry {
     @let c = call();
     @if (c.state === 'done') {
       <ng-content />
+      @if (sends(); as line) {
+        <p class="sends">{{ line }}.</p>
+      }
       <div class="foot">
         <span
           ><span class="checked">{{ checked() }}</span
@@ -81,6 +85,9 @@ interface Retry {
     } @else if (advice().blockedBy === 'no_text') {
       <app-cv-line kind="idle" [label]="w.noTextLabel">{{ w.noText }}</app-cv-line>
     } @else {
+      @if (sends(); as line) {
+        <p class="sends">{{ line }}.</p>
+      }
       @switch (c.state) {
         @case ('running') {
           <app-cv-line kind="run" [label]="w.runningTip" role="status">{{
@@ -108,7 +115,7 @@ interface Retry {
             <button
               type="button"
               class="btn primary"
-              [appTip]="askTip()"
+              [appTip]="price()"
               [appWrite]="sending()"
               (click)="start.emit()"
             >
@@ -139,6 +146,12 @@ interface Retry {
     app-load-problem {
       display: block;
       max-width: 76ch;
+    }
+    .sends {
+      max-width: 76ch;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: var(--t-body);
     }
     .under {
       margin-top: 8px;
@@ -226,11 +239,16 @@ export class CvAdvicePart {
     return estimate === null ? w.priceUnknown : w.price(usd(estimate));
   });
 
-  /** Which provider gets what, and what the call costs. */
-  protected readonly askTip = computed(() => {
+  /** Which provider gets what at a press; `null` where no button sends anything. */
+  protected readonly sends = computed(() => {
+    const { blockedBy, provider } = this.advice();
+    const state = this.call().state;
+    if (blockedBy !== null || state === 'running' || (state === 'failed' && this.settingsFix())) {
+      return null;
+    }
     const w = this.t().cv.advice;
     const reads = this.target() === 'vacancy' ? w.readsVacancy : w.readsCv;
-    return `${reads(this.nameOf(this.advice().provider))}. ${this.price()}`;
+    return reads(this.nameOf(provider));
   });
 
   /** `Checked 6 Dec`. */

@@ -1573,6 +1573,8 @@ export const ru: Catalog = {
     title: 'Ваше CV',
     dropTitle: 'Добавьте CV',
     dropText: 'PDF или Word (.docx), до 5 МБ.',
+    sentOnUpload: (provider) =>
+      `Выбранный файл сразу проверяется: ${provider} получает ваше имя и текст CV.`,
     chooseFile: 'Выбрать файл',
     reading: 'Читается',
     readingFile: (name) => `Читаем ${name}…`,

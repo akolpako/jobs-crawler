@@ -62,6 +62,10 @@ describe('CvAdvicePart', () => {
     return element.querySelector('.foot button');
   }
 
+  function sends(): string {
+    return text(element.querySelector('.sends'));
+  }
+
   function problem(): string {
     return text(element.querySelector('app-load-problem .text, app-attention .text'));
   }
@@ -74,14 +78,14 @@ describe('CvAdvicePart', () => {
     return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  it('offers the first call alone, what it reads and its price in the bubble', () => {
+  it('says who gets what before the first call, its price in the bubble', () => {
     render(NOT_ASKED);
 
-    expect(text(element)).toBe('Get recommendations');
-    expect(button()!.classList).toContain('primary');
-    expect(tipOf(button()!)).toBe(
-      'Anthropic gets your name and the text of your CV. About $0.04 (Settings → AI)',
+    expect(text(element)).toBe(
+      'Anthropic gets your name and the text of your CV. Get recommendations',
     );
+    expect(button()!.classList).toContain('primary');
+    expect(tipOf(button()!)).toBe('About $0.04 (Settings → AI)');
 
     button()!.click();
     expect(starts).toBe(1);
@@ -90,15 +94,14 @@ describe('CvAdvicePart', () => {
   it('says the call for a vacancy reads the vacancy next to the CV', () => {
     render(NOT_ASKED, CAN_RUN, false, 'vacancy');
 
-    expect(tipOf(button()!)).toBe(
-      'Anthropic gets the vacancy, your name and the text of your CV. About $0.04 (Settings → AI)',
-    );
+    expect(sends()).toBe('Anthropic gets the vacancy, your name and the text of your CV.');
   });
 
   it('dates the done recommendations with their model and cost and asks again', () => {
     render(REVIEWED);
 
     expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
+    expect(sends()).toBe('Anthropic gets your name and the text of your CV.');
     expect(text(button())).toBe('Check again');
     expect(button()!.classList).not.toContain('primary');
   });
@@ -118,6 +121,7 @@ describe('CvAdvicePart', () => {
   it('names the provider reading the CV while it runs, the time in the bubble, and offers no button', () => {
     render({ ...NOT_ASKED, state: 'running' });
 
+    expect(sends()).toBe('');
     expect(line()).toBe('Anthropic is reading your CV…');
     expect(icon('app-cv-line')).toBe(
       'Running: from half a minute to two minutes; you can leave the page',
@@ -147,6 +151,7 @@ describe('CvAdvicePart', () => {
   ])('says the call ended by %s in one sentence and offers Try again', (reason, label, words) => {
     render({ ...NOT_ASKED, state: 'failed', reason: reason as AdviceCall['reason'] });
 
+    expect(sends()).toBe('Anthropic gets your name and the text of your CV.');
     expect(icon('app-load-problem')).toBe(label);
     expect(problem()).toBe(words);
     expect(text(fix())).toBe('Try again');
@@ -161,6 +166,7 @@ describe('CvAdvicePart', () => {
   ])('sends a call ended by %s to its fix in Settings → AI', (reason, words, button) => {
     render({ ...NOT_ASKED, state: 'failed', reason: reason as AdviceCall['reason'] });
 
+    expect(sends()).toBe('');
     expect(problem()).toBe(words);
     expect(text(fix())).toBe(button);
     expect(fix()!.getAttribute('href')).toBe('/settings/ai');
@@ -215,12 +221,26 @@ describe('CvAdvicePart', () => {
     expect(button()).toBeNull();
   });
 
+  it.each(['cv', 'vacancy'] as const)(
+    'claims nothing is sent for the %s where the server would refuse',
+    (target) => {
+      render(REVIEWED, KEY_MISSING, false, target);
+      for (const blockedBy of ['key_missing', 'by_agent', 'advice_off', 'no_model'] as const) {
+        for (const call of [NOT_ASKED, REVIEWED]) {
+          fixture.componentRef.setInput('call', call);
+          fixture.componentRef.setInput('advice', { ...KEY_MISSING, blockedBy });
+          fixture.detectChanges();
+
+          expect(sends()).toBe('');
+        }
+      }
+    },
+  );
+
   it('says the price of the model is not known', () => {
     render(NOT_ASKED, { ...CAN_RUN, estimateUsd: null });
 
-    expect(tipOf(button()!)).toBe(
-      'Anthropic gets your name and the text of your CV. The price of this model is not known',
-    );
+    expect(tipOf(button()!)).toBe('The price of this model is not known');
   });
 
   it('names a model whose id is no name as its provider lists it', async () => {

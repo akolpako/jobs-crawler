@@ -1616,6 +1616,8 @@ export const en = {
     title: 'Your CV',
     dropTitle: 'Add your CV',
     dropText: 'PDF or Word (.docx), up to 5 MB.',
+    sentOnUpload: (provider: string) =>
+      `A file you choose is reviewed at once: ${provider} gets your name and the text of your CV.`,
     chooseFile: 'Choose file',
     reading: 'Reading',
     readingFile: (name: string) => `Reading ${name}…`,

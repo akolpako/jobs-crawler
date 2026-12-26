@@ -223,13 +223,14 @@ describe('CvFitPart', () => {
     expect(texts('.chip.found')).toEqual(['Kafka']);
   });
 
-  it('offers Get recommendations alone, what it reads and its price in the bubble', async () => {
+  it('offers Get recommendations, who gets what before it and its price in the bubble', async () => {
     await render(cvFit());
 
     expect(button().textContent?.trim()).toBe('Get recommendations');
-    expect(tipOf(button())).toBe(
-      'Anthropic gets the vacancy, your name and the text of your CV. About $0.04 (Settings → AI)',
-    );
+    expect(texts('app-cv-advice .sends')).toEqual([
+      'Anthropic gets the vacancy, your name and the text of your CV.',
+    ]);
+    expect(tipOf(button())).toBe('About $0.04 (Settings → AI)');
   });
 
   it('starts the call and shows that the provider reads the CV', async () => {

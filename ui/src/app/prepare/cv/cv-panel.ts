@@ -101,6 +101,15 @@ export class CvPanel {
         (finding) => finding.key === 'extraction' && finding.level === 'none',
       ) ?? false,
   );
+  /**
+   * Which provider gets a file that is chosen now: the server reviews an upload at once, unless something other than
+   * the text of the stored CV stops the advice; `null` then.
+   */
+  protected readonly sentOnUpload = computed(() => {
+    const advice = this.response()?.advice;
+    if (!advice || (advice.blockedBy !== null && advice.blockedBy !== 'no_text')) return null;
+    return this.t().cv.sentOnUpload(this.t().settings.ai.providers[advice.provider]);
+  });
   protected readonly findings = computed(() =>
     (this.cv()?.findings ?? []).map((finding) =>
       findingLine(this.t(), this.i18n.formats(), finding),

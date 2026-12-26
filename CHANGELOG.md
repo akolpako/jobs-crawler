@@ -44,7 +44,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 
 Nothing to do to update: the update is the same, and the database and the master key stay where they are. The stored documents change (schema 17), so an older version does not start on this database afterwards: take the backup first. Your models and limits stay as they are, and the key does not have to be entered again. Settings → AI looks different.
 
-If a script of yours calls `/api/model/settings`, `/api/model/key`, `/api/model/key/check` or `/api/model/choices`: these endpoints are gone, use `/api/model/plan`, `/api/model/providers/{provider}` and `/api/model/options` of the [REST API](docs/api.md).
+If a script of yours calls `/api/model/settings`, `/api/model/key`, `/api/model/key/check` or `/api/model/choices`: these endpoints are gone, use `/api/model/plan`, `/api/model/providers/{provider}` and `/api/model/options` of the [REST API](docs/api.md). A first key saved through `/api/model/providers/{provider}` switches on no task, so also store a plan with `PUT /api/model/plan`.
 
 Spellings of places that were waiting for the evaluation are recognised by themselves in the background after the start, and their vacancies get the places; a spelling whose place you took off keeps waiting, and now shows under Unrecognised places. If you copied the /jobs skill and its agents instead of linking them, copy `jobs-filter` again ([how](docs/skill.md)): it no longer sends the places of a refused call once more. The guide on candidates comes from the server.
 

@@ -18,11 +18,13 @@ import {
   cvRecipient,
   markedTier,
   onboardingPlan,
+  stagesOf,
   usedTier,
 } from './onboarding-ai';
 
+type Stage = ModelPlan['evaluate'];
 const NO_KEY = withProvider(NO_PROVIDER_KEY);
-const BUILTIN: AiAnswers = { mode: 'builtin', tier: null, cv: 'file', cvAdvice: null };
+const BUILTIN: AiAnswers = { chosenMode: 'builtin', tier: null, cv: 'file', cvAdvice: null };
 const CHOSEN: ModelPlan = withTasks(
   BALANCED,
   fixedTask('rating', 'claude-opus-5-5'),
@@ -33,10 +35,47 @@ function choicesOf(plan: ModelPlan) {
   return toDraft(plan).choices;
 }
 
+describe('who does Evaluate and Prepare', () => {
+  const stored = (evaluate: Stage, prepare: Stage): ModelPlan => ({
+    ...BALANCED,
+    evaluate,
+    prepare,
+  });
+
+  it.each<[Stage, Stage]>([
+    ['api', 'api'],
+    ['agent', 'agent'],
+    ['api', 'agent'],
+    ['agent', 'api'],
+  ])('keeps Evaluate %s and Prepare %s while page 8 is untouched', (evaluate, prepare) => {
+    expect(stagesOf(null, stored(evaluate, prepare))).toEqual({ evaluate, prepare });
+    expect(
+      onboardingPlan(OPTIONS, stored(evaluate, prepare), { ...BUILTIN, chosenMode: null }),
+    ).toMatchObject({ evaluate, prepare });
+  });
+
+  it('is the choice of page 8 once it was touched', () => {
+    expect(stagesOf('agent', stored('api', 'agent'))).toEqual({
+      evaluate: 'agent',
+      prepare: 'agent',
+    });
+    expect(stagesOf('builtin', null)).toEqual({ evaluate: 'api', prepare: 'api' });
+  });
+
+  it('is the agent on a new installation, and unknown before the plan was read', () => {
+    expect(stagesOf(null, EMPTY)).toEqual({ evaluate: 'agent', prepare: 'agent' });
+    expect(stagesOf(null, null)).toBeNull();
+  });
+});
+
 describe('the plan Onboarding stores', () => {
   describe('with the agent', () => {
     it('leaves Evaluate and Prepare to /jobs and keeps the choices', () => {
-      const draft = onboardingPlan(OPTIONS, CHOSEN, { ...BUILTIN, mode: 'agent', tier: 'quality' });
+      const draft = onboardingPlan(OPTIONS, CHOSEN, {
+        ...BUILTIN,
+        chosenMode: 'agent',
+        tier: 'quality',
+      });
 
       expect(draft).toEqual({ ...toDraft(CHOSEN), evaluate: 'agent', prepare: 'agent' });
     });
@@ -151,7 +190,7 @@ describe('who gets the CV at the end of Onboarding', () => {
   });
 
   it.each<[string, AiAnswers, typeof OPTIONS]>([
-    ['the agent', { ...BUILTIN, mode: 'agent' }, OPTIONS],
+    ['the agent', { ...BUILTIN, chosenMode: 'agent' }, OPTIONS],
     ['no key', BUILTIN, NO_KEY],
     ['no advice', { ...BUILTIN, cvAdvice: false }, OPTIONS],
     ['no CV', { ...BUILTIN, cv: 'none' }, OPTIONS],

@@ -9,7 +9,7 @@ import { connectCommand } from '../settings/ai/skill-dialog';
 import { money, sentTo } from '../settings/ai/task-models';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { EvaluationMode, OnboardingAnswers, Tier } from './onboarding-answers';
-import { markedTier, offeredProvider, onboardingPlan, tierPrice } from './onboarding-ai';
+import { markedTier, offeredProvider, onboardingPlan, stagesOf, tierPrice } from './onboarding-ai';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
 import { StepMore } from './step-more';
@@ -48,20 +48,23 @@ const TIERS: readonly Tier[] = ['economy', 'balanced', 'quality'];
     <div class="body split">
       <div class="mode" role="radiogroup" [attr.aria-label]="w().who">
         @for (mode of modes; track mode) {
-          <label [class.on]="answers.mode() === mode">
+          <label [class.on]="shown() === mode">
             <input
               class="sr"
               type="radio"
               name="ob-mode"
               [value]="mode"
-              [checked]="answers.mode() === mode"
-              (change)="answers.change(answers.mode, mode)"
+              [checked]="shown() === mode"
+              (change)="answers.change(answers.chosenMode, mode)"
             />
             {{ w()[mode] }}
           </label>
         }
       </div>
-      @switch (answers.mode()) {
+      @if (!shown() && plan.error()) {
+        <app-load-problem [text]="t().onboarding.finish.aiFailed" (retried)="plan.reload()" />
+      }
+      @switch (shown()) {
         @case ('agent') {
           <p class="what">{{ w().agentWhat }}</p>
           <section class="part aside" aria-labelledby="h-ex">
@@ -373,11 +376,19 @@ export class EvaluateStep {
   /** "Ввести ключ позже": the next page. */
   readonly later = output();
 
-  /** The AI settings are read only once the built-in evaluation is chosen. */
-  private readonly builtin = computed(() => this.answers.mode() === 'builtin');
   private readonly api = inject(JobsApi);
-  protected readonly options = this.api.modelOptions(() => this.builtin());
-  protected readonly plan = this.api.modelPlan(() => this.builtin());
+  /** Read unless the agent is chosen: an untouched choice shows what is stored. */
+  /** A signal of its own: a resource reads again whenever what its function reads changes. */
+  private readonly planWanted = computed(() => this.answers.chosenMode() !== 'agent');
+  protected readonly plan = this.api.modelPlan(() => this.planWanted());
+  /** Who evaluates as the page shows it; `null` until the stored plan says. */
+  protected readonly shown = computed<EvaluationMode | null>(() => {
+    const stored = this.plan.hasValue() ? this.plan.value() : null;
+    const stages = stagesOf(this.answers.chosenMode(), stored);
+    if (!stages) return null;
+    return stages.evaluate === 'agent' ? 'agent' : 'builtin';
+  });
+  protected readonly options = this.api.modelOptions(() => this.shown() === 'builtin');
 
   protected readonly dialog = signal(false);
   /** What storing or deleting the key has answered. */

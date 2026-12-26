@@ -3068,6 +3068,7 @@ export const de: Catalog = {
         rules: 'Regeln',
         collection: 'Sammlung',
         who: 'Bewertet von',
+        prepare: 'Vorbereitet von',
         key: 'API-Schlüssel',
         models: 'Modelle',
         cv: 'Lebenslauf',
@@ -3095,6 +3096,8 @@ export const de: Catalog = {
       notSaved: (message: string) => `Nicht gespeichert: ${message}`,
       conflict: 'Die Einstellungen wurden schon in einem anderen Tab gespeichert.',
       openApp: 'App öffnen',
+      cvNotShown: (provider: string) =>
+        `Lebenslauf nicht hochgeladen: ${provider} würde ihn sofort prüfen, und das wurde vor dem Abschluss nicht gesagt. Laden Sie ihn unter „Vorbereiten“ hoch.`,
       cvFailed: (message: string) =>
         `Lebenslauf nicht hochgeladen: ${message} Laden Sie ihn in Vorbereiten hoch.`,
       close: 'Schließen',

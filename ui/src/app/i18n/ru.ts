@@ -3028,6 +3028,7 @@ export const ru: Catalog = {
         rules: 'Правила',
         collection: 'Сбор',
         who: 'Оценивает',
+        prepare: 'Готовит',
         key: 'Ключ API',
         models: 'Модели',
         cv: 'CV',
@@ -3055,6 +3056,8 @@ export const ru: Catalog = {
       notSaved: (message: string) => `Не сохранено: ${message}`,
       conflict: 'Настройки уже заданы в другой вкладке.',
       openApp: 'Открыть приложение',
+      cvNotShown: (provider: string) =>
+        `CV не загружено: ${provider} получил бы его на проверку сразу, а до завершения об этом не было сказано. Загрузите его в Подготовке.`,
       cvFailed: (message: string) => `CV не загружено: ${message} Загрузите его в Подготовке.`,
       close: 'Закрыть',
       fixSites: 'Включить источники',

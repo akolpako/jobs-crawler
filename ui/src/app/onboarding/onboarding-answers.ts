@@ -51,7 +51,8 @@ export interface AnswersSnapshot {
   /** The sources switched on by page 7, by id. */
   readonly sites: readonly string[];
   readonly schedule: boolean;
-  readonly mode: EvaluationMode;
+  /** `null` while page 8 was not touched: who does the stages stays as stored. */
+  readonly chosenMode: EvaluationMode | null;
   /** `null` while the tier of the server stays. */
   readonly tier: Tier | null;
   readonly cv: CvChoice;
@@ -72,7 +73,7 @@ const FIRST: AnswersSnapshot = {
   notes: null,
   sites: [],
   schedule: false,
-  mode: 'agent',
+  chosenMode: null,
   tier: null,
   cv: 'file',
   cvAdvice: null,
@@ -127,7 +128,7 @@ export class OnboardingAnswers {
   private readonly storedNotes = signal<string | null>(null);
   readonly sites = signal<readonly string[]>([]);
   readonly schedule = signal(false);
-  readonly mode = signal<EvaluationMode>(FIRST.mode);
+  readonly chosenMode = signal<EvaluationMode | null>(null);
   readonly tier = signal<Tier | null>(null);
   readonly cv = signal<CvChoice>('file');
   readonly cvAdvice = signal<boolean | null>(null);
@@ -245,7 +246,7 @@ export class OnboardingAnswers {
       notes: this.storedNotes(),
       sites: this.sites(),
       schedule: this.schedule(),
-      mode: this.mode(),
+      chosenMode: this.chosenMode(),
       tier: this.tier(),
       cv: this.cv(),
       cvAdvice: this.cvAdvice(),
@@ -273,7 +274,7 @@ export class OnboardingAnswers {
     this.storedNotes.set(s.notes);
     this.sites.set(s.sites);
     this.schedule.set(s.schedule);
-    this.mode.set(s.mode);
+    this.chosenMode.set(s.chosenMode);
     this.tier.set(s.tier);
     this.cv.set(s.cv);
     this.cvAdvice.set(s.cvAdvice);
@@ -376,12 +377,22 @@ export function parseAnswers(value: unknown): AnswersSnapshot | null {
 
 const TIERS: readonly unknown[] = ['economy', 'balanced', 'quality'];
 
+/**
+ * A draft of an earlier version has `mode`, written also when page 8 was never touched. Its `agent` was the default, so
+ * only its `builtin` is surely a choice.
+ */
+function chosenMode(s: Record<string, unknown>): EvaluationMode | null {
+  const chosen = s['chosenMode'];
+  if (chosen === 'agent' || chosen === 'builtin') return chosen;
+  return s['mode'] === 'builtin' ? 'builtin' : null;
+}
+
 /** The answers of pages 7 to 9, which a draft of pages 3 to 6 does not have yet: the first ones in their place. */
 function later(s: Record<string, unknown>): Partial<AnswersSnapshot> {
   return {
     sites: strings(s['sites']) ? s['sites'] : FIRST.sites,
     schedule: s['schedule'] === true,
-    mode: s['mode'] === 'builtin' ? 'builtin' : 'agent',
+    chosenMode: chosenMode(s),
     tier: TIERS.includes(s['tier']) ? (s['tier'] as Tier) : null,
     cv: s['cv'] === 'none' ? 'none' : 'file',
     cvAdvice: typeof s['cvAdvice'] === 'boolean' ? s['cvAdvice'] : null,

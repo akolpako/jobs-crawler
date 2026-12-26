@@ -10,15 +10,31 @@ import {
   toDraft,
 } from '../settings/ai/plan-draft';
 import { isReady, providerIn, totalCost } from '../settings/ai/task-models';
-import { AnswersSnapshot } from './onboarding-answers';
+import { AnswersSnapshot, EvaluationMode } from './onboarding-answers';
 
 /** What pages 8 and 9 say about the models. */
-export type AiAnswers = Pick<AnswersSnapshot, 'mode' | 'tier' | 'cv' | 'cvAdvice'>;
+export type AiAnswers = Pick<AnswersSnapshot, 'chosenMode' | 'tier' | 'cv' | 'cvAdvice'>;
 
 const CV_TASKS: readonly AiTask[] = ['cv_review', 'cv_fit'];
 
 function hasModel(choice: Choice): boolean {
   return providerOf(choice) !== null;
+}
+
+export type Stages = Pick<PlanDraft, 'evaluate' | 'prepare'>;
+
+/**
+ * Who does Evaluate and Prepare once Onboarding ends: what page 8 chose, else what is stored. A new installation,
+ * with nothing saved and no key, starts with the agent. `null` while that depends on a plan not read yet.
+ */
+export function stagesOf(chosen: EvaluationMode | null, stored: ModelPlan | null): Stages | null {
+  if (chosen === 'agent') return { evaluate: 'agent', prepare: 'agent' };
+  if (chosen === 'builtin') return { evaluate: 'api', prepare: 'api' };
+  if (!stored) return null;
+  if (stored.version === null && isEmpty(toDraft(stored))) {
+    return { evaluate: 'agent', prepare: 'agent' };
+  }
+  return { evaluate: stored.evaluate, prepare: stored.prepare };
 }
 
 /** The provider Onboarding offers: the one of the presets. */
@@ -71,9 +87,9 @@ export function onboardingPlan(
   ready = keyReady(options),
 ): PlanDraft {
   const was = toDraft(stored);
-  if (answers.mode === 'agent') return { ...was, evaluate: 'agent', prepare: 'agent' };
+  const onApi: PlanDraft = { ...was, ...stagesOf(answers.chosenMode, stored)! };
+  if (onApi.evaluate === 'agent' && onApi.prepare === 'agent') return onApi;
   const advice = answers.cv === 'file' ? answers.cvAdvice : null;
-  const onApi: PlanDraft = { ...was, evaluate: 'api', prepare: 'api' };
   if (!ready) return advice === false ? withChoices(onApi, CV_TASKS, { kind: 'off' }) : onApi;
 
   const tier = answers.tier ?? usedTier(was) ?? 'balanced';
@@ -119,8 +135,9 @@ export function cvRecipient(
   stored: ModelPlan,
   answers: AiAnswers,
 ): ProviderOption | null {
-  if (answers.mode !== 'builtin' || answers.cv !== 'file') return null;
-  return readyProvider(options, onboardingPlan(options, stored, answers), 'cv_review');
+  if (answers.cv !== 'file') return null;
+  const draft = onboardingPlan(options, stored, answers);
+  return draft.prepare === 'api' ? readyProvider(options, draft, 'cv_review') : null;
 }
 
 /** The provider the CV would go to with the advice on, whether or not a key is there yet. */
@@ -129,7 +146,7 @@ export function adviceProvider(
   stored: ModelPlan,
   answers: AiAnswers,
 ): ProviderOption | undefined {
-  const wanted = { ...answers, mode: 'builtin', cv: 'file', cvAdvice: true } as const;
+  const wanted = { ...answers, chosenMode: 'builtin', cv: 'file', cvAdvice: true } as const;
   const draft = onboardingPlan(options, stored, wanted, true);
   return providerIn(options, providerOf(draft.choices.cv_review));
 }

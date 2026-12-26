@@ -3126,6 +3126,7 @@ export const en = {
         rules: 'Rules',
         collection: 'Collection',
         who: 'Evaluated by',
+        prepare: 'Prepared by',
         key: 'API key',
         models: 'Models',
         cv: 'CV',
@@ -3153,6 +3154,8 @@ export const en = {
       notSaved: (message: string) => `Not saved: ${message}`,
       conflict: 'The settings were already saved in another tab.',
       openApp: 'Open the app',
+      cvNotShown: (provider: string) =>
+        `CV not uploaded: ${provider} would review it at once, and this was not said before you finished. Upload it in Prepare.`,
       cvFailed: (message: string) => `CV not uploaded: ${message} Upload it in Prepare.`,
       close: 'Close',
       fixSites: 'Switch on sources',

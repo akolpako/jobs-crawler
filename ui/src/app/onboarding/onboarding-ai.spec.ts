@@ -126,12 +126,10 @@ describe('the plan Onboarding stores', () => {
     });
 
     it('keeps the preset of the other tasks for a CV task switched on again', () => {
-      const stored = withTasks(
-        BALANCED,
-        ...TASKS.map((task) => presetChoice(task, 'quality')),
-        offChoice('cv_review'),
-        offChoice('cv_fit'),
-      );
+      const quality = withTasks(BALANCED, ...TASKS.map((task) => presetChoice(task, 'quality')));
+      const stored = withTasks(quality, offChoice('cv_review'), offChoice('cv_fit'));
+      expect(adviceOn(stored, BUILTIN)).toBe(false);
+
       const draft = onboardingPlan(OPTIONS, stored, { ...BUILTIN, cvAdvice: true });
 
       expect(usedTier(draft)).toBe('quality');

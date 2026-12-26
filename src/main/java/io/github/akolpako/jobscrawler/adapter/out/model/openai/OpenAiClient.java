@@ -50,11 +50,14 @@ public class OpenAiClient implements ProviderClient {
 
     private static final int PAGE = 1000;
 
-    /** A general model; the list of OpenAI holds ids of every kind. */
-    private static final Pattern GENERAL = Pattern.compile("gpt-\\d.*");
+    /**
+     * A general model of GPT-5 or later, which reasons as every request here asks; the list of OpenAI holds ids of
+     * every kind.
+     */
+    private static final Pattern GENERAL = Pattern.compile("gpt-([5-9]|[1-9]\\d+)(\\D.*)?");
 
     private static final Pattern VARIANT = Pattern.compile(
-            "-(audio|realtime|live|transcribe|tts|translate|voice|image|search|instruct)(-|$)|-\\d{4}(-\\d{2}-\\d{2})?$");
+            "-(audio|chat|realtime|live|transcribe|tts|translate|voice|image|search|instruct)(-|$)|-\\d{4}(-\\d{2}-\\d{2})?$");
 
     /** From GPT-5.6 on a request says itself what is written to the cache. */
     private static final Pattern BREAKPOINTS = Pattern.compile("gpt-(5\\.([6-9]|\\d{2,})|([6-9]|\\d{2,}))(\\D.*)?");

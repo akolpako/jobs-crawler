@@ -16,7 +16,7 @@ Company briefs and rating summaries are written in your main language, whatever 
 
 OpenAI is not tested with the real service yet, only on made-up answers written from its documentation: please [open an issue](https://github.com/akolpako/jobs-crawler/issues/new/choose) if something fails.
 
-A task with a model of OpenAI sends to `api.openai.com` what this page says for that task. The presets Economy, Balanced and Better are models of Anthropic; a model of OpenAI is chosen for each task by hand. The list of models holds those of the server's price table and newer `gpt-<n>` models of the key, which have no price: a money limit cannot count them.
+A task with a model of OpenAI sends to `api.openai.com` what this page says for that task. The presets Economy, Balanced and Better are models of Anthropic; a model of OpenAI is chosen for each task by hand. The list of models holds those of the server's price table and other `gpt-<n>` models of the key from GPT-5 on, which have no price: a money limit cannot count them.
 
 What OpenAI's [documentation](https://developers.openai.com/api/docs/guides/your-data) said when this provider was added; check it there, as it is theirs to change:
 

@@ -38,7 +38,17 @@ class RatingMeasurementTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"--tier=best", "--repeats=0", "--limit=none", "--key=x", "--set=long"})
+        @ValueSource(
+                strings = {
+                    "--tier=best",
+                    "--repeats=0",
+                    "--limit=none",
+                    "--key=x",
+                    "--set=long",
+                    "--provider=gemini",
+                    "--provider=openai",
+                    "--model=gpt-9"
+                })
         void report_unusableArgument_measuresNothing(String argument) throws IOException {
             assertThat(report(rejecting, keyFile(), argument)).containsExactly(RatingMeasurement.USAGE);
         }
@@ -50,6 +60,31 @@ class RatingMeasurementTest {
 
             assertThat(report).contains("Model " + model + ", repeats 1, vacancies 10 in 1 batches");
             assertThat(rejecting.models).containsExactly(model);
+        }
+
+        @Test
+        void report_modelAndTier_measuresNothing() throws IOException {
+            assertThat(report(rejecting, keyFile(), "--model=claude-haiku-5-5", "--tier=economy"))
+                    .containsExactly(RatingMeasurement.USAGE);
+        }
+
+        @Test
+        void report_modelNamed_asksIt() throws IOException {
+            report(rejecting, keyFile(), "--model=claude-haiku-5-5", "--repeats=1", "--limit=100");
+
+            assertThat(rejecting.models).containsExactly("claude-haiku-5-5");
+        }
+
+        @Test
+        void report_openAiModel_asksItAndCountsItsPrice() throws IOException {
+            ScriptedRatings openAi = rejecting.asOpenAi();
+
+            List<String> report = report(
+                    openAi, keyFile(), "--provider=openai", "--model=gpt-6.1-terra", "--repeats=1", "--limit=100");
+
+            assertThat(report)
+                    .contains("Model gpt-6.1-terra, repeats 1, vacancies 10 in 1 batches", "Cost: $2.0000, limit $100");
+            assertThat(openAi.models).containsExactly("gpt-6.1-terra");
         }
 
         @Test
@@ -123,7 +158,7 @@ class RatingMeasurementTest {
         }
 
         private List<String> report(ScriptedRatings provider, String... arguments) {
-            return RatingMeasurement.report(List.of(arguments), purse -> new MeasuredModel(provider, purse));
+            return RatingMeasurement.report(List.of(arguments), (_, purse) -> new MeasuredModel(provider, purse));
         }
 
         private String keyFile() throws IOException {

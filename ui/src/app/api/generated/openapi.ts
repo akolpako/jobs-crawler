@@ -1338,6 +1338,10 @@ export interface components {
             /** Format: int32 */
             readonly to: number;
         };
+        readonly BriefSourceBody: {
+            readonly title: string | null;
+            readonly url: string;
+        };
         readonly BuiltInRunBody: {
             /** Format: int32 */
             readonly briefs: number;
@@ -1523,6 +1527,7 @@ export interface components {
         readonly CompanyBriefBody: {
             /** Format: date */
             readonly checkedAt: string;
+            readonly sources: readonly components["schemas"]["BriefSourceBody"][];
             readonly stale: boolean;
             readonly text: string;
         };
@@ -2446,7 +2451,7 @@ export interface components {
         /** @enum {string} */
         readonly ProviderFailure: "key_rejected" | "billing" | "model_unavailable" | "rejected_request" | "too_large" | "rate_limited" | "unavailable" | "cancelled";
         /** @enum {string} */
-        readonly ProviderKind: "anthropic";
+        readonly ProviderKind: "anthropic" | "openai";
         readonly ProviderOptionBody: {
             readonly checkOutcome: components["schemas"]["KeyCheckOutcome"] | null;
             /** Format: date-time */

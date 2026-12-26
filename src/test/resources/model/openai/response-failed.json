@@ -1,0 +1,7 @@
+{
+  "id": "resp_0ExampleFailed",
+  "object": "response",
+  "status": "failed",
+  "error": {"code": "server_error", "message": "Example failure"},
+  "output": []
+}

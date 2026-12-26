@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company.Brief;
 import io.github.akolpako.jobscrawler.domain.company.Company.Briefs;
 import io.github.akolpako.jobscrawler.domain.company.Company.InterviewStyle;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.company.CompanyLogo;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import java.time.Instant;
@@ -30,7 +31,12 @@ public abstract class CompanyRepositoryContract {
             .withRedFlags(new RedFlag("200 layoffs", "https://news.example.com/layoffs", YearMonth.of(2026, 3)))
             .withRating(3.9, 412, "kununu")
             .withBrief(new Briefs(
-                    new Brief("## Summary\nPostal services.", LocalDate.of(2026, 11, 13)),
+                    new Brief(
+                            "## Summary\nPostal services.",
+                            LocalDate.of(2026, 11, 13),
+                            List.of(
+                                    new WebPage("https://news.example.com/layoffs", "Layoffs"),
+                                    new WebPage("https://careers.example.com", null))),
                     new Brief("## Interviews\nTwo rounds.", LocalDate.of(2026, 11, 14))))
             .withReapplyAfter(LocalDate.of(2027, 5, 1))
             .withLogoStored("https://media.jobs.ch/images/1", Instant.parse("2026-11-20T08:00:00Z"))

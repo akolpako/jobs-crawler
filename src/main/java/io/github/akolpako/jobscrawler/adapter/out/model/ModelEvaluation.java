@@ -197,9 +197,9 @@ class ModelEvaluation implements EvaluationModel {
             BriefUpdate brief = json.treeToValue(input, BriefAnswer.class).toUpdate();
             if (LanguageCheck.isClearlyNotIn(brief.text(), call.language())) {
                 return new BriefReply.Refused(
-                        json.writeValueAsString(input), foreignBrief(call.language()), reply.usage());
+                        json.writeValueAsString(input), foreignBrief(call.language()), reply.usage(), reply.pages());
             }
-            return new BriefReply.Written(brief, reply.usage());
+            return new BriefReply.Written(brief.withSources(reply.pages()), reply.usage());
         } catch (MalformedReplyException e) {
             return new BriefReply.NotWritten(String.valueOf(e.getMessage()), reply.usage());
         } catch (JacksonException e) {

@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderAccessRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
@@ -39,6 +40,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatusName;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -322,11 +324,22 @@ public class CvAdviceService implements AdviseCvUseCase {
         };
     }
 
-    /** The provider of the task; one that is off has none, and is asked about with the one of the rating. */
-    private static ProviderKind providerOf(AiSettings settings, AiTask task) {
+    /**
+     * The provider of the task; one without a model is asked about with the one of the rating, and without that one
+     * with a provider there is a key of.
+     */
+    private ProviderKind providerOf(AiSettings settings, AiTask task) {
         return settings.choice(task)
                 .provider()
                 .or(() -> settings.choice(AiTask.RATING).provider())
+                .orElseGet(this::providerWithKey);
+    }
+
+    private ProviderKind providerWithKey() {
+        ProviderAccessRepository keys = wiring.parts().models().keys();
+        return Arrays.stream(ProviderKind.values())
+                .filter(provider -> keys.find(provider).isPresent())
+                .findFirst()
                 .orElse(TaskChoice.PRESET_PROVIDER);
     }
 

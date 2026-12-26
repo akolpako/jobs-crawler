@@ -221,6 +221,7 @@ export const en = {
       loadFailed: 'Could not read the settings of AI',
       providers: {
         anthropic: 'Anthropic',
+        openai: 'OpenAI',
       },
       key: {
         field: 'API key',

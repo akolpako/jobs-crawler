@@ -92,15 +92,11 @@ final class AnthropicConversation {
             if (!content.isEmpty()) {
                 messages.addObject().put("role", "assistant").set("content", content);
             }
-            messages.addObject().put("role", "user").put("content", askForTool(tool));
+            messages.addObject().put("role", "user").put("content", tool.askForCall());
             return Optional.empty();
         }
         return Optional.of(new ProviderReply(
                 input, text(content), stop == null ? "unknown" : stop, usage, json.writeValueAsString(reply)));
-    }
-
-    static String askForTool(ReplyTool tool) {
-        return "Give your answer now by calling the tool " + tool.name() + ".";
     }
 
     private static boolean endedTurn(@Nullable String stop) {

@@ -99,7 +99,7 @@ public final class ProviderHttp {
             }
             Refusal refusal = refusal(answer, path);
             ProviderException failure = dialect.failure(refusal);
-            Duration wait = retryWait(refusal, attempt);
+            Duration wait = retryWait(refusal, failure, attempt);
             if (wait == null || patience.endsWithin(wait, clock.instant())) {
                 throw failure;
             }
@@ -165,8 +165,9 @@ public final class ProviderHttp {
         }
     }
 
-    private @Nullable Duration retryWait(Refusal refusal, int attempt) {
-        if (attempt >= ATTEMPTS) {
+    private @Nullable Duration retryWait(Refusal refusal, ProviderException failure, int attempt) {
+        // An account without credit may be refused with the status of a limit of requests; waiting adds none.
+        if (attempt >= ATTEMPTS || failure.failure() == ProviderFailure.BILLING) {
             return null;
         }
         Duration backoff = BACKOFF.get(attempt - 1);

@@ -35,12 +35,24 @@ cd ui && npm test             # UI
 
 The regression of the duplicate rules needs labelled pairs of real vacancies, which stay out of git; without them the test is skipped: `mvn test -Dtest=DuplicateRegressionTest -Ddedup.pairs=<file>`.
 
-How often the built-in filter rejects a vacancy it should pass is measured on made-up vacancies with the real model of the tier Balanced (`FilterMeasurement`). It costs money and needs a file that holds nothing but an API key of Anthropic; no test and no build starts it:
+How often the built-in filter rejects a vacancy it should pass is measured on made-up vacancies with the real model of the tier Balanced (`FilterMeasurement`). It costs money and needs a file that holds nothing but an API key of the provider measured; no test and no build starts it:
 
 ```sh
 mvn -q spring-boot:test-run \
     -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.FilterMeasurement \
     -Dspring-boot.run.arguments="/path/to/key-file --repeats=1 --limit=0.30"
+```
+
+The measurements ask Anthropic unless `--provider=openai` is given, which needs `--model` with an id of `src/main/resources/model/openai.json` (`--tier` is for Anthropic only). The model is asked at its default effort:
+
+```sh
+mvn -q spring-boot:test-run \
+    -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.FilterMeasurement \
+    -Dspring-boot.run.arguments="/path/to/key-file --provider=openai --model=gpt-6-luna --repeats=1 --limit=0.30"
+
+mvn -q spring-boot:test-run \
+    -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.RatingMeasurement \
+    -Dspring-boot.run.arguments="/path/to/key-file --provider=openai --model=gpt-6.1-terra --set=postings --repeats=1 --limit=0.30"
 ```
 
 `--repeats` is how often each vacancy is judged, 20 unless given: the pass marks are fixed for 20, so a run with fewer only shows that it works and what it costs. No call starts once `--limit` dollars are spent (0.30 unless given); the few under way are paid on top. The report has the verdicts per vacancy, the words behind every wrong one and behind every rejection of the filter that did not stand, the pass marks, the tokens and the cost; a vacancy without a verdict counts against the marks. Without a key file nothing is asked. After a change of the filter's texts compare a run before it with one after it, on the same cases (`FilterCases`).
@@ -54,6 +66,14 @@ mvn -q spring-boot:test-run \
 ```
 
 `--tier` is `economy`, `balanced` (unless given) or `quality`. `--set` is `short` (unless given: `RatingCases`, vacancies of a few lines that say plainly what decides), `postings` (`PostingCases`, made-up postings of 350 to 600 words that say it once, late and in passing) or `reworded` (`RewordedCases`, eight more of that length, where a breach is told in other words than the rule's and an ordinary vacancy uses its words); a tier has to meet the pass marks on each set alone. Two of the postings leave the verdict open by the rules themselves: they are reported apart and count for no mark. `--repeats` is 5 unless given, the number its pass marks are fixed for, and `--limit` is 0.50 dollars unless given. The report has for every vacancy what was stored, the verdict of the first answer, the number of corrections and what was refused, and at the end the longest call in seconds, to compare with the read timeout of 5 minutes. The answers of a scripted model in the tests cannot show how a real one fills the schema: after a change of `submit_rating.json`, of the rating guide, of the instruction only Claude Haiku 5.5 gets (`RatingPrompt.PLAIN_BREACH`) or of a tier's large model run it, on every set, on every tier the change reaches. The sets are small and made up: met marks show that a change did no harm on them, not how often a real posting is judged wrong.
+
+One company brief, with its web search, is written by hand with `BriefMeasurement`. It prints the brief, the pages of the search, the tokens and the cost; `--city` is optional, `--limit` is 0.50 dollars unless given, and `--provider`, `--model` and `--tier` are as above:
+
+```sh
+mvn -q spring-boot:test-run \
+    -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.application.evaluation.BriefMeasurement \
+    -Dspring-boot.run.arguments="/path/to/key-file --company='<name>' --provider=openai --model=gpt-6-luna"
+```
 
 ## End-to-end tests
 

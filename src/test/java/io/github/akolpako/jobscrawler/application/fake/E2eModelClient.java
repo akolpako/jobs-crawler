@@ -53,6 +53,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The provider of the end-to-end server ({@code E2eServer}): it answers the check of a key from the key itself and never leaves the
@@ -66,6 +67,9 @@ import java.util.Objects;
  *   <li>{@code …nomodel}: only Sonnet 5.7;
  *   <li>any other key: Haiku 5.5, Sonnet 5.5, Sonnet 5 and Opus 5.5.
  * </ul>
+ *
+ * <p>An OpenAI key is refused or cannot be reached by the same words; any other one opens GPT-6 Luna, GPT-6.1 Terra,
+ * GPT-6.2 Sol and GPT-6.3 Astra.
  *
  * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
  * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
@@ -95,6 +99,12 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
     private static final OfferedModel OPUS = offered("claude-opus-5-5", "Claude Opus 5.5", "opus");
     private static final OfferedModel NEW_SONNET = offered("claude-sonnet-5-7", "Claude Sonnet 5.7", "sonnet");
 
+    private static final List<OfferedModel> OPENAI = List.of(
+            offered("gpt-6-luna", "gpt-6-luna", null),
+            offered("gpt-6.1-terra", "gpt-6.1-terra", null),
+            offered("gpt-6.2-sol", "gpt-6.2-sol", null),
+            offered("gpt-6.3-astra", "gpt-6.3-astra", null));
+
     @Override
     public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
         return models(provider, access);
@@ -108,6 +118,9 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
         }
         if (value.endsWith("offline")) {
             throw new ProviderException(ProviderFailure.UNAVAILABLE, "no connection (e2e)");
+        }
+        if (provider == ProviderKind.OPENAI) {
+            return OPENAI;
         }
         if (value.endsWith("fallback")) {
             return List.of(HAIKU, SONNET_OLD, OPUS);
@@ -250,7 +263,7 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
                 new FilterVerdict(breaches.isEmpty() ? Verdict.PASS : Verdict.REJECT, breaches, List.of()));
     }
 
-    private static OfferedModel offered(String id, String name, String line) {
+    private static OfferedModel offered(String id, String name, @Nullable String line) {
         return OfferedModelFixture.of(id, name, line).build();
     }
 }

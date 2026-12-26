@@ -1,0 +1,1 @@
+{"error": {"message": "Example message of rate-limit", "type": "requests", "param": null, "code": "rate_limit_exceeded"}}

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.anthropic.LiveAnthropic;
+import io.github.akolpako.jobscrawler.adapter.out.model.openai.LiveOpenAi;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
@@ -34,8 +35,13 @@ public final class MeasuredModel {
     }
 
     /** The model of the real provider. */
-    public static MeasuredModel live(Purse purse) {
-        return new MeasuredModel(LiveAnthropic.client(JSON), purse);
+    public static MeasuredModel live(ProviderKind provider, Purse purse) {
+        return new MeasuredModel(
+                switch (provider) {
+                    case ANTHROPIC -> LiveAnthropic.client(JSON);
+                    case OPENAI -> LiveOpenAi.client(JSON);
+                },
+                purse);
     }
 
     public ProviderKind provider() {

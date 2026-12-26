@@ -3242,6 +3242,18 @@ components:
       - key
       - label
       - to
+    BriefSourceBody:
+      type: object
+      properties:
+        title:
+          type:
+          - string
+          - "null"
+        url:
+          type: string
+      required:
+      - title
+      - url
     BuiltInRunBody:
       type: object
       properties:
@@ -3777,12 +3789,17 @@ components:
         checkedAt:
           type: string
           format: date
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/BriefSourceBody"
         stale:
           type: boolean
         text:
           type: string
       required:
       - checkedAt
+      - sources
       - stale
       - text
     CompanyInterviewStyle:
@@ -6582,6 +6599,7 @@ components:
       type: string
       enum:
       - anthropic
+      - openai
     ProviderOptionBody:
       type: object
       properties:

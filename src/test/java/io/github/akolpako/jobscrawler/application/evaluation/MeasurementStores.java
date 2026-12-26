@@ -42,7 +42,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiSettings;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
-import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -88,11 +87,11 @@ final class MeasurementStores {
                 .firstVersion(NOW));
     }
 
-    /** The key and the tier whose models a run of the built-in evaluation takes for its tasks. */
-    record Access(ProviderAccess access, ModelTier tier, TaskModels models) {
+    /** The key and the settings that give the tasks of the built-in evaluation their models. */
+    record Access(ProviderAccess access, AiSettings settings, TaskModels models) {
 
         TaskModel.Ready model(AiTask task) {
-            return (TaskModel.Ready) models.resolve(task, AiSettings.preset(tier), ModelLists.NOT_ASKED);
+            return (TaskModel.Ready) models.resolve(task, settings, ModelLists.NOT_ASKED);
         }
     }
 

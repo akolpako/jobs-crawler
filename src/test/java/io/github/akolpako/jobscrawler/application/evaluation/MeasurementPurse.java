@@ -60,8 +60,13 @@ final class MeasurementPurse implements MeasuredModel.Purse {
         return List.of(
                 "Calls answered: %d, failed: %d, not made since the limit was spent: %d"
                         .formatted(answered, failed, refused),
-                "Tokens: input %d, output %d, cache write %d, cache read %d"
-                        .formatted(usage.input(), usage.output(), usage.cacheWrite(), usage.cacheRead()),
+                "Tokens: input %d, output %d, cache write %d, cache read %d; web searches %d"
+                        .formatted(
+                                usage.input(),
+                                usage.output(),
+                                usage.cacheWrite(),
+                                usage.cacheRead(),
+                                usage.webSearches()),
                 "Longest call: %d s".formatted(Math.ceilDiv(longest.toMillis(), 1000L)),
                 "Cost: $%s, limit $%s%s"
                         .formatted(

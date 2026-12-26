@@ -4,7 +4,8 @@ import java.util.Locale;
 
 /** The service whose model evaluates vacancies. */
 public enum ProviderKind {
-    ANTHROPIC("Anthropic");
+    ANTHROPIC("Anthropic"),
+    OPENAI("OpenAI");
 
     private final String display;
 

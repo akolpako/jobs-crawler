@@ -1,0 +1,11 @@
+{
+  "id": "resp_0ExampleCutCall",
+  "object": "response",
+  "status": "incomplete",
+  "incomplete_details": {"reason": "max_output_tokens"},
+  "output": [
+    {"type": "function_call", "id": "fc_0ExampleCut", "call_id": "call_0ExampleCut", "status": "incomplete",
+     "name": "submit_filter", "arguments": "{\"verdicts\": [{\"vacancyId\": \"vac"}
+  ],
+  "usage": {"input_tokens": 1000, "output_tokens": 4000}
+}

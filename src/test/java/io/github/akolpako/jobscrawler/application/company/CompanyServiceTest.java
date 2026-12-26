@@ -244,6 +244,18 @@ class CompanyServiceTest {
         }
 
         @Test
+        void saveBrief_withSources_storesThemWithTheBrief() {
+            Company company = stored(CompanyFixture.create());
+            Company.WebPage news = new Company.WebPage("https://example.com/news", "News");
+
+            Company saved = service.saveBrief(
+                    company.id(),
+                    new BriefUpdate(BriefUpdate.Kind.SHORT, "## New", null, null, null).withSources(List.of(news)));
+
+            assertThat(saved.brief().shortBrief().sources()).containsExactly(news);
+        }
+
+        @Test
         void saveBrief_findings_replaceTheStoredOnes() {
             Company company = stored(CompanyFixture.create()
                     .withRedFlags(new Company.RedFlag("Old", "https://example.org/old", YearMonth.of(2025, 1)))

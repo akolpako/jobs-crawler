@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company.EmployerRating;
 import io.github.akolpako.jobscrawler.domain.company.Company.InterviewStyle;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
 import io.github.akolpako.jobscrawler.domain.company.Company.Target;
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.company.CompanyLogo;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -210,16 +211,35 @@ public record CompanyDocument(
         }
     }
 
-    record BriefDocument(String text, String checkedAt) {
+    /** @param sources {@code null} for a brief without them, those written before they were kept included */
+    record BriefDocument(
+            String text, String checkedAt, @Nullable List<PageDocument> sources) {
 
         static @Nullable BriefDocument from(@Nullable Brief brief) {
             return brief == null
                     ? null
-                    : new BriefDocument(brief.text(), brief.checkedAt().toString());
+                    : new BriefDocument(
+                            brief.text(),
+                            brief.checkedAt().toString(),
+                            brief.sources().isEmpty()
+                                    ? null
+                                    : brief.sources().stream()
+                                            .map(page -> new PageDocument(page.url(), page.title()))
+                                            .toList());
         }
 
         Brief toDomain() {
-            return new Brief(text, LocalDate.parse(Objects.requireNonNull(checkedAt, "checkedAt")));
+            List<PageDocument> pages = sources;
+            return new Brief(
+                    text,
+                    LocalDate.parse(Objects.requireNonNull(checkedAt, "checkedAt")),
+                    pages == null
+                            ? List.of()
+                            : pages.stream()
+                                    .map(page -> new WebPage(page.url(), page.title()))
+                                    .toList());
         }
     }
+
+    record PageDocument(String url, @Nullable String title) {}
 }

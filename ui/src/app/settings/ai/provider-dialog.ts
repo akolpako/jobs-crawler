@@ -21,6 +21,7 @@ import { TASKS } from './plan-draft';
 /** Where a provider gives out its keys. */
 const CONSOLES: Readonly<Record<ProviderKind, { readonly name: string; readonly url: string }>> = {
   anthropic: { name: 'console.anthropic.com', url: 'https://console.anthropic.com/settings/keys' },
+  openai: { name: 'platform.openai.com', url: 'https://platform.openai.com/api-keys' },
 };
 
 interface Result {

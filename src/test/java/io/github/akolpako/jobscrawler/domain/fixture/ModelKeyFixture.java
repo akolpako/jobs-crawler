@@ -17,6 +17,7 @@ public final class ModelKeyFixture {
     public static final String KEY = "sk-test-0000000000000000AbCd";
     public static final Instant SAVED_AT = Instant.parse("2026-12-05T09:00:00Z");
 
+    private ProviderKind provider = ProviderKind.ANTHROPIC;
     private String key = KEY;
     private Instant savedAt = SAVED_AT;
     private @Nullable KeyCheck check;
@@ -27,6 +28,11 @@ public final class ModelKeyFixture {
 
     public static ModelKeyFixture create() {
         return new ModelKeyFixture();
+    }
+
+    public ModelKeyFixture withProvider(ProviderKind provider) {
+        this.provider = provider;
+        return this;
     }
 
     public ModelKeyFixture withKey(String key) {
@@ -58,7 +64,6 @@ public final class ModelKeyFixture {
     }
 
     public ModelKey build() {
-        return new ModelKey(
-                ProviderKind.ANTHROPIC, ProviderAccess.of(new ApiKey(key)), savedAt, check, offered, version);
+        return new ModelKey(provider, ProviderAccess.of(new ApiKey(key)), savedAt, check, offered, version);
     }
 }

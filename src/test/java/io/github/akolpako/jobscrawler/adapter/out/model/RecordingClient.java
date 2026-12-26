@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.domain.company.Company.WebPage;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderAccess;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -19,9 +20,14 @@ final class RecordingClient implements ProviderClient {
 
     private final List<ProviderRequest> requests = new ArrayList<>();
     private @Nullable JsonNode input;
+    private List<WebPage> pages = List.of();
 
     void answers(@Nullable JsonNode toolInput) {
         this.input = toolInput;
+    }
+
+    void searched(WebPage... found) {
+        this.pages = List.of(found);
     }
 
     ProviderRequest request() {
@@ -54,6 +60,6 @@ final class RecordingClient implements ProviderClient {
         JsonNode given = input;
         return given == null
                 ? new ProviderReply(null, "I think they all pass.", "end_turn", USAGE, "{}")
-                : new ProviderReply(given, "", "tool_use", USAGE, "{}");
+                : new ProviderReply(given, "", "tool_use", USAGE, "{}", pages);
     }
 }

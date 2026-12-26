@@ -144,12 +144,17 @@ describe('AiPage', () => {
     await settle();
   }
 
-  async function enterKey(options = OPTIONS, plan: ModelPlan = { ...EMPTY, version: 0 }) {
+  async function enterKey(
+    options = OPTIONS,
+    plan: ModelPlan = { ...EMPTY, version: 0 },
+    path = PROVIDER,
+  ) {
     const field = element.querySelector<HTMLInputElement>('app-provider-dialog input')!;
     field.value = KEY;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await press('Save key');
-    http.expectOne({ url: PROVIDER, method: 'PUT' }).flush(options.providers[0]);
+    const saved = options.providers.find((each) => path.endsWith(each.provider));
+    http.expectOne({ url: path, method: 'PUT' }).flush(saved!);
     await readAgain(options, plan);
   }
 
@@ -257,6 +262,19 @@ describe('AiPage', () => {
       http.expectNone(PUT);
       const put = await save();
       expect(put.request.body).toMatchObject({ version: 0 });
+    });
+
+    it('fills nothing for a provider without presets', async () => {
+      const openai = { ...NO_PROVIDER_KEY, provider: 'openai', name: 'OpenAI' } as const;
+      const options = { ...OPTIONS, providers: [NO_PROVIDER_KEY, openai] };
+      await open(EMPTY, options);
+      element.querySelector<HTMLButtonElement>('button[aria-label="Set up: OpenAI"]')!.click();
+      await settle();
+
+      await enterKey(options, { ...EMPTY, version: 0 }, '/api/model/providers/openai');
+
+      expect(presets()).toEqual([]);
+      expect(element.querySelector('.savebar .bar')).toBeNull();
     });
 
     it('chooses a model only for the task it was entered for', async () => {

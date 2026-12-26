@@ -2,20 +2,23 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.MeasuredModel;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 /**
- * Measures the built-in filter with the real model of the tier balanced on {@link FilterCases}. A developer starts it
+ * Measures the built-in filter on {@link FilterCases} with a real model: that of the tier balanced, or one named by
+ * {@code --model}. A developer starts it
  * by hand with a key of their own (docs/development.md); no test and no build does, since it costs money. It never
  * says anything about the key or its file but that it cannot be used.
  */
 public final class FilterMeasurement {
 
-    static final String USAGE = "Nothing was measured: the arguments are <key file> [--repeats=20] [--limit=0.30].";
+    static final String USAGE = "Nothing was measured: the arguments are <key file> [--provider=anthropic|openai]"
+            + " [--model=<id of the table, needed for openai>] [--repeats=20] [--limit=0.30].";
 
     private static final Measurement.Defaults DEFAULTS =
             new Measurement.Defaults(FilterTally.REPEATS, new BigDecimal("0.30"), false, List.of(), USAGE);
@@ -27,15 +30,16 @@ public final class FilterMeasurement {
     }
 
     /** @param models gives each batch a model of its own, paid from the purse */
-    static List<String> report(List<String> args, Function<MeasuredModel.Purse, MeasuredModel> models) {
+    static List<String> report(List<String> args, BiFunction<ProviderKind, MeasuredModel.Purse, MeasuredModel> models) {
         return Measurement.report(args, DEFAULTS, order -> measure(order, models));
     }
 
-    private static List<String> measure(Measurement.Order order, Function<MeasuredModel.Purse, MeasuredModel> models) {
+    private static List<String> measure(
+            Measurement.Order order, BiFunction<ProviderKind, MeasuredModel.Purse, MeasuredModel> models) {
         List<FilterCase> cases = FilterCases.all();
         List<FilterBatchRun.Result> results = Measurement.sideBySide(FilterDeck.hands(cases, order.repeats()).stream()
                 .map(hand -> (Callable<FilterBatchRun.Result>)
-                        () -> new FilterBatchRun(hand.rules(), models.apply(order.purse()))
+                        () -> new FilterBatchRun(hand.rules(), models.apply(order.provider(), order.purse()))
                                 .filter(hand.cases(), order.access()))
                 .toList());
         List<String> failures = results.stream()

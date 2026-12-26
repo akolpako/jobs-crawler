@@ -18,7 +18,7 @@
 
 <p align="center">
   <b>Recopila ofertas de portales de empleo, hace que una IA las puntúe según tus criterios y lleva el seguimiento de tus candidaturas.</b><br>
-  Funciona en tu propio ordenador. La IA es tu propio agente, o Claude con tu clave de API.
+  Funciona en tu propio ordenador. La IA es tu propio agente, o Claude o un modelo de OpenAI con tu clave de API.
 </p>
 
 <p align="center">
@@ -103,7 +103,7 @@ Recopilar no requiere IA; puntuar, sí. Usa tu agente, tu clave de API o ambos.
 
 | | Tu agente | Tu clave de API |
 |---|---|---|
-| **Necesitas** | [Claude Code](https://claude.com/claude-code) u otro agente compatible con MCP | una clave de API de Anthropic (por ahora, solo Claude) |
+| **Necesitas** | [Claude Code](https://claude.com/claude-code) u otro agente compatible con MCP | una clave de API de Anthropic o de OpenAI |
 | **Pagas** | con el plan de tu agente | por token; con un límite de gasto por ejecución si lo fijas |
 | **Lo inicias** | en el chat: `/jobs run` en Claude Code | con el botón de inicio de Evaluate |
 
@@ -129,8 +129,15 @@ Ahora `/jobs run` recopila, evalúa e informa. [Todos los comandos y la configur
 
 Introduce la clave en Settings → AI y, si quieres, un límite de gasto por ejecución, y guarda los modelos propuestos; la primera es la más cara, porque se prepara una ficha de cada empresa. La evaluación solo empieza cuando pulsas el botón. [Qué se envía al proveedor](docs/ai.md).
 
+| Proveedor | Necesitas | Búsqueda web para las fichas de empresa | Probado |
+|---|---|---|---|
+| Anthropic | una clave de API de Anthropic | sí | con el servicio real |
+| OpenAI | una clave de API de OpenAI | sí | todavía no con la API real, solo con respuestas inventadas escritas según su documentación; [abre una incidencia](https://github.com/akolpako/jobs-crawler/issues/new/choose) si algo falla |
+
+Sin clave de API, la [skill /jobs](#la-skill-jobs) de Claude Code se encarga de las tareas de IA.
+
 > [!NOTE]
-> Con la clave y los modelos guardados, los consejos sobre tu CV se inician solos después de subirlo: esto envía su texto a Anthropic y cuesta dinero. Para evitarlo, pon *CV review* en *Off* en Settings → AI y guarda antes de subirlo.
+> Con la clave y los modelos guardados, los consejos sobre tu CV se inician solos después de subirlo: esto envía su texto al proveedor del modelo (Anthropic u OpenAI) y cuesta dinero. Para evitarlo, pon *CV review* en *Off* en Settings → AI y guarda antes de subirlo.
 
 ## Cómo funciona
 
@@ -189,7 +196,7 @@ El servidor actualiza por sí solo la base de datos al arrancar. No hay vuelta a
 
 Todo se guarda en la base de datos MongoDB de tu ordenador. Esto es lo que sale de él:
 
-- **A la IA** (tu agente, o Anthropic con tu clave): las ofertas y tus criterios. El texto de tu CV solo se le envía para obtener consejos sobre él, que con [tu clave de API](#tu-clave-de-api) se inician al subirlo.
+- **A la IA** (tu agente, o Anthropic u OpenAI con tu clave): las ofertas y tus criterios. El texto de tu CV solo se le envía para obtener consejos sobre él, que con [tu clave de API](#tu-clave-de-api) se inician al subirlo.
 - **A la búsqueda web de la IA:** los nombres de las empresas, para elaborar sus fichas.
 - **A los portales de empleo que hayas activado:** tus palabras de búsqueda y ubicaciones.
 - **A los sitios web de las empresas que contratan:** solicitudes de la página de una oferta cuando el portal de empleo no da su texto completo.

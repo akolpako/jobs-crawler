@@ -5,6 +5,7 @@ import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.HA
 import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.OPUS;
 import static io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture.SONNET;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeAgentActivity;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
@@ -186,6 +187,46 @@ class ModelOptionsServiceTest {
     @Test
     void options_table_tellTheVacanciesOfATypicalRun() {
         assertThat(service.options().typicalVacancies()).isEqualTo(100);
+    }
+
+    @Nested
+    class OpenAi {
+
+        private final ModelOptionsService overBoth = new ModelOptionsService(
+                keys,
+                new FakeModelTables(ModelTableFixture.create().build(), ModelTableFixture.openAi()),
+                new FakeEvaluationModel(),
+                activity);
+
+        @Test
+        void options_openAiKey_giveEffortsPricesAndEstimates() {
+            keys.save(ModelKeyFixture.create()
+                    .withProvider(ProviderKind.OPENAI)
+                    .withOffered(
+                            CHECKED,
+                            OfferedModelFixture.of(ModelTableFixture.TERRA, ModelTableFixture.TERRA, "gpt"),
+                            OfferedModelFixture.of("gpt-7", "gpt-7", "gpt"))
+                    .build());
+
+            ProviderOption provider = providerOf(ProviderKind.OPENAI);
+
+            assertThat(provider.models())
+                    .extracting(ModelOption::id, ModelOption::name, ModelOption::defaultEffort, ModelOption::pricing)
+                    .containsExactly(
+                            tuple(ModelTableFixture.TERRA, "GPT-6.1 Terra", Effort.MEDIUM, Pricing.KNOWN),
+                            tuple("gpt-7", "gpt-7", null, Pricing.UNKNOWN));
+            assertThat(provider.models().getFirst().efforts()).isEqualTo(ALL_LEVELS);
+            assertThat(provider.models().getFirst().costs())
+                    .containsEntry(AiTask.RATING, new BigDecimal("0.1200"))
+                    .containsEntry(AiTask.COMPANY_BRIEFS, new BigDecimal("1.2000"));
+        }
+
+        private ProviderOption providerOf(ProviderKind kind) {
+            return overBoth.options().providers().stream()
+                    .filter(option -> option.provider() == kind)
+                    .findFirst()
+                    .orElseThrow();
+        }
     }
 
     @Nested

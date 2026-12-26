@@ -29,7 +29,7 @@ A refusal, something the client can fix (REST 400, 404 or 409 with its `detail`,
 | `POST /api/duplicates/recheck` | compares the vacancies in Review once more with the vacancies of their company by today's rules of duplicates and answers the counts by verdict; `409` while a collection runs; no request to a site |
 | `GET /api/vacancies/{id}/related` | the group of similar vacancies, the vacancy included, earliest found first: every vacancy reached through merges and `duplicateOf` links in either direction, each with its tie and the latest entry of the journal on it (`null` for a link made before the journal) |
 | `GET /api/vacancies/{id}/compare/{otherId}` | both texts cut into chunks by character index, `common`, `own` or `skipped` (a line our adapters append), by the same words and shingles as the check for duplicates, with the containment |
-| `GET /api/companies`, `GET /api/companies/{id}` | companies with briefs |
+| `GET /api/companies`, `GET /api/companies/{id}` | companies with briefs; `sources` of a brief lists the web pages its search used (`url`, `title` or `null`), empty for a brief of Anthropic, of the agent or written before |
 | `GET /api/companies/logos` | the ids of the companies with a logo |
 | `POST /api/companies/logos/recheck` | lists the companies whose site alone was refused for want of `/apple-touch-icon.png`, before the server read home pages, in `company_logos_missing` again and answers how many and which; a refusal of a picture stays, a second call lists none; no request to a site |
 | `GET /api/companies/{id}/logo` | the company's logo, a PNG of 128 by 128 pixels; `404` when it has none (`logo: false` in the company), and the UI shows the letters of its name |

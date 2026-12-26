@@ -130,7 +130,7 @@ class FilterMeasurementTest {
         }
 
         private List<String> report(ScriptedProvider provider, String... arguments) {
-            return FilterMeasurement.report(List.of(arguments), purse -> new MeasuredModel(provider, purse));
+            return FilterMeasurement.report(List.of(arguments), (_, purse) -> new MeasuredModel(provider, purse));
         }
 
         private String keyFile() throws IOException {

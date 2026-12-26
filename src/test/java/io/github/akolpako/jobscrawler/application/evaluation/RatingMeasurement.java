@@ -2,20 +2,23 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.MeasuredModel;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 /**
- * Measures the rating step of the built-in evaluation with the real large model of a tier on a
+ * Measures the rating step of the built-in evaluation with a real model, the large one of a tier or one named by
+ * {@code --model}, on a
  * {@link RatingSet}: whether a vacancy that breaks a hard rule is rejected and an ordinary one rated. A developer starts it by hand with
  * a key of their own, as {@link FilterMeasurement}.
  */
 public final class RatingMeasurement {
 
     static final String USAGE = "Nothing was measured: the arguments are <key file> [--tier=economy|balanced|quality]"
+            + " [--provider=anthropic|openai] [--model=<id of the table, needed for openai, not with --tier>]"
             + " [--set=short|postings|reworded] [--repeats=5] [--limit=0.50].";
 
     private static final Measurement.Defaults DEFAULTS =
@@ -28,16 +31,17 @@ public final class RatingMeasurement {
     }
 
     /** @param models gives each batch a model of its own, paid from the purse */
-    static List<String> report(List<String> args, Function<MeasuredModel.Purse, MeasuredModel> models) {
+    static List<String> report(List<String> args, BiFunction<ProviderKind, MeasuredModel.Purse, MeasuredModel> models) {
         return Measurement.report(args, DEFAULTS, order -> measure(order, models));
     }
 
-    private static List<String> measure(Measurement.Order order, Function<MeasuredModel.Purse, MeasuredModel> models) {
+    private static List<String> measure(
+            Measurement.Order order, BiFunction<ProviderKind, MeasuredModel.Purse, MeasuredModel> models) {
         RatingSet set = RatingSet.named(order.set());
         List<RatingBatchRun.Result> results =
                 Measurement.sideBySide(FilterDeck.hands(set.all(), order.repeats()).stream()
                         .map(hand -> (Callable<RatingBatchRun.Result>)
-                                () -> new RatingBatchRun(hand.rules(), models.apply(order.purse()))
+                                () -> new RatingBatchRun(hand.rules(), models.apply(order.provider(), order.purse()))
                                         .rate(hand.cases(), order.access()))
                         .toList());
         List<String> failures = results.stream()

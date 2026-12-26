@@ -28,25 +28,31 @@ final class ScriptedRatings implements ProviderClient {
     private final String rule;
     private final String phrase;
     private final int bareAnswers;
+    private final ProviderKind provider;
 
-    private ScriptedRatings(String rule, String phrase, int bareAnswers) {
+    private ScriptedRatings(String rule, String phrase, int bareAnswers, ProviderKind provider) {
         this.rule = rule;
         this.phrase = phrase;
         this.bareAnswers = bareAnswers;
+        this.provider = provider;
     }
 
     static ScriptedRatings rejecting(String rule, String phrase) {
-        return new ScriptedRatings(rule, phrase, 0);
+        return new ScriptedRatings(rule, phrase, 0, ProviderKind.ANTHROPIC);
     }
 
     /** Leaves the rule and the quote out of the rejection in this many answers, as the first ones. */
     ScriptedRatings withBareAnswers(int answers) {
-        return new ScriptedRatings(rule, phrase, answers);
+        return new ScriptedRatings(rule, phrase, answers, provider);
+    }
+
+    ScriptedRatings asOpenAi() {
+        return new ScriptedRatings(rule, phrase, bareAnswers, ProviderKind.OPENAI);
     }
 
     @Override
     public ProviderKind provider() {
-        return ProviderKind.ANTHROPIC;
+        return provider;
     }
 
     @Override

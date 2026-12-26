@@ -122,7 +122,8 @@ export class OnboardingWrite {
       await this.api.uploadCv(file, null);
     } catch (error) {
       const words = this.i18n.t();
-      this.notice.say(words.onboarding.finish.cvFailed(problemMessage(error, words.problem)));
+      const reason = sentence(problemMessage(error, words.problem));
+      this.notice.say(words.onboarding.finish.cvFailed(reason));
     }
   }
 }

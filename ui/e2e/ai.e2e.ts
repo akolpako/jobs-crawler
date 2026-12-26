@@ -1,5 +1,6 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
 import { expect, expectAccessible, SERVER, test, withoutBubble } from './fixtures';
+import { balanced, changePlan, storedPlan, storeKey } from './cv-testing';
 
 /**
  * Settings → AI on the provider of the end-to-end server (`E2eModelClient`): the word a key ends with picks how the
@@ -11,46 +12,19 @@ const NO_MODEL_KEY = 'sk-ant-e2e-invented-nomodel';
 const COST_LIMIT = 'Stop at … $ a run (empty: no limit)';
 const ACCEPTED = 'Anthropic: key accepted, 4 models.';
 
-interface Plan {
-  evaluate: string;
-  prepare: string;
-  limits: { costUsd: number };
-  tasks: { task: string; choice: string; tier: string | null; model: string | null }[];
-}
-
 async function open(page: Page): Promise<void> {
   await page.goto('/settings/ai');
   await expect(page.getByRole('button', { name: /^Rating: / })).toBeVisible();
 }
 
-async function storeKey(request: APIRequestContext, key = KEY): Promise<void> {
-  const response = await request.put(`${SERVER}/api/model/providers/anthropic`, { data: { key } });
-  expect(response.ok()).toBe(true);
-}
-
-async function storedPlan(request: APIRequestContext): Promise<Plan> {
-  return (await request.get(`${SERVER}/api/model/plan`)).json();
-}
-
-async function storePlan(
-  request: APIRequestContext,
-  change: (stored: Plan) => object,
-): Promise<void> {
-  const stored = await storedPlan(request);
-  const data = { ...stored, ...change(stored) };
-  expect((await request.put(`${SERVER}/api/model/plan`, { data })).ok()).toBe(true);
-}
-
 /** The key is stored and every task follows Balanced. */
 async function storeBalanced(request: APIRequestContext, key = KEY): Promise<void> {
   await storeKey(request, key);
-  await storePlan(request, ({ tasks }) => ({
-    tasks: tasks.map((task) => ({ ...task, choice: 'preset', tier: 'balanced' })),
-  }));
+  await changePlan(request, balanced);
 }
 
 function storeCostLimit(request: APIRequestContext, costUsd: number): Promise<void> {
-  return storePlan(request, ({ limits }) => ({ limits: { ...limits, costUsd } }));
+  return changePlan(request, ({ limits }) => ({ limits: { ...limits, costUsd } }));
 }
 
 async function storedCostLimit(request: APIRequestContext): Promise<number> {
@@ -166,7 +140,7 @@ test.describe('Settings, AI', () => {
   });
 
   test('keeps the stored key when its replacement is refused', async ({ page, request }) => {
-    await storeKey(request);
+    await storeKey(request, KEY);
     await open(page);
 
     await page.getByRole('button', { name: 'Change: Anthropic' }).click();
@@ -424,7 +398,7 @@ test.describe('Settings, AI', () => {
 
     test('does not scroll sideways', async ({ page, request }) => {
       await storeBalanced(request);
-      await storePlan(request, () => ({ prepare: 'agent' }));
+      await changePlan(request, () => ({ prepare: 'agent' }));
       await open(page);
       await withoutBubble(page);
 

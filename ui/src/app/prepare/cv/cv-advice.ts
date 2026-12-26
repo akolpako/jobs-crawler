@@ -43,11 +43,11 @@ interface Retry {
 /**
  * The recommendations of the model in one of the states of their call, each one phrase: what stops it (no key, the task
  * off or without a model) as a row with the button to Settings → AI, Prepare left to the agent as a row with its
- * command, not asked yet as the button alone, running as a line, failed as a row with the fix, and done as the
- * recommendations (projected) with the day they were checked, the model and what it cost, or the agent that wrote them,
- * and Check again. Done ones stay when a blocker comes later: its row stands under them instead of the button.
- * Wherever a button sends something, a line before it says which provider gets what; the price of the call is in the
- * bubble of the button.
+ * command, a CV without text as a line, not asked yet as the button alone, running as a line, failed as a row with the
+ * fix, and done as the recommendations (projected) with the day they were checked, the model and what it cost, or the
+ * agent that wrote them, and Check again. Done ones stay when a blocker comes later: its row stands under them instead
+ * of the button. Wherever a button sends something, a line before it says which provider gets what; the price of the
+ * call is in the bubble of the button.
  */
 @Component({
   selector: 'app-cv-advice',
@@ -168,7 +168,7 @@ export class CvAdvicePart {
   protected readonly t = this.i18n.t;
   readonly call = input.required<AdviceCall>();
   readonly advice = input.required<CvAdvice>();
-  /** What the model reads: the CV alone or a vacancy next to it; it names the call in the bubble of its button. */
+  /** What the model reads, the CV alone or a vacancy next to it: the task asked and what the line says it gets. */
   readonly target = input<'cv' | 'vacancy'>('cv');
   /** The running call was started in another tab: the start answered 409. */
   readonly busy = input(false);

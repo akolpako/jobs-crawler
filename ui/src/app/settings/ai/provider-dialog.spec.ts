@@ -67,6 +67,7 @@ describe('ProviderDialog', () => {
 
     expect(textOf(element.querySelector('h2'))).toBe('Set up Anthropic');
     expect(field().type).toBe('password');
+    expect(field().autocomplete).toBe('off');
     expect(element.querySelector('a')!.getAttribute('href')).toBe(
       'https://console.anthropic.com/settings/keys',
     );
@@ -84,6 +85,32 @@ describe('ProviderDialog', () => {
 
     expect(request.request.body).toEqual({ key: KEY });
     expect(said.stored).toEqual([ANTHROPIC]);
+  });
+
+  it('saves once however often it is pressed and keeps the focus', async () => {
+    open(NO_PROVIDER_KEY);
+    field().value = KEY;
+    field().dispatchEvent(new Event('input'));
+    button('Save key').focus();
+
+    await press('Save key');
+    await press('Save key');
+
+    expectBusy(button('Save key'));
+    expect(document.activeElement).toBe(button('Save key'));
+    http.expectOne({ url: URL, method: 'PUT' }).flush(ANTHROPIC);
+  });
+
+  it('checks once however often it is pressed and keeps the focus', async () => {
+    open(ANTHROPIC);
+    button('Check key').focus();
+
+    await press('Check key');
+    await press('Check key');
+
+    expectBusy(button('Check key'), button('Delete key'), button('Save key'));
+    expect(document.activeElement).toBe(button('Check key'));
+    http.expectOne(`${URL}/check`).flush(ANTHROPIC);
   });
 
   it('goes to the empty field instead of saving nothing', async () => {

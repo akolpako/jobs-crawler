@@ -37,6 +37,6 @@ The PNG of the social preview is made from its SVG with Chromium (for example a 
 
 The scenes are in [`ui/readme/tour.mjs`](../../ui/readme/tour.mjs). A film is a list of states, not a video: each step takes a screenshot of the settled page and says how long it stays, and ffmpeg joins them with one palette per film. That keeps a 30-second GIF under a megabyte and its text sharp. The pointer and the key pressed are drawn into the page, because a screenshot has neither.
 
-In the onboarding film two things differ from an installation: the address in `.mcp.json` is written over with an installation's (`localhost:8731`), and the made-up site of the test server is hidden on the Sources page. The dates in the pictures are those of the day the script ran.
+In the onboarding film two things differ from an installation: the address of the server in the command that connects the agent is written over with an installation's (`localhost:8731`), and the made-up site of the test server is hidden on the Sources page. The dates in the pictures are those of the day the script ran.
 
 When a scene fails after a change of the UI, its step names the element it did not find: update the scene as a test would be updated.

@@ -1,4 +1,5 @@
 import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { KEY, saveKey } from './cv-testing';
 import { expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
@@ -225,8 +226,7 @@ for (const [width, height] of [
     test.use({ viewport: { width, height }, colorScheme: width < 900 ? 'dark' : 'light' });
 
     test('AI shows the refusal in view and keeps the choice', async ({ page, request }) => {
-      const key = { key: 'sk-ant-e2e-invented-0000-Xq7d' };
-      expect((await request.put(`${SERVER}/api/model/key`, { data: key })).ok()).toBe(true);
+      await saveKey(request, KEY);
       const economy = page.getByRole('button', { name: 'Economy', exact: true });
       await page.goto('/settings/ai');
       await economy.click();

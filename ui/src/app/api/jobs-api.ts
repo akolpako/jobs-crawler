@@ -14,16 +14,7 @@ import { Company, CompanyEdit } from './company';
 import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaSave, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
-import {
-  ModelChoices,
-  ModelKey,
-  ModelOptions,
-  ModelPlan,
-  ModelSettings,
-  ModelUsage,
-  ProviderKind,
-  ProviderOption,
-} from './model';
+import { ModelOptions, ModelPlan, ModelUsage, ProviderKind, ProviderOption } from './model';
 import { ModelAnswer, ModelCalls } from './model-calls';
 import {
   OnboardedResponse,
@@ -268,11 +259,6 @@ export class JobsApi {
     );
   }
 
-  /** The AI settings of this machine; the defaults until they are saved. */
-  modelSettings() {
-    return httpResource<ModelSettings>(() => '/api/model/settings');
-  }
-
   /**
    * The providers, their models, the tasks and the presets a plan is made of; no call to a provider. With `wanted`,
    * only while it says so.
@@ -329,11 +315,6 @@ export class JobsApi {
     return httpResource<ModelUsage>(() => '/api/model/usage');
   }
 
-  /** The AI settings as stored now, for the question before a built-in run. */
-  readModelSettings(): Promise<ModelSettings> {
-    return firstValueFrom(this.http.get<ModelSettings>('/api/model/settings'));
-  }
-
   /**
    * Starts the built-in evaluation. Rejects with a 409 while one runs or nothing waits, a 400 without a key or with a
    * model of unknown price.
@@ -371,50 +352,6 @@ export class JobsApi {
     return firstValueFrom(
       this.http.post<Run>(`/api/evaluation/runs/${encodeURIComponent(id)}/stop`, null),
     );
-  }
-
-  /** Answers 409 when `version` is not the stored one. */
-  saveModelSettings(settings: ModelSettings): Promise<ModelSettings> {
-    return firstValueFrom(this.http.put<ModelSettings>('/api/model/settings', settings));
-  }
-
-  /** The key of the provider, never the key itself. */
-  modelKey() {
-    return httpResource<ModelKey>(() => '/api/model/key');
-  }
-
-  readModelKey(): Promise<ModelKey> {
-    return firstValueFrom(this.http.get<ModelKey>('/api/model/key'));
-  }
-
-  saveModelKey(key: string): Promise<ModelKey> {
-    return firstValueFrom(this.http.put<ModelKey>('/api/model/key', { key }));
-  }
-
-  deleteModelKey(): Promise<ModelKey> {
-    return firstValueFrom(this.http.delete<ModelKey>('/api/model/key'));
-  }
-
-  /**
-   * Asks the provider for the models of the stored key; spends no tokens. Answers 400 when the provider refuses the
-   * key and 503 when it cannot be reached; the outcome is stored either way.
-   */
-  checkModelKey(): Promise<ModelKey> {
-    return firstValueFrom(this.http.post<ModelKey>('/api/model/key/check', null));
-  }
-
-  /**
-   * What each tier gives now, counted from the last check of the key without asking the provider. Each new value of
-   * `revision` reads them anew and drops a read still under way, which a reload would keep; the server ignores `read`.
-   */
-  modelChoices(revision: () => number) {
-    return httpResource<ModelChoices>(() => {
-      const read = revision();
-      return {
-        url: '/api/model/choices',
-        params: read ? { read: String(read) } : ({} as Record<string, string>),
-      };
-    });
   }
 
   /** The reasons to reject a vacancy, from the active criteria: the most used first, `other` last. */

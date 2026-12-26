@@ -1,4 +1,5 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
+import { changePlan, saveKey } from './cv-testing';
 import { expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
@@ -8,15 +9,6 @@ import { expect, expectAccessible, SERVER, test } from './fixtures';
 const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
 const ON_SKILL = 'Run /jobs evaluate in Claude Code';
 const NO_MODEL_KEY = 'sk-ant-e2e-invented-nomodel';
-
-interface Plan {
-  tasks: { task: string }[];
-}
-
-async function saveKey(request: APIRequestContext, key: string): Promise<void> {
-  const response = await request.put(`${SERVER}/api/model/key`, { data: { key } });
-  expect(response.ok()).toBe(true);
-}
 
 /** The key that takes every model and the vacancies of `E2eFilterBatch` waiting for the filter. */
 async function readyToEvaluate(request: APIRequestContext): Promise<void> {
@@ -47,16 +39,6 @@ async function evaluateFromDigest(page: Page): Promise<void> {
       name: /^(Start the built-in evaluation|Nothing to evaluate: the queues are empty)$/,
     }),
   ).toBeVisible({ timeout: 20_000 });
-}
-
-/** Changes the stored plan of the AI tasks. */
-async function storePlan(
-  request: APIRequestContext,
-  change: (stored: Plan) => object,
-): Promise<void> {
-  const stored: Plan = await (await request.get(`${SERVER}/api/model/plan`)).json();
-  const data = { ...stored, ...change(stored) };
-  expect((await request.put(`${SERVER}/api/model/plan`, { data })).ok()).toBe(true);
 }
 
 /** The model of each task in the pane of the selected run. */
@@ -136,7 +118,7 @@ test.describe('Built-in evaluation', () => {
 
   test('shows the model and the effort of each task of a run', async ({ page, request }) => {
     await readyToEvaluate(request);
-    await storePlan(request, ({ tasks }) => ({
+    await changePlan(request, ({ tasks }) => ({
       tasks: tasks.map((task) =>
         task.task === 'rating'
           ? {
@@ -164,7 +146,7 @@ test.describe('Built-in evaluation', () => {
     request,
   }) => {
     await readyToEvaluate(request);
-    await storePlan(request, () => ({ evaluate: 'agent' }));
+    await changePlan(request, () => ({ evaluate: 'agent' }));
     await page.goto('/evaluate');
 
     const play = stripButton(page);
@@ -250,7 +232,7 @@ test.describe('Built-in evaluation by touch', () => {
 
   test('a tap on the grey play says why', async ({ page, request }) => {
     await readyToEvaluate(request);
-    await storePlan(request, () => ({ evaluate: 'agent' }));
+    await changePlan(request, () => ({ evaluate: 'agent' }));
     await page.goto('/digest');
 
     // Playwright waits for an `aria-disabled` button to be enabled; a finger does not.

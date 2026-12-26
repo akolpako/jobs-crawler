@@ -377,9 +377,9 @@ export class EvaluateStep {
   readonly later = output();
 
   private readonly api = inject(JobsApi);
-  /** Read unless the agent is chosen: an untouched choice shows what is stored. */
   /** A signal of its own: a resource reads again whenever what its function reads changes. */
   private readonly planWanted = computed(() => this.answers.chosenMode() !== 'agent');
+  /** Read unless the agent is chosen: an untouched choice shows what is stored. */
   protected readonly plan = this.api.modelPlan(() => this.planWanted());
   /** Who evaluates as the page shows it; `null` until the stored plan says. */
   protected readonly shown = computed<EvaluationMode | null>(() => {

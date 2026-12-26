@@ -41,6 +41,9 @@
         {{ w.delete }}
       </button>
     </div>
+    @if (sentOnUpload(); as line) {
+      <p class="sends">{{ line }}</p>
+    }
     @if (uploading(); as name) {
       <app-cv-line class="note-line" kind="run" [label]="w.reading">{{
         w.readingFile(name)
@@ -99,6 +102,9 @@
     <div class="drop">
       <h3>{{ w.dropTitle }}</h3>
       <p>{{ w.dropText }}</p>
+      @if (sentOnUpload(); as line) {
+        <p class="sends">{{ line }}</p>
+      }
       @if (uploading(); as name) {
         <app-cv-line class="reading" kind="run" [label]="w.reading">{{
           w.readingFile(name)

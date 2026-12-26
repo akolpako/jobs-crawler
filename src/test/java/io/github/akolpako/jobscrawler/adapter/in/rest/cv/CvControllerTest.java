@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
@@ -71,15 +72,18 @@ class CvControllerTest {
                "count": null, "columns": null, "tables": null, "textBoxes": null, "examples": [], "size": null,
                "language": null, "vacancyLanguage": null, "source": null, "keywords": [], "role": null}],
              "review": {"state": "done", "runId": "run-1", "at": "2026-12-01T09:05:00Z", "by": "built_in",
-              "model": "claude-sonnet-5-5", "costUsd": 0.04, "reason": null,
+              "model": "claude-sonnet-5-5", "provider": "anthropic", "costUsd": 0.04, "reason": null,
               "recommendations": [{"area": "headline", "priority": "high",
                "cvQuote": "Senior Java Engineer at Example Systems AG", "problem": "The headline names no skill",
                "suggestion": "Name your main skill next to your role"}]}},
-             "advice": {"canRun": true, "blockedBy": null, "estimateUsd": 0.05}}""";
+             "advice": {"canRun": true, "blockedBy": null, "provider": "anthropic", "estimateUsd": 0.05}}""";
     private static final String NO_CV_JSON = """
-            {"cv": null, "advice": {"canRun": false, "blockedBy": "no_text", "estimateUsd": 0.05}}""";
-    private static final CvReviewView DONE =
-            new CvReviewView(new AdviceProgress.Idle(), CvReviewFixture.create().build(), new BigDecimal("0.04"));
+            {"cv": null, "advice": {"canRun": false, "blockedBy": "no_text", "provider": "anthropic", "estimateUsd": 0.05}}""";
+    private static final CvReviewView DONE = new CvReviewView(
+            new AdviceProgress.Idle(),
+            CvReviewFixture.create().build(),
+            new BigDecimal("0.04"),
+            ProviderKind.ANTHROPIC);
     private static final BigDecimal ESTIMATE = new BigDecimal("0.05");
 
     @Autowired
@@ -97,9 +101,11 @@ class CvControllerTest {
     @BeforeEach
     void adviceDoneAndPossible() {
         given(advice.reviewed()).willReturn(Optional.of(new ReviewedCv(STORED, DONE)));
-        given(advice.availability(AiTask.CV_REVIEW, STORED)).willReturn(new AdviceAvailability(null, ESTIMATE));
+        given(advice.availability(AiTask.CV_REVIEW, STORED))
+                .willReturn(new AdviceAvailability(null, ProviderKind.ANTHROPIC, ESTIMATE));
         given(advice.availability(AiTask.CV_REVIEW, null))
-                .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.NO_TEXT, ESTIMATE));
+                .willReturn(
+                        new AdviceAvailability(AdviceAvailability.Blocker.NO_TEXT, ProviderKind.ANTHROPIC, ESTIMATE));
     }
 
     @Test

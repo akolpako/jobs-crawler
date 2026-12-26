@@ -166,7 +166,11 @@ export class RunsPage {
   private readonly items = computed(() =>
     this.launches.hasValue() ? this.launches.value().items : [],
   );
-  private readonly words = computed(() => ({ w: this.t().collect, f: this.i18n.formats() }));
+  private readonly words = computed(() => ({
+    w: this.t().collect,
+    f: this.i18n.formats(),
+    providers: this.t().settings.ai.providers,
+  }));
   protected readonly days = computed(() =>
     launchDays(this.words(), this.items(), this.names(), new Date()),
   );

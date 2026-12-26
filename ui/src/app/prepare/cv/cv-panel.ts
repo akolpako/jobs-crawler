@@ -30,7 +30,7 @@ import { CvTextDialog } from './cv-text-dialog';
 import { fileSize } from '../../shared/file-size';
 import { findingLine } from './cv-view';
 
-/** How often the CV is read again while Claude reads it. */
+/** How often the CV is read again while the model reads it. */
 export const ADVICE_POLL_MS = 2000;
 
 /** The targets of the writes: the file, replaced or deleted, and the call for its recommendations. */
@@ -101,6 +101,15 @@ export class CvPanel {
         (finding) => finding.key === 'extraction' && finding.level === 'none',
       ) ?? false,
   );
+  /**
+   * Which provider gets a file that is chosen now: the server reviews an upload at once, unless something other than
+   * the text of the stored CV stops the advice; `null` then.
+   */
+  protected readonly sentOnUpload = computed(() => {
+    const advice = this.response()?.advice;
+    if (!advice || (advice.blockedBy !== null && advice.blockedBy !== 'no_text')) return null;
+    return this.t().cv.sentOnUpload(this.t().settings.ai.providers[advice.provider]);
+  });
   protected readonly findings = computed(() =>
     (this.cv()?.findings ?? []).map((finding) =>
       findingLine(this.t(), this.i18n.formats(), finding),
@@ -182,7 +191,10 @@ export class CvPanel {
       this.startError.set(null);
       try {
         await this.api.startCvReview();
-        this.said.set(this.t().cv.advice.running);
+        const provider = this.response()?.advice.provider;
+        if (provider) {
+          this.said.set(this.t().cv.advice.running(this.t().settings.ai.providers[provider]));
+        }
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) this.busy.set(true);
         else this.startError.set(problemMessage(error, this.t().problem));

@@ -2879,6 +2879,7 @@ components:
       - by_agent
       - key_missing
       - advice_off
+      - no_model
       - no_text
     AdvicePriority:
       type: string
@@ -4357,10 +4358,13 @@ components:
           type:
           - number
           - "null"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
       required:
       - blockedBy
       - canRun
       - estimateUsd
+      - provider
     CvAdviceRunBody:
       type: object
       properties:
@@ -4685,6 +4689,10 @@ components:
           type:
           - string
           - "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
         reason:
           oneOf:
           - $ref: "#/components/schemas/StopReason"
@@ -4705,6 +4713,7 @@ components:
       - costUsd
       - keywords
       - model
+      - provider
       - reason
       - recommendations
       - runId
@@ -4803,6 +4812,10 @@ components:
           type:
           - string
           - "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
         reason:
           oneOf:
           - $ref: "#/components/schemas/StopReason"
@@ -4822,6 +4835,7 @@ components:
       - by
       - costUsd
       - model
+      - provider
       - reason
       - recommendations
       - runId

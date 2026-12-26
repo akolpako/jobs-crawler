@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.domain.cv.advice.AdviceAuthor;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param runId   of the call going or failed, else of the call that wrote the stored ones; {@code null} when the
  *                agent wrote them or there are none
+ * @param provider of the call of {@code runId}
  * @param costUsd of the call that wrote the stored ones; {@code null} when the agent did or a price is unknown
  * @param reason  why the latest call failed; only with {@code failed}
  */
@@ -25,6 +27,7 @@ record CvReviewBody(
         @Nullable Instant at,
         @KeysOf(AdviceAuthor.class) @Nullable String by,
         @Nullable String model,
+        @KeysOf(ProviderKind.class) @Nullable String provider,
         @Nullable BigDecimal costUsd,
         @KeysOf(StopReason.class) @Nullable String reason,
         List<CvRecommendationBody> recommendations) {
@@ -38,6 +41,7 @@ record CvReviewBody(
                 review == null ? null : review.at(),
                 review == null ? null : ApiKeys.of(review.by()),
                 review == null ? null : review.model(),
+                ApiKeys.ofNullable(view.provider()),
                 view.costUsd(),
                 status.reason(),
                 review == null

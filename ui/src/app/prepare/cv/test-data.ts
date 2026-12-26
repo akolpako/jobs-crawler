@@ -41,6 +41,7 @@ export const NOT_ASKED: CvReview = {
   at: null,
   by: null,
   model: null,
+  provider: null,
   costUsd: null,
   reason: null,
   recommendations: [],
@@ -52,6 +53,7 @@ export const REVIEWED: CvReview = {
   at: '2026-12-06T09:00:00Z',
   by: 'built_in',
   model: 'claude-sonnet-5-5',
+  provider: 'anthropic',
   costUsd: 0.04,
   reason: null,
   recommendations: [
@@ -72,7 +74,12 @@ export const REVIEWED: CvReview = {
   ],
 };
 
-export const CAN_RUN: CvAdvice = { canRun: true, blockedBy: null, estimateUsd: 0.04 };
+export const CAN_RUN: CvAdvice = {
+  canRun: true,
+  blockedBy: null,
+  provider: 'anthropic',
+  estimateUsd: 0.04,
+};
 
 /** The CV of an invented person, read in full, its general recommendations done. */
 export function storedCv(values: Partial<Cv> = {}): Cv {
@@ -135,6 +142,7 @@ export const FIT_NOT_ASKED: CvFitCall = {
   at: null,
   by: null,
   model: null,
+  provider: null,
   costUsd: null,
   reason: null,
   keywords: [],

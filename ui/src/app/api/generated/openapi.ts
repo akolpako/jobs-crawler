@@ -1229,7 +1229,7 @@ export interface components {
         /** @enum {string} */
         readonly AdviceAuthor: "built_in" | "agent";
         /** @enum {string} */
-        readonly AdviceAvailabilityBlocker: "by_agent" | "key_missing" | "advice_off" | "no_text";
+        readonly AdviceAvailabilityBlocker: "by_agent" | "key_missing" | "advice_off" | "no_model" | "no_text";
         /** @enum {string} */
         readonly AdvicePriority: "high" | "medium" | "low";
         /** @enum {string} */
@@ -1723,6 +1723,7 @@ export interface components {
             readonly blockedBy: components["schemas"]["AdviceAvailabilityBlocker"] | null;
             readonly canRun: boolean;
             readonly estimateUsd: number | null;
+            readonly provider: components["schemas"]["ProviderKind"];
         };
         readonly CvAdviceRunBody: {
             readonly costUsd: number | null;
@@ -1814,6 +1815,7 @@ export interface components {
             readonly costUsd: number | null;
             readonly keywords: readonly components["schemas"]["FitKeywordBody"][];
             readonly model: string | null;
+            readonly provider: components["schemas"]["ProviderKind"] | null;
             readonly reason: components["schemas"]["StopReason"] | null;
             readonly recommendations: readonly components["schemas"]["FitRecommendationBody"][];
             readonly runId: string | null;
@@ -1850,6 +1852,7 @@ export interface components {
             readonly by: components["schemas"]["AdviceAuthor"] | null;
             readonly costUsd: number | null;
             readonly model: string | null;
+            readonly provider: components["schemas"]["ProviderKind"] | null;
             readonly reason: components["schemas"]["StopReason"] | null;
             readonly recommendations: readonly components["schemas"]["CvRecommendationBody"][];
             readonly runId: string | null;

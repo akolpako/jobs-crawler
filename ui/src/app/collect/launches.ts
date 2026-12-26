@@ -51,6 +51,8 @@ export function launchStatus(launch: Launch): StatusKind {
 export interface LaunchWords {
   readonly w: Words;
   readonly f: Formats;
+  /** The display names of the model providers. */
+  readonly providers: Catalog['settings']['ai']['providers'];
 }
 
 export function launchRow(
@@ -145,7 +147,7 @@ export function launchDays(
   return days;
 }
 
-export function dayLabel({ w, f }: LaunchWords, date: Date, now: Date): string {
+export function dayLabel({ w, f }: Pick<LaunchWords, 'w' | 'f'>, date: Date, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
   if (days === 0) return w.today;
   if (days === 1) return w.yesterday;

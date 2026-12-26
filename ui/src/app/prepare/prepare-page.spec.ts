@@ -299,7 +299,7 @@ describe('PreparePage', () => {
     expect(element.querySelector('app-attention')).toBeNull();
     expect(texts('app-stage-hint h2, app-stage-hint .title').join(' ')).toContain('Your turn');
     expect(texts('app-stage-hint p')).toEqual([
-      'Send each application yourself, then mark it as applied. One CV serves every application: Your CV checks it without a model and, with an API key, Claude recommends what to change. The agent does the same with /jobs prepare.',
+      'Send each application yourself, then mark it as applied. One CV serves every application: Your CV checks it without a model, and a model can recommend what to change. The agent does the same with /jobs prepare.',
     ]);
   });
 

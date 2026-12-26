@@ -56,6 +56,12 @@ h3 {
 .acts a.btn {
   text-decoration: none;
 }
+.sends {
+  max-width: 76ch;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: var(--t-body);
+}
 .note-line {
   margin-top: 14px;
 }
@@ -77,6 +83,9 @@ h3 {
 .drop p {
   margin: 0 0 16px;
   color: var(--muted);
+}
+.drop .sends {
+  margin: 0 auto 16px;
 }
 .drop .reading {
   justify-content: center;

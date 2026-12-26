@@ -6,6 +6,7 @@
 - button "Show parsed text"
 - button "Replace…"
 - button "Delete"
+- paragraph: "A file you choose is reviewed at once: Anthropic gets your name and the text of your CV."
 - region "What an ATS sees":
   - heading "What an ATS sees" [level=3]
   - list:
@@ -17,5 +18,6 @@
     - listitem:
       - paragraph: Headline Name your role and your main skill in the first line (e2e)
       - group: More
+  - paragraph: Anthropic gets your name and the text of your CV.
   - text: /Checked \d+ Dec · Opus 5\.5 · \$\d+\.\d+/
   - button "Check again"

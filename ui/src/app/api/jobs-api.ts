@@ -273,9 +273,12 @@ export class JobsApi {
     return httpResource<ModelSettings>(() => '/api/model/settings');
   }
 
-  /** The providers, their models, the tasks and the presets a plan is made of; no call to a provider. */
-  modelOptions() {
-    return httpResource<ModelOptions>(() => '/api/model/options');
+  /**
+   * The providers, their models, the tasks and the presets a plan is made of; no call to a provider. With `wanted`,
+   * only while it says so.
+   */
+  modelOptions(wanted: () => boolean = () => true) {
+    return httpResource<ModelOptions>(() => (wanted() ? '/api/model/options' : undefined));
   }
 
   /** The stored choice for each AI task; `version` is null until one is saved. */

@@ -2,7 +2,9 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SourceBadge } from '../../api/source';
-import { CardMessage, SourceCard } from './source-card';
+import { CardCheckModel, CardMessage, SourceCard } from './source-card';
+
+const READY: CardCheckModel = { problem: null };
 
 @Component({
   imports: [SourceCard],
@@ -15,7 +17,7 @@ import { CardMessage, SourceCard } from './source-card';
       [adapter]="adapter()"
       [enabled]="enabled()"
       [cardCheck]="cardCheck()"
-      [keyStored]="keyStored()"
+      [cardCheckModel]="cardCheckModel()"
       [dirty]="dirty()"
       [busy]="busy()"
       [message]="message()"
@@ -36,7 +38,7 @@ class Host {
   readonly adapter = signal(true);
   readonly enabled = signal(true);
   readonly cardCheck = signal(false);
-  readonly keyStored = signal<boolean | null>(null);
+  readonly cardCheckModel = signal<CardCheckModel | null>(null);
   readonly dirty = signal(false);
   readonly busy = signal(false);
   readonly message = signal<CardMessage | null>(null);
@@ -152,13 +154,13 @@ describe('SourceCard', () => {
     const check = (element: HTMLElement) =>
       element.querySelector<HTMLInputElement>('.check input[role="switch"]');
 
-    it('is left out while it is unknown whether a key is stored, and without an adapter', () => {
+    it('is left out while the model is unknown, and without an adapter', () => {
       expect(check(render().element)).toBeNull();
       TestBed.resetTestingModule();
 
       const { element } = render((host) => {
         host.adapter.set(false);
-        host.keyStored.set(true);
+        host.cardCheckModel.set(READY);
       });
 
       expect(check(element)).toBeNull();
@@ -166,7 +168,7 @@ describe('SourceCard', () => {
 
     it('shows the draft, says what goes to the provider and emits the flipped switch', () => {
       const { element, host } = render((h) => {
-        h.keyStored.set(true);
+        h.cardCheckModel.set(READY);
         h.cardCheck.set(true);
       });
       const input = check(element)!;
@@ -185,16 +187,16 @@ describe('SourceCard', () => {
       expect(host.checkToggled).toEqual([false]);
     });
 
-    it('cannot be switched without a key and links to where the key is entered', () => {
-      const { element, host } = render((h) => h.keyStored.set(false));
+    it('says why no card is checked, links to the models and stays a switch', () => {
+      const { element, host } = render((h) => h.cardCheckModel.set({ problem: 'No key.' }));
       const input = check(element)!;
 
       input.click();
 
-      expect(input.disabled).toBe(true);
-      expect(host.checkToggled).toEqual([]);
+      expect(input.disabled).toBe(false);
+      expect(host.checkToggled).toEqual([true]);
       expect(element.querySelector('.check a')?.getAttribute('href')).toBe('/settings/ai');
-      expect(element.querySelector('.check')?.textContent).toContain('Needs an API key:');
+      expect(element.querySelector('.check')?.textContent).toContain('No key.');
     });
   });
 

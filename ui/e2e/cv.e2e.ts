@@ -41,7 +41,7 @@ test.describe('Your CV', () => {
       'Helvetica',
     );
     await expect(panel(page).locator('app-cv-advice')).toContainText(
-      'Recommendations need an API key.',
+      'Recommendations need a key of Anthropic.',
     );
     await expectAccessible(page, 'app-prepare-page');
   });
@@ -118,7 +118,7 @@ test.describe('Your CV', () => {
     await addCv(page);
 
     await expect(panel(page).locator('app-cv-advice')).toContainText(
-      'CV advice is off: your CV is sent nowhere.',
+      '“CV review” is off: your CV is not sent for it.',
     );
   });
 

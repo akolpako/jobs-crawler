@@ -81,7 +81,7 @@ export function stageViews(
       problem: evaluate.problem ? evaluateProblem(attention, w) : null,
       run: builtInRun(evaluate.builtIn, w),
       state: builtInState(evaluate.builtIn, w, endedToday),
-      ...(evaluate.builtIn.state === 'idle' && evaluate.builtIn.skipped > 0 && !evaluate.problem
+      ...(evaluate.builtIn.state === 'idle' && skips(evaluate.builtIn) && !evaluate.problem
         ? {
             stateTip: w.builtIn.skippedTip(evaluate.builtIn.skipped),
           }
@@ -164,10 +164,15 @@ function builtInState(
     case 'stopping':
       return w.builtIn.stopping(progress(builtIn, w));
     case 'idle':
-      return builtIn.skipped > 0
+      return skips(builtIn)
         ? w.builtIn.skipped(builtIn.skipped)
         : lastEnded(builtIn, w, endedToday);
   }
+}
+
+/** Vacancies the built-in evaluation skips say nothing while Evaluate is left to the agent, which takes them. */
+function skips(builtIn: BuiltIn): boolean {
+  return builtIn.skipped > 0 && builtIn.blockedBy !== 'by_agent';
 }
 
 /** "built-in run done 09:18: 17 vacancies evaluated · $0.38" for a run that ended today; nothing for an older one. */

@@ -16,7 +16,7 @@ import { ru } from '../i18n/ru';
 import { de } from '../i18n/de';
 
 const F = new Formats('en-GB');
-const WORDS = { w: en.collect, f: F };
+const WORDS = { w: en.collect, f: F, providers: en.settings.ai.providers };
 const NOON = new Date(at(12));
 
 const names = (source: string | null) =>
@@ -607,7 +607,14 @@ describe('duration', () => {
 
 describe('launchRow in Russian', () => {
   it('says when, who and what came of a good start', () => {
-    expect(launchRow({ w: ru.collect, f: new Formats('ru') }, launch(), names, NOON)).toEqual({
+    expect(
+      launchRow(
+        { w: ru.collect, f: new Formats('ru'), providers: ru.settings.ai.providers },
+        launch(),
+        names,
+        NOON,
+      ),
+    ).toEqual({
       id: 'l1',
       status: 'ok',
       statusText: 'Успешно',

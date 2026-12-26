@@ -11,13 +11,17 @@ export interface CardMessage {
   readonly text: string;
 }
 
+/** `problem` says why the model checks no card; `null` when it can. */
+export interface CardCheckModel {
+  readonly problem: string | null;
+}
+
 /**
  * One source in Settings: a bordered card with the badge, the name and the switch "Collect", which alone says on or
- * off, in its head. The lists are projected into
- * the body; under it stands the switch of the card check, which needs a stored provider key. The limits go into
- * `[limits]` across the whole card, the summary into `[foot]`. While
- * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot
- * be switched on. The card keeps no draft: the page does.
+ * off, in its head. The lists are projected into the body; under it stands the switch of the card check, which says why
+ * when the model cannot check. The limits go into `[limits]` across the whole card, the summary into `[foot]`. While
+ * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot be
+ * switched on. The card keeps no draft: the page does.
  */
 @Component({
   selector: 'app-source-card',
@@ -58,14 +62,13 @@ export interface CardMessage {
         </label>
       </div>
       <div class="body"><ng-content /></div>
-      @if (adapter() && keyStored() !== null) {
+      @if (adapter() && cardCheckModel(); as model) {
         <div class="check">
           <label class="switch">
             <input
               type="checkbox"
               role="switch"
               [checked]="cardCheck()"
-              [disabled]="!keyStored()"
               [appWrite]="busy()"
               [attr.aria-describedby]="id() + '-check-about'"
               (change)="cardCheckSwitched($event)"
@@ -74,9 +77,9 @@ export interface CardMessage {
           </label>
           <div class="about" [id]="id() + '-check-about'">
             <p>{{ w().cardCheckSends }}</p>
-            @if (!keyStored()) {
+            @if (model.problem; as problem) {
               <p>
-                {{ w().cardCheckNoKey }}
+                {{ problem }}
                 <a class="link" routerLink="/settings/ai">{{ w().aiSettings }}</a>
               </p>
             }
@@ -269,8 +272,8 @@ export class SourceCard {
   readonly enabled = input(false);
   /** The switch of the card check as the draft has it. */
   readonly cardCheck = input(false);
-  /** Whether a provider key is stored; `null` while that is unknown, which leaves the card check out. */
-  readonly keyStored = input<boolean | null>(null);
+  /** The model of the card check; `null` while it is unknown, which leaves the card check out. */
+  readonly cardCheckModel = input<CardCheckModel | null>(null);
   /** The draft differs from what is saved. */
   readonly dirty = input(false);
   /** A write of this source is on its way: the switches and the buttons take no press. */

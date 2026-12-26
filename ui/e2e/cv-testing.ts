@@ -33,6 +33,22 @@ export async function saveKey(request: APIRequestContext, key: string): Promise<
   expect((await request.put(`${SERVER}/api/model/key`, { data: { key } })).ok()).toBe(true);
 }
 
+/** Changes the stored plan of the AI tasks: the switches of the stages and the choice of a task. */
+export async function storePlan(
+  request: APIRequestContext,
+  change: { evaluate?: 'api' | 'agent'; prepare?: 'api' | 'agent'; off?: string },
+): Promise<void> {
+  const stored = await (await request.get(`${SERVER}/api/model/plan`)).json();
+  const { off, ...stages } = change;
+  const tasks = stored.tasks.map((task: { task: string }) =>
+    task.task === off ? { task: task.task, choice: 'off' } : task,
+  );
+  const response = await request.put(`${SERVER}/api/model/plan`, {
+    data: { ...stored, ...stages, tasks },
+  });
+  expect(response.ok()).toBe(true);
+}
+
 /** The CV as changed in another tab: another file than {@link PDF}. */
 export const CHANGED_PDF = { ...PDF, buffer: inventedPdf([...CV_LINES, 'Kubernetes']) };
 

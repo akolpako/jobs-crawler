@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.KeywordSource;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.util.List;
@@ -41,11 +42,11 @@ class CvFitControllerTest {
             "textBoxes": null, "examples": [], "size": null""";
 
     private static final String ADVICE =
-            "\"advice\": {\"canRun\": false, \"blockedBy\": \"key_missing\", \"estimateUsd\": null}";
+            "\"advice\": {\"canRun\": false, \"blockedBy\": \"key_missing\", \"provider\": \"anthropic\", \"estimateUsd\": null}";
     private static final String NO_FIT = "\"fit\": {\"state\": \"none\", \"runId\": null, \"at\": null, "
-            + "\"by\": null, \"model\": null, \"costUsd\": null, \"reason\": null, \"keywords\": [], "
+            + "\"by\": null, \"model\": null, \"provider\": null, \"costUsd\": null, \"reason\": null, \"keywords\": [], "
             + "\"recommendations\": []}, " + ADVICE;
-    private static final CvFitView NONE = new CvFitView(new AdviceProgress.Idle(), null, null);
+    private static final CvFitView NONE = new CvFitView(new AdviceProgress.Idle(), null, null, null);
 
     @Autowired
     private MockMvcTester mvc;
@@ -62,7 +63,8 @@ class CvFitControllerTest {
     @BeforeEach
     void noCallPossible() {
         given(advice.availability(AiTask.CV_FIT, null))
-                .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.KEY_MISSING, null));
+                .willReturn(
+                        new AdviceAvailability(AdviceAvailability.Blocker.KEY_MISSING, ProviderKind.ANTHROPIC, null));
     }
 
     @Test
@@ -123,14 +125,15 @@ class CvFitControllerTest {
                 .willReturn(Optional.of(new CvFitView(
                         new AdviceProgress.Failed("run-7", StopReason.INTERRUPTED),
                         CvFitAdviceFixture.create().build(),
-                        null)));
+                        null,
+                        ProviderKind.ANTHROPIC)));
 
         assertThat(mvc.get().uri("/api/vacancies/vacancy-1/cv-fit"))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
                         {"fit": {"state": "failed", "runId": "run-7", "at": "2026-12-01T09:10:00Z", "by": "built_in",
-                         "model": "claude-sonnet-5-5", "costUsd": null, "reason": "interrupted",
+                         "model": "claude-sonnet-5-5", "costUsd": null, "reason": "interrupted", "provider": "anthropic",
                          "keywords": [{"term": "Kotlin", "alsoAs": ["Kotlin/JVM"], "importance": "required",
                           "vacancyQuote": "Experience with Kotlin"}],
                          "recommendations": [{"kind": "emphasize", "priority": "medium",

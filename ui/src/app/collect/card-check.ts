@@ -54,7 +54,11 @@ function facts({ w, f }: LaunchWords, check: CardCheck): KvPair[] {
 }
 
 /** Why the card check of a run stopped before every card was judged; the run itself is not at fault. */
-export function cardCheckProblem({ w }: LaunchWords, run: Run, name: string): AttentionItem[] {
+export function cardCheckProblem(
+  { w, providers }: LaunchWords,
+  run: Run,
+  name: string,
+): AttentionItem[] {
   const outcome = run.cardCheck?.outcome;
   if (!outcome || outcome === 'done') return [];
   const c = w.runs.cardCheck;
@@ -71,8 +75,11 @@ export function cardCheckProblem({ w }: LaunchWords, run: Run, name: string): At
       return [
         { status: 'warn', text: c.stopped[outcome](name), fix: c.fixes.chooseModels, ...settings },
       ];
-    case 'provider_error':
-      return [{ status: 'warn', text: c.stopped.provider_error(name, serverReason(run)) }];
+    case 'provider_error': {
+      const provider = run.cardCheck?.provider;
+      const asked = provider ? providers[provider] : null;
+      return [{ status: 'warn', text: c.stopped.provider_error(name, asked, serverReason(run)) }];
+    }
     case 'malformed_reply':
       return [{ status: 'warn', text: c.stopped.malformed_reply(name) }];
   }

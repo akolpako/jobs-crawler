@@ -748,6 +748,16 @@ class PipelineServiceTest {
         }
 
         @Test
+        void pipeline_openAiKeyAloneAndNothingSaved_asksForAModel() {
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(
+                    ModelKeyFixture.create().withProvider(ProviderKind.OPENAI).build());
+
+            assertThat(service.pipeline().evaluate().builtIn().blockedBy())
+                    .isEqualTo(BuiltInStatus.Blocker.TASK_WITHOUT_MODEL);
+        }
+
+        @Test
         void pipeline_builtInRunGoes_isRunningWithItsRunAndNoQueueNotice() {
             store(vacancies, journeys.discovered(WEEK_AGO).fetched());
             modelKeys.save(ModelKeyFixture.create().build());

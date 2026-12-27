@@ -1688,8 +1688,7 @@ export const ru: Catalog = {
       offLabel: 'Выключено',
       off: (task) => `«${task}» выключено: ваше CV для этого не отправляется.`,
       noModelLabel: 'Нет модели',
-      noModel: (task, provider) =>
-        `У «${task}» нет модели: ключ ${provider} не может использовать заданную.`,
+      noModel: (task) => `У «${task}» нет доступной модели: выберите её в «Настройки → ИИ».`,
       turnOn: 'Включить',
       agentLabel: 'Агент',
       agentAdvises: 'Рекомендации даёт ваш агент: запустите /jobs prepare в Claude Code.',
@@ -3050,7 +3049,7 @@ export const ru: Catalog = {
       fixKey: 'Ввести ключ',
       lackModels:
         'Встроенная оценка пока не запустится: после настройки выберите модель для каждой задачи в Настройках → ИИ.',
-      fixOfferedKey: (provider: string) => `Ввести ключ ${provider}`,
+      fixModels: 'Завершить и открыть «Настройки → ИИ»',
     },
   },
 };

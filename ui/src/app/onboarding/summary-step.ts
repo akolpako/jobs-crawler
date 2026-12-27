@@ -10,14 +10,7 @@ import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { andList, countryName, covers } from './country-presets';
 import { ruleName } from './hard-rules';
 import { OnboardingAnswers } from './onboarding-answers';
-import {
-  canEvaluate,
-  cvRecipient,
-  offeredProvider,
-  onboardingPlan,
-  stagesOf,
-  usedTier,
-} from './onboarding-ai';
+import { canEvaluate, cvRecipient, onboardingPlan, stagesOf, usedTier } from './onboarding-ai';
 import { Point, pointShort, pointText } from './points';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
@@ -81,14 +74,14 @@ interface SummaryRow {
         }
         @if (lacks().length) {
           <div class="lacks">
-            @for (lack of lacks(); track lack.page) {
+            @for (lack of lacks(); track lack.text) {
               <app-load-problem
                 kind="warn"
                 quiet
                 [label]="t().digest.attention"
                 [text]="lack.text"
                 [fix]="lack.fix"
-                (retried)="goTo.emit(lack.page)"
+                (retried)="fix(lack.page)"
               />
             }
           </div>
@@ -220,6 +213,8 @@ export class SummaryStep {
   readonly goTo = output<number>();
   /** The settings exist already: the app opens. */
   readonly openApp = output();
+  /** Onboarding ends and Settings → AI opens: the models are chosen there, which needs the settings. */
+  readonly finishToAi = output();
 
   private readonly api = inject(JobsApi);
   /** Read unless the agent is chosen: an untouched choice keeps what is stored. */
@@ -287,18 +282,24 @@ export class SummaryStep {
 
   protected readonly lacks = computed(() => {
     const w = this.w();
-    const lacks: { text: string; fix: string; page: number }[] = [];
+    /** `page` is where the fix is; `null` for Settings → AI. */
+    const lacks: { text: string; fix: string; page: number | null }[] = [];
     if (!this.answers.sites().length) lacks.push({ text: w.lackSites, fix: w.fixSites, page: 7 });
     const planned = this.planned();
-    if (planned?.works === false) lacks.push({ ...this.evaluationLack(planned.options), page: 8 });
+    if (planned?.works === false) lacks.push(this.evaluationLack(planned.options));
     return lacks;
   });
 
-  /** With a key of another provider than the one page 8 offers, what is missing is a model for the tasks. */
-  private evaluationLack(options: ModelOptions): { text: string; fix: string } {
+  /** With a key there, of whichever provider, what is missing is a model for the tasks. */
+  private evaluationLack(options: ModelOptions) {
     const w = this.w();
-    if (!options.providers.some(isReady)) return { text: w.lackKey, fix: w.fixKey };
-    return { text: w.lackModels, fix: w.fixOfferedKey(offeredProvider(options)?.name ?? '') };
+    if (!options.providers.some(isReady)) return { text: w.lackKey, fix: w.fixKey, page: 8 };
+    return { text: w.lackModels, fix: w.fixModels, page: null };
+  }
+
+  protected fix(page: number | null): void {
+    if (page === null) this.finishToAi.emit();
+    else this.goTo.emit(page);
   }
 
   protected readonly rows = computed<readonly SummaryRow[]>(() => [

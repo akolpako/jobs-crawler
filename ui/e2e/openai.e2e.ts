@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { balanced, changePlan, storedPlan, storeKey } from './cv-testing';
+import { balanced, changePlan, storedPlan, storeKey, uploadElsewhere } from './cv-testing';
 import { expect, expectAccessible, SERVER, test, withoutBubble } from './fixtures';
 
 /** OpenAI beside Anthropic on the provider of the end-to-end server (`E2eModelClient`): nothing leaves the machine. */
@@ -129,6 +129,26 @@ test.describe('OpenAI', () => {
       expect(await overflow(page)).toBe(0);
     });
   }
+
+  test('alone with nothing saved makes the other screens ask for a model', async ({
+    page,
+    request,
+  }) => {
+    expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
+    await uploadElsewhere(request);
+    await open(page);
+    await setUpOpenAi(page);
+    await expect(page.getByText(ONLY_ANTHROPIC)).toBeVisible();
+
+    await page.goto('/evaluate');
+    await expect(page.locator('header li.stage[data-stage="evaluate"] .run')).toHaveAccessibleName(
+      'Choose a model for the task “Hard rules” in Settings → AI, or run /jobs evaluate in Claude Code',
+    );
+    await page.goto('/prepare?list=cv');
+    const panel = page.locator('app-cv-panel');
+    await expect(panel).toContainText('has no model it can use: choose one in Settings → AI.');
+    await expect(panel).not.toContainText(/API key|Anthropic/);
+  });
 
   test('says that a key is refused, keeps an unchecked one and names what a delete leaves', async ({
     page,

@@ -221,7 +221,7 @@ export class CvAdvicePart {
         return {
           status: 'idle',
           label: w.noModelLabel,
-          text: w.noModel(task, this.nameOf(provider)),
+          text: w.noModel(task),
           fix: w.fixes['model_unavailable'],
           link: SETTINGS_AI,
         };

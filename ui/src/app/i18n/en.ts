@@ -1739,8 +1739,7 @@ export const en = {
       offLabel: 'Off',
       off: (task: string) => `“${task}” is off: your CV is not sent for it.`,
       noModelLabel: 'No model',
-      noModel: (task: string, provider: string) =>
-        `“${task}” has no model: the key of ${provider} cannot use the one set for it.`,
+      noModel: (task: string) => `“${task}” has no model it can use: choose one in Settings → AI.`,
       turnOn: 'Turn on',
       agentLabel: 'Agent',
       agentAdvises: 'Your agent gives the recommendations: run /jobs prepare in Claude Code.',
@@ -3148,7 +3147,7 @@ export const en = {
       fixKey: 'Set the key',
       lackModels:
         'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI.',
-      fixOfferedKey: (provider: string) => `Set an ${provider} key`,
+      fixModels: 'Finish and open Settings → AI',
     },
   },
 };

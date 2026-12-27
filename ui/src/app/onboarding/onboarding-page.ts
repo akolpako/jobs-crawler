@@ -240,7 +240,7 @@ export class OnboardingPage {
    * Writes everything; with motion the spider peeks meanwhile, and Digest opens when both are done. A refusal stays on
    * page 10 and shows no spider.
    */
-  protected async finish(): Promise<void> {
+  protected async finish(to = '/digest'): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
     this.refusal.set(null);
@@ -258,7 +258,7 @@ export class OnboardingPage {
       return;
     }
     await peeked;
-    await this.openApp();
+    await this.openApp(to);
   }
 
   protected peeked(): void {
@@ -267,11 +267,11 @@ export class OnboardingPage {
     this.spiderDone = null;
   }
 
-  /** The settings are there: the draft goes and Digest opens in the language of Onboarding. */
-  protected async openApp(): Promise<void> {
+  /** The settings are there: the draft goes and the app opens, on Digest, in the language of Onboarding. */
+  protected async openApp(to = '/digest'): Promise<void> {
     clearDraft(this.storage);
     this.gate.finished();
-    await this.router.navigateByUrl('/digest');
+    await this.router.navigateByUrl(to);
   }
 
   protected spiderGone(pose: SpiderPose): void {

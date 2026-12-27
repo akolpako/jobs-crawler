@@ -281,6 +281,10 @@ public class CvAdviceService implements AdviseCvUseCase {
         if (settings.prepare() == StageWorker.AGENT) {
             return Blocker.BY_AGENT;
         }
+        // Nothing saved and no preset to work with: the user chose no model and switched nothing off.
+        if (settings.equals(AiSettings.EMPTY)) {
+            return Blocker.NO_MODEL;
+        }
         if (!keyStored) {
             return Blocker.KEY_MISSING;
         }

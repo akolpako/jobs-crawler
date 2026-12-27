@@ -1705,8 +1705,8 @@ export const de: Catalog = {
       offLabel: 'Aus',
       off: (task) => `„${task}“ ist aus: Ihr Lebenslauf wird dafür nicht verschickt.`,
       noModelLabel: 'Kein Modell',
-      noModel: (task, provider) =>
-        `„${task}“ hat kein Modell: der Schlüssel von ${provider} kann das eingestellte nicht nutzen.`,
+      noModel: (task) =>
+        `„${task}“ hat kein nutzbares Modell: wählen Sie eines unter Einstellungen → KI.`,
       turnOn: 'Einschalten',
       agentLabel: 'Agent',
       agentAdvises: 'Die Empfehlungen gibt Ihr Agent: Führen Sie /jobs prepare in Claude Code aus.',
@@ -3090,7 +3090,7 @@ export const de: Catalog = {
       fixKey: 'Schlüssel eingeben',
       lackModels:
         'Die eingebaute Bewertung startet noch nicht: Wählen Sie nach der Einrichtung unter Einstellungen → KI ein Modell für jede Aufgabe.',
-      fixOfferedKey: (provider: string) => `${provider}-Schlüssel eingeben`,
+      fixModels: 'Abschließen und Einstellungen → KI öffnen',
     },
   },
 };

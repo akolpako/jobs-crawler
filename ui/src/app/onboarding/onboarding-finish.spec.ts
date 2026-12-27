@@ -73,6 +73,10 @@ const WORLD = source('world', 'World Board', []);
 const SOURCES = [LOCAL, WORLD, { ...source('gone', 'Gone', []), adapter: false }];
 const CV = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
 const NO_KEY = withProvider(NO_PROVIDER_KEY);
+const OPENAI_KEY_ALONE: ModelOptions = {
+  ...OPTIONS,
+  providers: [NO_PROVIDER_KEY, { ...ANTHROPIC, provider: 'openai', name: 'OpenAI' }],
+};
 const TOO_BIG = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf');
 
 describe('OnboardingPage, pages 7 to 10 and the write', () => {
@@ -608,6 +612,16 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(primary().getAttribute('aria-disabled')).toBe(null);
     });
 
+    it('names no recipient of the CV with a key of another provider only', async () => {
+      await openOn(9, { chosenMode: 'builtin' });
+      await flushModels(OPENAI_KEY_ALONE);
+
+      await chooseFile(CV);
+
+      expect(element.querySelector('.switch input')).not.toBeNull();
+      expect(notes().some((note) => note.includes('go to'))).toBe(false);
+    });
+
     it('says when the AI settings could not be read and reads them again', async () => {
       await openOn(9, { chosenMode: 'builtin' });
       http.expectOne('/api/model/options').flush(null, { status: 503, statusText: 'Unavailable' });
@@ -662,15 +676,27 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     });
 
     it('asks for a model, not for a key, of a user with a key of another provider', async () => {
-      const openai = { ...ANTHROPIC, provider: 'openai', name: 'OpenAI' } as const;
-      await onSummary(
-        { chosenMode: 'builtin' },
-        { ...OPTIONS, providers: [NO_PROVIDER_KEY, openai] },
-      );
+      await onSummary({ chosenMode: 'builtin' }, OPENAI_KEY_ALONE);
 
       expect(problems()[1]).toBe(
-        'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI. · Set an Anthropic key',
+        'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI. · Finish and open Settings → AI',
       );
+    });
+
+    it('ends Onboarding and opens Settings → AI, where the models are chosen', async () => {
+      await onSummary({ chosenMode: 'builtin' }, OPENAI_KEY_ALONE);
+
+      element.querySelectorAll<HTMLButtonElement>('app-load-problem button')[1].click();
+      await turn();
+      http.expectOne('/api/sources').flush(SOURCES);
+      await turn();
+      http.expectOne({ method: 'POST', url: '/api/onboarding' }).flush({});
+      await turn();
+      http.expectOne({ method: 'GET', url: '/api/model/plan' }).flush(EMPTY);
+      http.expectOne({ method: 'GET', url: '/api/model/options' }).flush(OPENAI_KEY_ALONE);
+      await turn();
+
+      expect(TestBed.inject(Router).url).toBe('/settings/ai');
     });
 
     it('shows the summary when the AI settings could not be read and reads them again', async () => {

@@ -50,6 +50,10 @@ final class ScriptedRatings implements ProviderClient {
         return new ScriptedRatings(rule, phrase, bareAnswers, ProviderKind.OPENAI);
     }
 
+    ScriptedRatings asGemini() {
+        return new ScriptedRatings(rule, phrase, bareAnswers, ProviderKind.GEMINI);
+    }
+
     @Override
     public ProviderKind provider() {
         return provider;

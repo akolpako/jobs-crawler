@@ -1,0 +1,8 @@
+{
+  "id": "v1_ExampleCutCall",
+  "status": "incomplete",
+  "steps": [
+    {"type": "function_call", "id": "call_0Cut", "name": "submit_filter", "arguments": {"verdicts": []}}
+  ],
+  "usage": {"total_input_tokens": 4200, "total_cached_tokens": 3000, "total_output_tokens": 100, "total_thought_tokens": 50, "total_tool_use_tokens": 0, "total_tokens": 4350}
+}

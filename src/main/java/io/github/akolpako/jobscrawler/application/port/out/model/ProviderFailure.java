@@ -8,6 +8,8 @@ public enum ProviderFailure {
     BILLING,
     /** The model is not available to the key. */
     MODEL_UNAVAILABLE,
+    /** The key gives no web search, which the request needs. */
+    WEB_SEARCH_UNAVAILABLE,
     /** The provider refused the request as it is; its message says why. */
     REJECTED_REQUEST,
     /** The request is too large for the provider. */

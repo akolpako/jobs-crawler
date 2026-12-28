@@ -111,7 +111,7 @@ final class CvAdviceTask implements Runnable {
             case KEY_REJECTED -> StopReason.KEY_REJECTED;
             case BILLING -> StopReason.BILLING;
             case MODEL_UNAVAILABLE -> StopReason.MODEL_UNAVAILABLE;
-            case REJECTED_REQUEST -> StopReason.REJECTED_REQUEST;
+            case REJECTED_REQUEST, WEB_SEARCH_UNAVAILABLE -> StopReason.REJECTED_REQUEST;
             case TOO_LARGE, CANCELLED -> StopReason.FAULT;
             case RATE_LIMITED -> StopReason.RATE_LIMITED;
             case UNAVAILABLE -> StopReason.UNAVAILABLE;

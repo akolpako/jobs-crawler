@@ -380,8 +380,10 @@ public record Company(
      * @param checkedAt when the facts were gathered
      * @param sources   the web pages the search of the brief used, shown under it: web addresses only, each once, at
      *                  most {@value #MAX_SOURCES}; empty when the writer of the brief gives none
+     * @param searchSuggestions HTML the provider of the search asks to be shown with the brief, exactly as it sent
+     *                  it. It is untrusted: whoever shows it isolates it. Empty when the provider gives none
      */
-    public record Brief(String text, LocalDate checkedAt, List<WebPage> sources) {
+    public record Brief(String text, LocalDate checkedAt, List<WebPage> sources, List<String> searchSuggestions) {
 
         /** More pages than this are not kept: the first ones are. */
         public static final int MAX_SOURCES = 20;
@@ -399,6 +401,14 @@ public record Company(
                     .stream()
                     .limit(MAX_SOURCES)
                     .toList();
+            searchSuggestions = searchSuggestions.stream()
+                    .filter(html -> !html.isBlank())
+                    .distinct()
+                    .toList();
+        }
+
+        public Brief(String text, LocalDate checkedAt, List<WebPage> sources) {
+            this(text, checkedAt, sources, List.of());
         }
 
         public Brief(String text, LocalDate checkedAt) {

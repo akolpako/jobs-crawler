@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 public final class BriefMeasurement {
 
     static final String USAGE = "Nothing was measured: the arguments are <key file> --company=<name> [--city=<name>]"
-            + " [--provider=anthropic|openai] [--model=<id of the table, needed for openai, not with --tier>]"
+            + " [--provider=anthropic|openai|gemini] [--model=<id of the table, needed for openai and gemini, not with --tier>]"
             + " [--tier=economy|balanced|quality] [--limit=0.50].";
 
     private static final String COMPANY = "--company=";

@@ -1,0 +1,12 @@
+{
+  "models": [
+    {"name": "models/gemini-3.6-flash", "displayName": "Gemini 3.6 Flash", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+    {"name": "models/gemini-3.5-flash-lite", "displayName": "Gemini 3.5 Flash-Lite", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-helium", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemma-4-31b", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3.6-flash-image", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3-pro-preview-11-2025", "supportedGenerationMethods": ["generateContent"]}
+  ],
+  "nextPageToken": "page two"
+}

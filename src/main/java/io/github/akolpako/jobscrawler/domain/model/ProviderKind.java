@@ -5,7 +5,8 @@ import java.util.Locale;
 /** The service whose model evaluates vacancies. */
 public enum ProviderKind {
     ANTHROPIC("Anthropic"),
-    OPENAI("OpenAI");
+    OPENAI("OpenAI"),
+    GEMINI("Google Gemini");
 
     private final String display;
 

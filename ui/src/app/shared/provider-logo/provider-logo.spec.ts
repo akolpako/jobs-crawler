@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ProviderLogo } from './provider-logo';
 
 describe('ProviderLogo', () => {
-  it.each(['anthropic', 'openai'] as const)(
+  it.each(['anthropic', 'openai', 'gemini'] as const)(
     'draws the mark of %s, hidden from a screen reader',
     (provider) => {
       const fixture = TestBed.createComponent(ProviderLogo);

@@ -118,7 +118,8 @@ class BriefMeasurementTest {
                     "completed",
                     new TokenUsage(10_000, 1_000, 0, 0, 2),
                     "{}",
-                    List.of(new Company.WebPage("https://example.com/about", "About")));
+                    List.of(new Company.WebPage("https://example.com/about", "About")),
+                    List.of());
         }
     }
 }

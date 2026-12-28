@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.adapter.out.model.anthropic.LiveAnthropic;
+import io.github.akolpako.jobscrawler.adapter.out.model.gemini.LiveGemini;
 import io.github.akolpako.jobscrawler.adapter.out.model.openai.LiveOpenAi;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
@@ -40,6 +41,7 @@ public final class MeasuredModel {
                 switch (provider) {
                     case ANTHROPIC -> LiveAnthropic.client(JSON);
                     case OPENAI -> LiveOpenAi.client(JSON);
+                    case GEMINI -> LiveGemini.client(JSON);
                 },
                 purse);
     }

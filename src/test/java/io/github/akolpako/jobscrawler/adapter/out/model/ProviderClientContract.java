@@ -516,7 +516,10 @@ public abstract class ProviderClientContract {
         }
 
         @ParameterizedTest
-        @EnumSource(value = ProviderFailure.class, mode = EnumSource.Mode.EXCLUDE, names = "CANCELLED")
+        @EnumSource(
+                value = ProviderFailure.class,
+                mode = EnumSource.Mode.EXCLUDE,
+                names = {"CANCELLED", "WEB_SEARCH_UNAVAILABLE"})
         void failure_namesNoPartOfKey(ProviderFailure failure, CapturedOutput output) {
             givenFailure(
                     failure, failure == ProviderFailure.RATE_LIMITED || failure == ProviderFailure.UNAVAILABLE ? 4 : 1);

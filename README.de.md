@@ -18,7 +18,7 @@
 
 <p align="center">
   <b>Sammelt Stellen von Jobportalen, lässt sie von einer KI nach Ihren Kriterien bewerten und behält Ihre Bewerbungen im Blick.</b><br>
-  Läuft auf Ihrem eigenen Rechner. Die KI ist Ihr eigener Agent oder Claude bzw. ein Modell von OpenAI mit Ihrem API-Schlüssel.
+  Läuft auf Ihrem eigenen Rechner. Die KI ist Ihr eigener Agent oder Claude bzw. ein Modell von OpenAI oder Google mit Ihrem API-Schlüssel.
 </p>
 
 <p align="center">
@@ -103,7 +103,7 @@ Das Sammeln braucht keine KI, das Bewerten schon. Nutzen Sie Ihren Agenten, Ihre
 
 | | Ihr Agent | Ihr API-Schlüssel |
 |---|---|---|
-| **Sie brauchen** | [Claude Code](https://claude.com/claude-code) oder einen anderen Agenten, der MCP spricht | einen API-Schlüssel von Anthropic oder OpenAI |
+| **Sie brauchen** | [Claude Code](https://claude.com/claude-code) oder einen anderen Agenten, der MCP spricht | einen API-Schlüssel von Anthropic, OpenAI oder Google |
 | **Sie zahlen** | über das Abo Ihres Agenten | pro Token; mit einem Geldlimit pro Lauf, wenn Sie eines setzen |
 | **Sie starten** | im Chat: `/jobs run` in Claude Code | mit der Starttaste bei „Bewerten“ |
 
@@ -129,15 +129,16 @@ Jetzt sammelt und bewertet `/jobs run` und berichtet Ihnen das Ergebnis. [Alle B
 
 Tragen Sie den Schlüssel unter Einstellungen → KI ein und, wenn Sie möchten, ein Geldlimit pro Lauf, und speichern Sie dann die vorgeschlagenen Modelle; der erste Lauf kostet am meisten, weil zu jeder Firma ein Firmenprofil entsteht. Die Bewertung startet nur auf Knopfdruck. [Was an den Anbieter gesendet wird](docs/ai.md).
 
-| Anbieter | Sie brauchen | Websuche für Firmenprofile | Getestet |
-|---|---|---|---|
-| Anthropic | einen API-Schlüssel von Anthropic | ja | mit dem echten Dienst |
-| OpenAI | einen API-Schlüssel von OpenAI | ja | noch nicht mit der echten API, nur mit erfundenen Antworten nach deren Dokumentation; [öffnen Sie ein Issue](https://github.com/akolpako/jobs-crawler/issues/new/choose), wenn etwas nicht funktioniert |
+| Anbieter | Sie brauchen | Getestet |
+|---|---|---|
+| Anthropic | einen API-Schlüssel von Anthropic | mit dem echten Dienst |
+| OpenAI | einen API-Schlüssel von OpenAI | noch nicht mit der echten API, nur mit erfundenen Antworten nach deren Dokumentation; [öffnen Sie ein Issue](https://github.com/akolpako/jobs-crawler/issues/new/choose), wenn etwas nicht funktioniert |
+| Google Gemini | einen API-Schlüssel für Gemini | Filtern und Bewerten der Stellen mit der echten API; alles andere nur mit erfundenen Antworten nach deren Dokumentation; [öffnen Sie ein Issue](https://github.com/akolpako/jobs-crawler/issues/new/choose), wenn etwas nicht funktioniert |
 
 Ohne API-Schlüssel übernimmt der [/jobs-Skill](#der-skill-jobs) von Claude Code die KI-Aufgaben.
 
 > [!NOTE]
-> Sind Schlüssel und Modelle gespeichert, starten die Tipps zu Ihrem Lebenslauf nach dem Hochladen von selbst: Dabei geht sein Text an den Anbieter des Modells (Anthropic oder OpenAI), und das kostet Geld. Wenn Sie das nicht wollen, stellen Sie vor dem Hochladen *Lebenslauf-Check* unter Einstellungen → KI auf *Aus* und speichern Sie.
+> Sind Schlüssel und Modelle gespeichert, starten die Tipps zu Ihrem Lebenslauf nach dem Hochladen von selbst: Dabei geht sein Text an den Anbieter des Modells (Anthropic, OpenAI oder Google), und das kostet Geld. Wenn Sie das nicht wollen, stellen Sie vor dem Hochladen *Lebenslauf-Check* unter Einstellungen → KI auf *Aus* und speichern Sie.
 
 ## So funktioniert es
 
@@ -196,7 +197,7 @@ Der Server aktualisiert die Datenbank beim Start von selbst. Zurück geht es nur
 
 Alles wird in der MongoDB auf Ihrem Rechner gespeichert. Das hier verlässt ihn:
 
-- **An die KI** (Ihren Agenten oder Anthropic bzw. OpenAI mit Ihrem Schlüssel): die Stellen und Ihre Kriterien. Der Text Ihres Lebenslaufs geht nur für die Tipps dazu dorthin; mit [Ihrem API-Schlüssel](#ihr-api-schlüssel) starten sie beim Hochladen.
+- **An die KI** (Ihren Agenten oder Anthropic, OpenAI bzw. Google mit Ihrem Schlüssel): die Stellen und Ihre Kriterien. Der Text Ihres Lebenslaufs geht nur für die Tipps dazu dorthin; mit [Ihrem API-Schlüssel](#ihr-api-schlüssel) starten sie beim Hochladen.
 - **An die Websuche der KI:** die Namen der Firmen, für deren Firmenprofile.
 - **An die Jobportale, die Sie eingeschaltet haben:** Ihre Suchwörter und Orte.
 - **An die Websites der Arbeitgeber:** Anfragen nach der Seite einer Stelle, deren Text das Jobportal nicht vollständig liefert.

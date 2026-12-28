@@ -96,6 +96,14 @@ public record BuiltInEvaluation(
         return new BuiltInEvaluation(provider, tier, limits, changed, usage, counters, refused, progress);
     }
 
+    /** With {@code task} in place of what was settled for the same task. */
+    BuiltInEvaluation blocked(RunTask.Blocked task) {
+        List<RunTask> changed = tasks.stream()
+                .map(settled -> settled.task() == task.task() ? task : settled)
+                .toList();
+        return new BuiltInEvaluation(provider, tier, limits, changed, usage, counters, refused, progress);
+    }
+
     BuiltInEvaluation used(ModelRef model, TokenUsage tokens, @Nullable BigDecimal cost) {
         List<ModelUsage> changed = ModelUsage.add(usage, model, tokens, cost);
         return new BuiltInEvaluation(provider, tier, limits, tasks, changed, counters, refused, progress);

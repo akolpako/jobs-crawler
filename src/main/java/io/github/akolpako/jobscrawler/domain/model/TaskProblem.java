@@ -9,6 +9,8 @@ public enum TaskProblem {
     MODEL_UNAVAILABLE,
     /** The task needs a web search, which the provider or the model does not have. */
     NO_WEB_SEARCH,
+    /** The provider gives the key of the user no web search, which the task needs; a call of the run found it out. */
+    WEB_SEARCH_UNAVAILABLE,
     /** The run has a limit by money and the server knows no price of the model, so the limit could not hold. */
     PRICE_UNKNOWN
 }

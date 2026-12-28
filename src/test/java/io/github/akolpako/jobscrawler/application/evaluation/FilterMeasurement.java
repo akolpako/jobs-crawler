@@ -17,8 +17,9 @@ import java.util.stream.Stream;
  */
 public final class FilterMeasurement {
 
-    static final String USAGE = "Nothing was measured: the arguments are <key file> [--provider=anthropic|openai]"
-            + " [--model=<id of the table, needed for openai>] [--repeats=20] [--limit=0.30].";
+    static final String USAGE =
+            "Nothing was measured: the arguments are <key file> [--provider=anthropic|openai|gemini]"
+                    + " [--model=<id of the table, needed for openai and gemini>] [--repeats=20] [--limit=0.30].";
 
     private static final Measurement.Defaults DEFAULTS =
             new Measurement.Defaults(FilterTally.REPEATS, new BigDecimal("0.30"), false, List.of(), USAGE);

@@ -43,7 +43,7 @@ mvn -q spring-boot:test-run \
     -Dspring-boot.run.arguments="/path/to/key-file --repeats=1 --limit=0.30"
 ```
 
-The measurements ask Anthropic unless `--provider=openai` is given, which needs `--model` with an id of `src/main/resources/model/openai.json` (`--tier` is for Anthropic only). The model is asked at its default effort:
+The measurements ask Anthropic unless `--provider=openai` or `--provider=gemini` is given, which needs `--model` with an id of `src/main/resources/model/openai.json` or `gemini.json` (`--tier` is for Anthropic only). The model is asked at its default effort:
 
 ```sh
 mvn -q spring-boot:test-run \

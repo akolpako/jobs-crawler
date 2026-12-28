@@ -88,6 +88,25 @@ class RatingMeasurementTest {
         }
 
         @Test
+        void report_geminiModel_asksItAndCountsItsPrice() throws IOException {
+            ScriptedRatings gemini = rejecting.asGemini();
+
+            List<String> report = report(
+                    gemini,
+                    keyFile(),
+                    "--provider=gemini",
+                    "--model=gemini-3.5-flash-lite",
+                    "--repeats=1",
+                    "--limit=100");
+
+            assertThat(report)
+                    .contains(
+                            "Model gemini-3.5-flash-lite, repeats 1, vacancies 10 in 1 batches",
+                            "Cost: $0.3000, limit $100");
+            assertThat(gemini.models).containsExactly("gemini-3.5-flash-lite");
+        }
+
+        @Test
         void report_noSetNamed_measuresTheShortOne() throws IOException {
             assertThat(report(rejecting, keyFile(), "--repeats=1", "--limit=100"))
                     .contains("Set short", "Model claude-sonnet-5-5, repeats 1, vacancies 10 in 1 batches")

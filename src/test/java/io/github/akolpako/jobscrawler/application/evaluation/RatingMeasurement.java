@@ -18,7 +18,7 @@ import java.util.stream.Stream;
 public final class RatingMeasurement {
 
     static final String USAGE = "Nothing was measured: the arguments are <key file> [--tier=economy|balanced|quality]"
-            + " [--provider=anthropic|openai] [--model=<id of the table, needed for openai, not with --tier>]"
+            + " [--provider=anthropic|openai|gemini] [--model=<id of the table, needed for openai and gemini, not with --tier>]"
             + " [--set=short|postings|reworded] [--repeats=5] [--limit=0.50].";
 
     private static final Measurement.Defaults DEFAULTS =

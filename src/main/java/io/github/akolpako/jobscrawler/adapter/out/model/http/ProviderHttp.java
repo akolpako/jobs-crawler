@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +42,8 @@ public final class ProviderHttp {
     private static final Logger log = LoggerFactory.getLogger(ProviderHttp.class);
     private static final int NETWORK_RETRIES = 1;
     private static final int TOO_MANY_REQUESTS = 429;
+    private static final Set<ProviderFailure> LASTING =
+            Set.of(ProviderFailure.BILLING, ProviderFailure.MODEL_UNAVAILABLE, ProviderFailure.WEB_SEARCH_UNAVAILABLE);
 
     private final ProviderDialect dialect;
     private final HttpClients clients;
@@ -166,8 +169,9 @@ public final class ProviderHttp {
     }
 
     private @Nullable Duration retryWait(Refusal refusal, ProviderException failure, int attempt) {
-        // An account without credit may be refused with the status of a limit of requests; waiting adds none.
-        if (attempt >= ATTEMPTS || failure.failure() == ProviderFailure.BILLING) {
+        // An account without credit, or a key without a quota for what it asks, may be refused with the status of a
+        // limit of requests; waiting adds none.
+        if (attempt >= ATTEMPTS || LASTING.contains(failure.failure())) {
             return null;
         }
         Duration backoff = BACKOFF.get(attempt - 1);

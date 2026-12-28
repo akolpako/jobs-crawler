@@ -1527,6 +1527,8 @@ export interface components {
         readonly CompanyBriefBody: {
             /** Format: date */
             readonly checkedAt: string;
+            /** @description HTML of the search provider, as received. Untrusted: show it only in an isolated frame */
+            readonly searchSuggestions: readonly string[];
             readonly sources: readonly components["schemas"]["BriefSourceBody"][];
             readonly stale: boolean;
             readonly text: string;
@@ -2449,9 +2451,9 @@ export interface components {
         /** @enum {string} */
         readonly ProposalStatus: "pending" | "accepted" | "rejected" | "outdated";
         /** @enum {string} */
-        readonly ProviderFailure: "key_rejected" | "billing" | "model_unavailable" | "rejected_request" | "too_large" | "rate_limited" | "unavailable" | "cancelled";
+        readonly ProviderFailure: "key_rejected" | "billing" | "model_unavailable" | "web_search_unavailable" | "rejected_request" | "too_large" | "rate_limited" | "unavailable" | "cancelled";
         /** @enum {string} */
-        readonly ProviderKind: "anthropic" | "openai";
+        readonly ProviderKind: "anthropic" | "openai" | "gemini";
         readonly ProviderOptionBody: {
             readonly checkOutcome: components["schemas"]["KeyCheckOutcome"] | null;
             /** Format: date-time */
@@ -3082,7 +3084,7 @@ export interface components {
             readonly task: components["schemas"]["AiTask"];
         };
         /** @enum {string} */
-        readonly TaskProblem: "no_choice" | "model_unavailable" | "no_web_search" | "price_unknown";
+        readonly TaskProblem: "no_choice" | "model_unavailable" | "no_web_search" | "web_search_unavailable" | "price_unknown";
         /** @enum {string} */
         readonly TextChunkKind: "common" | "own" | "skipped";
         readonly TitleAuditResponse: {

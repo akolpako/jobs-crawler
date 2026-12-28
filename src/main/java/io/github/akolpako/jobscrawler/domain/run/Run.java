@@ -1,10 +1,12 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.Effort;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRef;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
@@ -468,6 +470,12 @@ public final class Run {
         builtIn = requireBuiltIn().withTasks(tasks);
     }
 
+    /** Records that the run goes on without {@code task}, though it had a model for it: a call showed the problem. */
+    public void blockTask(AiTask task, TaskProblem problem) {
+        requireRunning();
+        builtIn = requireBuiltIn().blocked(new RunTask.Blocked(task, problem));
+    }
+
     /**
      * Starts the check of the cards of a collect run by a model; it is over once it {@link #endCardCheck ends}.
      *
@@ -529,11 +537,9 @@ public final class Run {
      * is never stopped.
      */
     public boolean stopRequested() {
-        if (state instanceof RunState.Running running && running.stopRequested()) {
-            return true;
-        }
         BuiltInEvaluation evaluation = builtIn;
-        return evaluation != null && evaluation.stopRequested();
+        return state instanceof RunState.Running running && running.stopRequested()
+                || evaluation != null && evaluation.stopRequested();
     }
 
     /** What the calls of the run to a model cost; {@code null} when a price is unknown or the run made none. */

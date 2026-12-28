@@ -216,6 +216,7 @@ export const de: Catalog = {
       providers: {
         anthropic: 'Anthropic',
         openai: 'OpenAI',
+        gemini: 'Google Gemini',
       },
       key: {
         field: 'API-Schlüssel',
@@ -2332,6 +2333,7 @@ export const de: Catalog = {
         no_choice: 'es ist kein Modell gewählt',
         model_unavailable: 'der Schlüssel bietet das Modell nicht an',
         no_web_search: 'das Modell kann nicht im Web suchen',
+        web_search_unavailable: 'der Schlüssel gibt keine Websuche',
         price_unknown:
           'der Preis des Modells ist unbekannt, das Geldlimit lässt sich so nicht einhalten',
       },
@@ -2404,6 +2406,7 @@ export const de: Catalog = {
           billing: 'Abrechnung',
           model_unavailable: 'das Modell war nicht verfügbar',
           rejected_request: 'die Anfrage wurde abgelehnt',
+          web_search_unavailable: 'der Schlüssel gibt keine Websuche',
           too_large: 'die Anfrage war zu groß',
           rate_limited: 'die Anfragen wurden begrenzt',
           unavailable: 'der Anbieter war nicht erreichbar',

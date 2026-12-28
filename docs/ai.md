@@ -30,7 +30,7 @@ What OpenAI's [documentation](https://developers.openai.com/api/docs/guides/your
 
 Of the tasks only the filter and the rating have run with the real service; the rest of Gemini is tested on made-up answers written from Google's documentation: please [open an issue](https://github.com/akolpako/jobs-crawler/issues/new/choose) if something fails.
 
-A task with a model of Gemini sends to Google what this page says for that task. Which tier your key is on decides what Google may do with it: on the free tier Google uses what you send to improve its products, on the paid tier it does not. The server asks every answer with `store: false`. As for OpenAI, a model is chosen for each task by hand.
+A task with a model of Gemini sends to Google what this page says for that task. Which tier your key is on decides what Google may do with it: on the free tier Google uses what you send to improve its products, on the paid tier it does not. The server asks every answer with `store: false`. As for OpenAI, a model is chosen for each task by hand. The list of models holds those of the server's price table and other Gemini models of the key from Gemini 3 on, which have no price: a money limit cannot count them.
 
 Company briefs use Google Search, which needs a key with billing; without it the briefs are left out and the other tasks go on. A brief is stored and reused as with the other providers, with the pages its search used and Google's search suggestions. Google takes no limit on the number of searches of a brief; each one is counted in the cost of the run.
 

@@ -9,7 +9,7 @@ export function briefsLackWebSearch(runs: readonly Run[]): boolean {
     if (builtIn === null) continue;
     const problem = builtIn.tasks.find((task) => task.task === 'company_briefs')?.problem;
     if (problem === 'web_search_unavailable') return true;
-    if (builtIn.briefs > 0) return false;
+    if (builtIn.briefs > 0 || builtIn.briefsSkipped > 0) return false;
   }
   return false;
 }

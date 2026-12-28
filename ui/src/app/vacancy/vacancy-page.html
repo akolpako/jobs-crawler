@@ -185,7 +185,7 @@
         </section>
       }
 
-      @if (companyData(); as company) {
+      @if (companyShown(); as company) {
         @for (flag of redFlags(); track $index) {
           <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
         }

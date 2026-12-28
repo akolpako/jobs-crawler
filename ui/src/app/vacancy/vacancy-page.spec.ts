@@ -30,6 +30,7 @@ describe('VacancyPage', () => {
   let journal: DuplicateDecision[] = [];
   /** The addresses the server fails to read. */
   let down: string[] = [];
+  let companyUnbriefed = false;
   /** What `performance.now()` gives the page: a step of the test is one press, `settle` lets the press end. */
   let now = 0;
 
@@ -99,6 +100,7 @@ describe('VacancyPage', () => {
             company({
               redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
               watch: companyWatched,
+              ...(companyUnbriefed ? { shortBrief: null } : {}),
             }),
           );
       });
@@ -788,6 +790,20 @@ describe('VacancyPage', () => {
 
       expect(problem()).toBeUndefined();
       expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
+    });
+  });
+
+  describe('of a company without a brief', () => {
+    beforeAll(() => (companyUnbriefed = true));
+    afterAll(() => (companyUnbriefed = false));
+
+    it('draws the company only once the reason is read', async () => {
+      expect(element.querySelector('app-company-card')).toBeNull();
+
+      http.expectOne((request) => request.url === '/api/runs').flush({ items: [] });
+      await settle();
+
+      expect(element.querySelector('app-company-card')?.textContent).toContain('No brief yet');
     });
   });
 

@@ -129,7 +129,10 @@ export class CompaniesPage implements HasUnsavedChanges {
   readonly id = input<string>();
 
   protected readonly companies = this.api.companies();
-  private readonly evaluations = this.api.builtInRuns(() => this.selected()?.shortBrief === null);
+  /** Read once for the page as soon as a company has no brief, so that choosing another one reads nothing. */
+  private readonly evaluations = this.api.builtInRuns(() =>
+    this.listed().some((company) => company.shortBrief === null),
+  );
   /** Why a company has no brief; `null` when nothing stopped one, or the runs cannot be read. */
   protected readonly briefMissing = computed(() =>
     this.evaluations.hasValue() && briefsLackWebSearch(this.evaluations.value().items)
@@ -203,6 +206,13 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly selected = computed(
     () => this.listed().find((company) => company.id === this.current()) ?? null,
   );
+
+  /** The company the pane draws: one without a brief waits for the reason, so that no text changes once drawn. */
+  protected readonly detail = computed(() => {
+    const company = this.selected();
+    const read = this.evaluations.hasValue() || this.evaluations.error() !== undefined;
+    return company?.shortBrief === null && !read ? null : company;
+  });
 
   protected readonly vacancies = this.api.companyVacancies(() => this.selected()?.id ?? null);
   protected readonly vacancyColumns = computed<readonly Column[]>(() => {

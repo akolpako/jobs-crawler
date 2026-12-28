@@ -87,7 +87,7 @@
         <p class="message" tabindex="-1" [class]="'notice-' + note.kind">{{ note.text }}</p>
       }
     </div>
-    @if (selected(); as company) {
+    @if (detail(); as company) {
       <div class="pane-head">
         <app-company-avatar [name]="company.name" [size]="48" [logo]="logoOf(company)" />
         <div>
@@ -284,7 +284,7 @@
           }
         </button>
       </section>
-    } @else if (!loadError()) {
+    } @else if (!loadError() && !selected()) {
       <p class="pane-empty">{{ t().companies.pick }}</p>
     }
   </div>

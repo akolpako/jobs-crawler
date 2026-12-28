@@ -154,6 +154,12 @@ export class VacancyPage {
       ? this.t().shared.companyCard.noWebSearch
       : null,
   );
+  /** The company as the page draws it: one without a brief waits for the reason, so that no text changes once drawn. */
+  protected readonly companyShown = computed(() => {
+    const company = this.companyData();
+    const read = this.evaluations.hasValue() || this.evaluations.error() !== undefined;
+    return company?.shortBrief === null && !read ? null : company;
+  });
   /** The vacancy this one is merged into; `null` unless it is merged. */
   private readonly primary = this.api.vacancy(() => this.loaded()?.mergedInto ?? null);
   private readonly duplicateLog = this.api.duplicateDecisions(() => ({ vacancyId: this.id() }));

@@ -54,6 +54,7 @@ describe('CompaniesPage', () => {
   let vacancies: object;
   let vacanciesDown = false;
   let runs: object[] = [];
+  let runsPending = false;
 
   async function open(
     url: string,
@@ -86,10 +87,12 @@ describe('CompaniesPage', () => {
         if (vacanciesDown) flushProblem(request, 503, 'Down');
         else request.flush(vacancies);
       });
-    http
-      .match((request) => request.url === '/api/runs')
-      .forEach((request) => request.flush({ items: runs }));
-    await harness.fixture.whenStable();
+    if (!runsPending) {
+      http
+        .match((request) => request.url === '/api/runs')
+        .forEach((request) => request.flush({ items: runs }));
+    }
+    if (!runsPending) await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
@@ -98,6 +101,7 @@ describe('CompaniesPage', () => {
   afterEach(() => {
     vacanciesDown = false;
     runs = [];
+    runsPending = false;
     Element.prototype.scrollIntoView = scrollIntoView;
     http.match((request) => request.url === '/api/vacancies' || request.url === '/api/runs');
     http.verify();
@@ -220,6 +224,19 @@ describe('CompaniesPage', () => {
       expect(element.querySelector('app-company-card')?.textContent).toContain(words);
     },
   );
+
+  it('draws a company without a brief only once the reason is read', async () => {
+    runsPending = true;
+    await open('/companies?id=c2');
+
+    expect(element.querySelector('app-company-card')).toBeNull();
+    expect(element.querySelector('.pane-empty')).toBeNull();
+
+    runsPending = false;
+    await render();
+
+    expect(element.querySelector('app-company-card')?.textContent).toContain('No brief yet');
+  });
 
   it('shows the selected company with its brief and saves its marks', async () => {
     await open('/companies?id=c1');

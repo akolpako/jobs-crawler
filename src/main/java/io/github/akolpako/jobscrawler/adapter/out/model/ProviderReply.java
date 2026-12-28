@@ -38,18 +38,8 @@ public record ProviderReply(
         searchSuggestions = List.copyOf(searchSuggestions);
     }
 
-    public ProviderReply(
-            @Nullable JsonNode toolInput,
-            String text,
-            String stopReason,
-            TokenUsage usage,
-            String raw,
-            List<WebPage> pages) {
-        this(toolInput, text, stopReason, usage, raw, pages, List.of());
-    }
-
     public ProviderReply(@Nullable JsonNode toolInput, String text, String stopReason, TokenUsage usage, String raw) {
-        this(toolInput, text, stopReason, usage, raw, List.of());
+        this(toolInput, text, stopReason, usage, raw, List.of(), List.of());
     }
 
     /**

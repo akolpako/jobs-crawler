@@ -114,7 +114,8 @@ final class OpenAiConversation {
                 stop,
                 usage,
                 json.writeValueAsString(reply),
-                cited.isEmpty() ? searched : cited));
+                cited.isEmpty() ? searched : cited,
+                List.of()));
     }
 
     /**

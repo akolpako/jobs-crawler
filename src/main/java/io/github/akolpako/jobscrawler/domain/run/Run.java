@@ -537,11 +537,9 @@ public final class Run {
      * is never stopped.
      */
     public boolean stopRequested() {
-        if (state instanceof RunState.Running running && running.stopRequested()) {
-            return true;
-        }
         BuiltInEvaluation evaluation = builtIn;
-        return evaluation != null && evaluation.stopRequested();
+        return state instanceof RunState.Running running && running.stopRequested()
+                || evaluation != null && evaluation.stopRequested();
     }
 
     /** What the calls of the run to a model cost; {@code null} when a price is unknown or the run made none. */

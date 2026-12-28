@@ -130,21 +130,29 @@ final class GeminiConversation {
      */
     private void collect(JsonNode steps) {
         for (JsonNode step : steps) {
-            for (JsonNode part : step.path("content")) {
-                for (JsonNode annotation : part.path("annotations")) {
-                    String url = GeminiClient.string(annotation.path("url"));
-                    if (url != null && "url_citation".equals(GeminiClient.string(annotation.path("type")))) {
-                        cited.add(new WebPage(url, GeminiClient.string(annotation.path("title"))));
-                    }
+            cite(step);
+            if ("google_search_result".equals(typeOf(step))) {
+                suggest(step);
+            }
+        }
+    }
+
+    private void cite(JsonNode step) {
+        for (JsonNode part : step.path("content")) {
+            for (JsonNode annotation : part.path("annotations")) {
+                String url = GeminiClient.string(annotation.path("url"));
+                if (url != null && "url_citation".equals(GeminiClient.string(annotation.path("type")))) {
+                    cited.add(new WebPage(url, GeminiClient.string(annotation.path("title"))));
                 }
             }
-            if ("google_search_result".equals(typeOf(step))) {
-                for (JsonNode result : step.path("result")) {
-                    String suggestion = GeminiClient.string(result.path("search_suggestions"));
-                    if (suggestion != null) {
-                        suggestions.add(suggestion);
-                    }
-                }
+        }
+    }
+
+    private void suggest(JsonNode step) {
+        for (JsonNode result : step.path("result")) {
+            String suggestion = GeminiClient.string(result.path("search_suggestions"));
+            if (suggestion != null) {
+                suggestions.add(suggestion);
             }
         }
     }

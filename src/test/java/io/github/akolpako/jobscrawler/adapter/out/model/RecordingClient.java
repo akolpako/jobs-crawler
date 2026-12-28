@@ -60,6 +60,6 @@ final class RecordingClient implements ProviderClient {
         JsonNode given = input;
         return given == null
                 ? new ProviderReply(null, "I think they all pass.", "end_turn", USAGE, "{}")
-                : new ProviderReply(given, "", "tool_use", USAGE, "{}", pages);
+                : new ProviderReply(given, "", "tool_use", USAGE, "{}", pages, List.of());
     }
 }

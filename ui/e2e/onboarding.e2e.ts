@@ -517,6 +517,8 @@ const SPOKEN = {
   de: { language: 'Deutsch', next: 'Weiter', builtin: 'Eingebaute Bewertung' },
 } as const;
 
+const OPENAI_KEY = 'sk-proj-e2e-invented-000000-Mw4p';
+
 /** The pages that read from the server as they open; page 8 and 10 with the built-in evaluation read the key. */
 const READING = [2, 3, 7, 8, 10];
 
@@ -607,6 +609,35 @@ test.describe('Onboarding on a phone', () => {
   }
 
   for (const [language, spoken] of Object.entries(SPOKEN)) {
+    test(`puts the long button of a lack of page 10 under its text, ${language}`, async ({
+      page,
+      request,
+    }) => {
+      await emptyDatabase(request);
+      const data = { key: OPENAI_KEY };
+      expect((await request.put(`${SERVER}/api/model/providers/openai`, { data })).ok()).toBe(true);
+      await open(page);
+      await page.locator('app-language-step label', { hasText: spoken.language }).click();
+      await walkFrom(page, 1, 8, { next: spoken.next });
+      await page.locator('app-evaluate-step .mode label', { hasText: spoken.builtin }).click();
+      await walkFrom(page, 8, 10, { next: spoken.next });
+
+      const lack = page.locator('app-summary-step .lacks app-load-problem.stacked');
+      const text = (await lack.locator('.text').boundingBox())!;
+      const button = (await lack.getByRole('button').boundingBox())!;
+      expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+      expect(text.width).toBeGreaterThan(300);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+      await expectAccessible(page, 'app-summary-step');
+      await expect(page).toHaveScreenshot(`onboarding-10-openai-${language}-phone.png`, {
+        fullPage: true,
+      });
+    });
+
     test(`keeps long lists and a long word of page 10 within the width, ${language}`, async ({
       page,
       request,

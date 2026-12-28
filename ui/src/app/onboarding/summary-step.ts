@@ -81,6 +81,7 @@ interface SummaryRow {
                 [label]="t().digest.attention"
                 [text]="lack.text"
                 [fix]="lack.fix"
+                [stacked]="lack.page === null"
                 (retried)="fix(lack.page)"
               />
             }

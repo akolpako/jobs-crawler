@@ -238,6 +238,20 @@ describe('CompaniesPage', () => {
     expect(element.querySelector('app-company-card')?.textContent).toContain('No brief yet');
   });
 
+  it('keeps a company without a brief and the runs it read through a save', async () => {
+    await open('/companies?id=c2');
+    const form = element.querySelector('form[aria-label="Your marks of the company"]');
+
+    (form?.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c2' }));
+    put.flush({ ...COMPANIES[1], version: 2 });
+    TestBed.tick();
+    http.expectNone((request) => request.url === '/api/runs');
+    await render();
+
+    expect(element.querySelector('form[aria-label="Your marks of the company"]')).toBe(form);
+  });
+
   it('shows the selected company with its brief and saves its marks', async () => {
     await open('/companies?id=c1');
 

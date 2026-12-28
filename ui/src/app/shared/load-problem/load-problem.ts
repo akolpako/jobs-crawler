@@ -10,6 +10,7 @@ import { WriteControl } from '../writes';
 @Component({
   selector: 'app-load-problem',
   imports: [StatusIcon, WriteControl],
+  host: { '[class.stacked]': 'stacked()' },
   template: `
     <div class="problem" [attr.role]="quiet() ? null : 'alert'">
       <app-status-icon [kind]="kind()" [label]="label()" />
@@ -36,6 +37,14 @@ import { WriteControl } from '../writes';
     .btn {
       white-space: nowrap;
     }
+    @media (max-width: 640px) {
+      :host(.stacked) .btn {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: 6px;
+        white-space: normal;
+      }
+    }
   `,
 })
 export class LoadProblem {
@@ -49,6 +58,8 @@ export class LoadProblem {
   readonly label = input<string>();
   /** A state shown as the page opens, not the answer to what the user did: not announced. */
   readonly quiet = input(false, { transform: booleanAttribute });
+  /** On a phone the button stands on its own row under the text: for a long label. */
+  readonly stacked = input(false, { transform: booleanAttribute });
   /** The write the button starts is in flight: the button takes no press. */
   readonly busy = input(false);
   /** The button was pressed. */

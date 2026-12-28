@@ -204,7 +204,7 @@ describe('CvAdvicePart', () => {
     expect(problem()).toBe('“CV for a vacancy” is off: your CV is not sent for it.');
   });
 
-  it('says the task has no model the key can use and leads to choose one', () => {
+  it('says the task has no model it can use and leads to choose one', () => {
     render(NOT_ASKED, {
       canRun: false,
       blockedBy: 'no_model',
@@ -213,9 +213,7 @@ describe('CvAdvicePart', () => {
     });
 
     expect(icon('app-attention')).toBe('No model');
-    expect(problem()).toBe(
-      '“CV review” has no model: the key of Anthropic cannot use the one set for it.',
-    );
+    expect(problem()).toBe('“CV review” has no model it can use: choose one in Settings → AI.');
     expect(text(fix())).toBe('Choose models');
     expect(fix()!.getAttribute('href')).toBe('/settings/ai');
     expect(button()).toBeNull();

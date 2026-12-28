@@ -325,6 +325,16 @@ class CvAdviceServiceTest extends CvAdviceHarness {
         }
 
         @Test
+        void availability_openAiKeyAloneAndNothingSaved_asksForAModel() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            keys.save(ModelKeyFixture.create().withProvider(ProviderKind.OPENAI).build());
+            Cv cv = records.find().orElseThrow();
+
+            assertThat(service.availability(AiTask.CV_REVIEW, cv))
+                    .isEqualTo(new AdviceAvailability(AdviceAvailability.Blocker.NO_MODEL, ProviderKind.OPENAI, null));
+        }
+
+        @Test
         void availability_openAiKeyAloneAfterTheRemoval_asksAboutOpenAi() {
             keys.delete(ProviderKind.ANTHROPIC);
             keys.save(ModelKeyFixture.create().withProvider(ProviderKind.OPENAI).build());

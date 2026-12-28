@@ -305,6 +305,8 @@ export const en = {
       inClaudeCode: 'in Claude Code',
       notWithSkill: 'not used with /jobs',
       choose: 'Choose a model',
+      chooseEach: (provider: string) =>
+        `Presets are for ${provider} only: choose a model for each task below.`,
       noModels: (provider: string) =>
         `This ${provider} key opens none of the models the presets use.`,
       off: 'Off',
@@ -1299,6 +1301,8 @@ export const en = {
       size: 'Size',
       reviews: 'Reviews',
       interviews: 'Interviews',
+      sources: 'Sources',
+      moreSources: (n: number) => (n === 1 ? '1 more source' : `${n} more sources`),
     },
     /** The groups of the score, by their key. */
     bands: { green: 'Green', yellow: 'Yellow', red: 'Red' } as Readonly<Record<string, string>>,
@@ -1735,8 +1739,7 @@ export const en = {
       offLabel: 'Off',
       off: (task: string) => `“${task}” is off: your CV is not sent for it.`,
       noModelLabel: 'No model',
-      noModel: (task: string, provider: string) =>
-        `“${task}” has no model: the key of ${provider} cannot use the one set for it.`,
+      noModel: (task: string) => `“${task}” has no model it can use: choose one in Settings → AI.`,
       turnOn: 'Turn on',
       agentLabel: 'Agent',
       agentAdvises: 'Your agent gives the recommendations: run /jobs prepare in Claude Code.',
@@ -3061,8 +3064,8 @@ export const en = {
       modelsFailed: 'The models did not load: the server did not answer.',
       models: 'Models',
       sent: (provider: string, what: string) => `${provider} gets ${what}.`,
-      tierNeedsKey:
-        'Without a key no preset is stored: the first key set in Settings → AI starts on Balanced.',
+      tierNeedsKey: (provider: string) =>
+        `Without an ${provider} key no preset is stored: the first one set in Settings → AI starts on Balanced.`,
       info: [
         'The other way stays open: the agent always works, and the key can be set later in Settings → AI.',
       ] as readonly string[],
@@ -3142,6 +3145,9 @@ export const en = {
       close: 'Close',
       fixSites: 'Switch on sources',
       fixKey: 'Set the key',
+      lackModels:
+        'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI.',
+      fixModels: 'Finish and open Settings → AI',
     },
   },
 };

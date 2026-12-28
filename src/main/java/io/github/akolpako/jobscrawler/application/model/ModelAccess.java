@@ -26,7 +26,7 @@ public record ModelAccess(
 
     /** The settings as they are now. */
     public AiSettings current() {
-        return settings.find().orElse(AiSettings.UNSAVED);
+        return settings.find().orElseGet(() -> UnsavedPlan.atWork(keys));
     }
 
     /** Gives each task its model. */

@@ -148,7 +148,7 @@ const TIERS: readonly Tier[] = ['economy', 'balanced', 'quality'];
                 }
               </div>
               @if (tierNeedsKey()) {
-                <p class="note">{{ w().tierNeedsKey }}</p>
+                <p class="note">{{ w().tierNeedsKey(name()) }}</p>
               }
               <!-- With a key the provider's row says it itself. -->
               @if (provider()?.hint === null) {

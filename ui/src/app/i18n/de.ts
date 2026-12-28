@@ -301,6 +301,8 @@ export const de: Catalog = {
       inClaudeCode: 'in Claude Code aus',
       notWithSkill: 'mit /jobs nicht verwendet',
       choose: 'Modell wählen',
+      chooseEach: (provider: string) =>
+        `Vorlagen gibt es nur für ${provider}: Wählen Sie unten für jede Aufgabe ein Modell.`,
       noModels: (provider: string) =>
         `Dieser ${provider}-Schlüssel gibt keines der Modelle der Vorlagen frei.`,
       off: 'Aus',
@@ -1276,6 +1278,8 @@ export const de: Catalog = {
       size: 'Größe',
       reviews: 'Bewertungen',
       interviews: 'Vorstellungsgespräche',
+      sources: 'Quellen',
+      moreSources: (n: number) => `Weitere Quellen: ${n}`,
     },
     bands: { green: 'Grün', yellow: 'Gelb', red: 'Rot' },
     interviewStyles: {
@@ -1701,8 +1705,8 @@ export const de: Catalog = {
       offLabel: 'Aus',
       off: (task) => `„${task}“ ist aus: Ihr Lebenslauf wird dafür nicht verschickt.`,
       noModelLabel: 'Kein Modell',
-      noModel: (task, provider) =>
-        `„${task}“ hat kein Modell: der Schlüssel von ${provider} kann das eingestellte nicht nutzen.`,
+      noModel: (task) =>
+        `„${task}“ hat kein nutzbares Modell: wählen Sie eines unter Einstellungen → KI.`,
       turnOn: 'Einschalten',
       agentLabel: 'Agent',
       agentAdvises: 'Die Empfehlungen gibt Ihr Agent: Führen Sie /jobs prepare in Claude Code aus.',
@@ -3001,8 +3005,8 @@ export const de: Catalog = {
       modelsFailed: 'Die Modelle wurden nicht geladen: Der Server hat nicht geantwortet.',
       models: 'Modelle',
       sent: (provider: string, what: string) => `${provider} bekommt ${what}.`,
-      tierNeedsKey:
-        'Ohne Schlüssel wird keine Voreinstellung gespeichert: Der erste Schlüssel unter Einstellungen → KI beginnt mit „Ausgewogen“.',
+      tierNeedsKey: (provider: string) =>
+        `Ohne ${provider}-Schlüssel wird keine Voreinstellung gespeichert: Der erste unter Einstellungen → KI beginnt mit „Ausgewogen“.`,
       info: [
         'Der andere Weg bleibt offen: Der Agent arbeitet immer, und den Schlüssel können Sie später in Einstellungen → KI eingeben.',
       ],
@@ -3084,6 +3088,9 @@ export const de: Catalog = {
       close: 'Schließen',
       fixSites: 'Quellen einschalten',
       fixKey: 'Schlüssel eingeben',
+      lackModels:
+        'Die eingebaute Bewertung startet noch nicht: Wählen Sie nach der Einrichtung unter Einstellungen → KI ein Modell für jede Aufgabe.',
+      fixModels: 'Abschließen und Einstellungen → KI öffnen',
     },
   },
 };

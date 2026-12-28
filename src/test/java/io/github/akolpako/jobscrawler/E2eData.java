@@ -64,6 +64,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.jspecify.annotations.Nullable;
@@ -492,6 +494,36 @@ final class E2eData {
     }
 
     /** A merged posting with the server's entry, and a pair the server found alike and the user kept apart. */
+    /**
+     * Gives the brief of Helvetic Payments the pages of a search, the most a brief keeps: one with a long title and one
+     * without a title among the first. The seeded brief has none, as a brief of Anthropic.
+     */
+    void addBriefSources() {
+        Company payments = companies.findAll().stream()
+                .filter(company -> company.name().equals("Helvetic Payments AG"))
+                .findFirst()
+                .orElseThrow();
+        List<Company.WebPage> pages = Stream.concat(
+                        Stream.of(
+                                new Company.WebPage("https://www.example.com/helvetic-payments", "Helvetic Payments"),
+                                new Company.WebPage(
+                                        "https://news.example.com/payments",
+                                        "Swiss card payments in 2026: which platforms the banks run, who works on them"
+                                                + " and what their engineering teams write about the move to instant"
+                                                + " payments"),
+                                new Company.WebPage(
+                                        "https://www.example.org/company-register/helvetic-payments", null)),
+                        IntStream.rangeClosed(4, Brief.MAX_SOURCES)
+                                .mapToObj(page -> new Company.WebPage(
+                                        "https://example.com/reviews/" + page, "Employee review " + page)))
+                .toList();
+        companies.update(payments.withFindings(
+                new Briefs(new Brief(PAYMENTS_BRIEF, CHECKED_AT, pages), null),
+                payments.redFlags(),
+                payments.rating(),
+                payments.interviewStyle()));
+    }
+
     /** The picture of a logo as the server keeps it, a PNG of 128 by 128 from the test files. */
     private void storeLogo(Company company, String file) {
         try {

@@ -1,14 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { I18n } from '../../i18n/i18n';
+import { BriefSource } from './brief-sources';
 import { CompanyCard } from './company-card';
 
 describe('CompanyCard', () => {
   afterEach(() => localStorage.clear());
 
-  function render(brief: string | null, short = false): HTMLElement {
+  function render(
+    brief: string | null,
+    short = false,
+    sources: readonly BriefSource[] = [],
+  ): HTMLElement {
     const fixture = TestBed.createComponent(CompanyCard);
     fixture.componentRef.setInput('brief', brief);
     fixture.componentRef.setInput('short', short);
+    fixture.componentRef.setInput('sources', sources);
     fixture.componentRef.setInput('size', '300');
     fixture.componentRef.setInput('interviewStyle', 'practical');
     fixture.detectChanges();
@@ -143,6 +149,19 @@ describe('CompanyCard', () => {
 
   it('needs no More for a brief of one sentence', () => {
     expect(render('Payments for Swiss banks.', true).querySelector('app-more')).toBeNull();
+  });
+
+  const SOURCES = [{ title: 'Annual report', url: 'https://example.com/report' }];
+
+  it.each([
+    ['the full brief', 'Payments. About 900 people.', false, false],
+    ['a short brief of one sentence', 'Payments.', true, false],
+    ['a short brief with a rest, behind More on the company', 'Payments. 900 people.', true, true],
+  ])('links the sources under %s', (_, brief, short, closed) => {
+    const element = render(brief, short, SOURCES);
+
+    expect(element.querySelectorAll('app-brief-sources a')).toHaveLength(1);
+    expect(element.querySelector('app-more app-brief-sources') !== null).toBe(closed);
   });
 
   it.each([null, '', ' \n '])('says there is no brief yet for %j', (brief) => {

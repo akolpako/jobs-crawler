@@ -140,7 +140,10 @@ export function cvRecipient(
   return draft.prepare === 'api' ? readyProvider(options, draft, 'cv_review') : null;
 }
 
-/** The provider the CV would go to with the advice on, whether or not a key is there yet. */
+/**
+ * The provider the CV would go to with the advice on, whether or not a key is there yet. With the key of another
+ * provider only, nothing goes to the offered one: no preset is stored and the user still chooses the models.
+ */
 export function adviceProvider(
   options: ModelOptions,
   stored: ModelPlan,
@@ -148,5 +151,7 @@ export function adviceProvider(
 ): ProviderOption | undefined {
   const wanted = { ...answers, chosenMode: 'builtin', cv: 'file', cvAdvice: true } as const;
   const draft = onboardingPlan(options, stored, wanted, true);
-  return providerIn(options, providerOf(draft.choices.cv_review));
+  const provider = providerIn(options, providerOf(draft.choices.cv_review));
+  if (provider && !isReady(provider) && options.providers.some(isReady)) return undefined;
+  return provider;
 }

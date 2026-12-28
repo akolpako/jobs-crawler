@@ -56,7 +56,8 @@ class CompanyControllerTest {
                             LocalDate.of(2026, 7, 1),
                             List.of(
                                     new Company.WebPage("https://example.com/news", "News"),
-                                    new Company.WebPage("https://example.com/about", null))),
+                                    new Company.WebPage("https://example.com/about", null)),
+                            List.of("<div>Example Post news</div>")),
                     null))
             .withVersion(4L)
             .build();
@@ -92,7 +93,8 @@ class CompanyControllerTest {
                   "rating": null,
                   "shortBrief": {"text": "## Summary", "checkedAt": "2026-07-01", "stale": true,
                     "sources": [{"url": "https://example.com/news", "title": "News"},
-                      {"url": "https://example.com/about", "title": null}]},
+                      {"url": "https://example.com/about", "title": null}],
+                    "searchSuggestions": ["<div>Example Post news</div>"]},
                   "fullBrief": null, "reapplyAfter": null, "logo": false, "version": 4}]""");
     }
 

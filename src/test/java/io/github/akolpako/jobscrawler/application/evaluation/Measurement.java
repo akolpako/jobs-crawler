@@ -196,6 +196,7 @@ final class Measurement {
                     switch (provider) {
                         case ANTHROPIC -> ModelRefFixture.anthropic(id);
                         case OPENAI -> ModelRefFixture.openAi(id);
+                        case GEMINI -> ModelRefFixture.gemini(id);
                     },
                     table.find(id).orElseThrow().defaultEffort());
             return AiSettings.EMPTY.withTasks(

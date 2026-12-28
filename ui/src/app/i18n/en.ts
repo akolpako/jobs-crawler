@@ -222,6 +222,7 @@ export const en = {
       providers: {
         anthropic: 'Anthropic',
         openai: 'OpenAI',
+        gemini: 'Google Gemini',
       },
       key: {
         field: 'API key',
@@ -2390,6 +2391,7 @@ export const en = {
         no_choice: 'no model is chosen',
         model_unavailable: 'the key does not offer the model',
         no_web_search: 'the model cannot search the web',
+        web_search_unavailable: 'the key gives no web search',
         price_unknown: 'the price of the model is unknown, so the money limit cannot be kept',
       } as Readonly<Record<TaskProblem, string>>,
       taskOff: (problem: string) => `Off for this run: ${problem}.`,
@@ -2457,6 +2459,7 @@ export const en = {
           billing: 'billing',
           model_unavailable: 'the model was not available',
           rejected_request: 'the request was rejected',
+          web_search_unavailable: 'the key gives no web search',
           too_large: 'the request was too large',
           rate_limited: 'the rate of requests was limited',
           unavailable: 'the provider was not available',

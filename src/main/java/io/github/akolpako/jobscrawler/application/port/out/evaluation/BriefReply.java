@@ -27,14 +27,22 @@ public sealed interface BriefReply {
      * @param answer  the answer as the model gave it, opaque to the application
      * @param problem English: what is wrong and what to do about it
      * @param sources the web pages the search behind the answer used; a correction searches no more
+     * @param searchSuggestions the HTML of that search, as in {@link BriefUpdate#searchSuggestions()}
      */
-    record Refused(String answer, String problem, TokenUsage usage, List<WebPage> sources) implements BriefReply {
+    record Refused(
+            String answer, String problem, TokenUsage usage, List<WebPage> sources, List<String> searchSuggestions)
+            implements BriefReply {
 
         public Refused {
             Objects.requireNonNull(answer, "answer");
             Objects.requireNonNull(problem, "problem");
             Objects.requireNonNull(usage, "usage");
             sources = List.copyOf(sources);
+            searchSuggestions = List.copyOf(searchSuggestions);
+        }
+
+        public Refused(String answer, String problem, TokenUsage usage, List<WebPage> sources) {
+            this(answer, problem, usage, sources, List.of());
         }
 
         public Refused(String answer, String problem, TokenUsage usage) {

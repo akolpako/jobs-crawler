@@ -244,15 +244,17 @@ class CompanyServiceTest {
         }
 
         @Test
-        void saveBrief_withSources_storesThemWithTheBrief() {
+        void saveBrief_searched_storesPagesAndSuggestionsWithTheBrief() {
             Company company = stored(CompanyFixture.create());
             Company.WebPage news = new Company.WebPage("https://example.com/news", "News");
 
             Company saved = service.saveBrief(
                     company.id(),
-                    new BriefUpdate(BriefUpdate.Kind.SHORT, "## New", null, null, null).withSources(List.of(news)));
+                    new BriefUpdate(BriefUpdate.Kind.SHORT, "## New", null, null, null)
+                            .withSearch(List.of(news), List.of("<div>Search</div>")));
 
             assertThat(saved.brief().shortBrief().sources()).containsExactly(news);
+            assertThat(saved.brief().shortBrief().searchSuggestions()).containsExactly("<div>Search</div>");
         }
 
         @Test

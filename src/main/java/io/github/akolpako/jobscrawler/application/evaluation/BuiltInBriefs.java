@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.CostProfile;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.LocalDate;
@@ -118,7 +119,7 @@ final class BuiltInBriefs {
         }
         List<ModelCorrection> corrections = new ArrayList<>();
         BriefReply reply = ask(model, company, city, corrections);
-        List<Company.WebPage> searched = reply instanceof BriefReply.Refused first ? first.sources() : List.of();
+        BriefReply.Refused searched = reply instanceof BriefReply.Refused first ? first : null;
         while (reply instanceof BriefReply.Refused rejected
                 && corrections.size() < BuiltInFilter.CORRECTIONS
                 && meter.beforeCall().isEmpty()) {
@@ -152,14 +153,21 @@ final class BuiltInBriefs {
             switch (e.failure()) {
                 case CANCELLED -> stopped = true;
                 case TOO_LARGE -> none(company, String.valueOf(e.getMessage()));
-                case KEY_REJECTED, BILLING, MODEL_UNAVAILABLE, REJECTED_REQUEST, RATE_LIMITED, UNAVAILABLE -> {
-                    off = true;
-                    meter.change(run ->
-                            run.addError(TaskFailure.off(AiTask.COMPANY_BRIEFS, String.valueOf(e.getMessage()))));
+                case KEY_REJECTED, BILLING, MODEL_UNAVAILABLE, REJECTED_REQUEST, RATE_LIMITED, UNAVAILABLE ->
+                    switchOff(e);
+                case WEB_SEARCH_UNAVAILABLE -> {
+                    switchOff(e);
+                    meter.change(run -> run.blockTask(AiTask.COMPANY_BRIEFS, TaskProblem.WEB_SEARCH_UNAVAILABLE));
                 }
             }
             return null;
         }
+    }
+
+    /** No further brief of this run is asked for. */
+    private void switchOff(ProviderException e) {
+        off = true;
+        meter.change(run -> run.addError(TaskFailure.off(AiTask.COMPANY_BRIEFS, String.valueOf(e.getMessage()))));
     }
 
     private Optional<Company> none(Company company, String problem) {
@@ -167,9 +175,14 @@ final class BuiltInBriefs {
         return Optional.empty();
     }
 
-    /** @param searched the pages of the first answer, when what is saved is its correction, which did not search */
-    private Optional<Company> save(Company company, BriefUpdate brief, List<Company.WebPage> searched) {
-        BriefUpdate sourced = brief.sources().isEmpty() ? brief.withSources(searched) : brief;
+    /**
+     * @param searched the first answer, when what is saved is its correction, which did not search; {@code null}
+     *     otherwise
+     */
+    private Optional<Company> save(Company company, BriefUpdate brief, BriefReply.@Nullable Refused searched) {
+        BriefUpdate sourced = searched != null && brief.sources().isEmpty()
+                ? brief.withSearch(searched.sources(), searched.searchSuggestions())
+                : brief;
         try {
             return Optional.of(steps.companies().saveBrief(idOf(company), sourced));
         } catch (InvalidValueException | UnknownCompanyException e) {

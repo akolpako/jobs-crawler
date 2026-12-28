@@ -18,7 +18,7 @@
 
 <p align="center">
   <b>Collects vacancies from job sites, has an AI score them by your criteria, and tracks your applications.</b><br>
-  Runs on your own machine. The AI is your own agent, or Claude or an OpenAI model with your API key.
+  Runs on your own machine. The AI is your own agent, or Claude, an OpenAI model or a Google model with your API key.
 </p>
 
 <p align="center">
@@ -103,7 +103,7 @@ Collecting needs no AI, scoring does. Use your agent, your API key, or both.
 
 | | Your agent | Your API key |
 |---|---|---|
-| **You need** | [Claude Code](https://claude.com/claude-code), or another agent that speaks MCP | an API key of Anthropic or OpenAI |
+| **You need** | [Claude Code](https://claude.com/claude-code), or another agent that speaks MCP | an API key of Anthropic, OpenAI or Google |
 | **You pay** | with the plan of your agent | per token; a money limit for each run if you set one |
 | **You start it** | in the chat: `/jobs run` in Claude Code | the play button on Evaluate |
 
@@ -129,15 +129,16 @@ Now `/jobs run` collects, evaluates and reports. [All commands, and the setup on
 
 Enter the key in Settings → AI and, if you want, a money limit for each run, then save the models the page suggests; the first run costs most, as every company gets a brief. Evaluation starts only when you press the button. [What is sent to the provider](docs/ai.md).
 
-| Provider | You need | Web search for company briefs | Tested |
-|---|---|---|---|
-| Anthropic | an Anthropic API key | yes | with the real service |
-| OpenAI | an OpenAI API key | yes | not with the real API yet, only on made-up answers written from its documentation; [open an issue](https://github.com/akolpako/jobs-crawler/issues/new/choose) if something fails |
+| Provider | You need | Tested |
+|---|---|---|
+| Anthropic | an Anthropic API key | with the real service |
+| OpenAI | an OpenAI API key | not with the real API yet, only on made-up answers written from its documentation; [open an issue](https://github.com/akolpako/jobs-crawler/issues/new/choose) if something fails |
+| Google Gemini | a Gemini API key | filtering and rating of vacancies with the real API; the rest only on made-up answers written from its documentation; [open an issue](https://github.com/akolpako/jobs-crawler/issues/new/choose) if something fails |
 
 Without an API key, the [/jobs skill](#the-jobs-skill) of Claude Code runs the AI tasks instead.
 
 > [!NOTE]
-> With a key and models saved, advice on your CV starts by itself after you upload it: this sends its text to the provider of the model (Anthropic or OpenAI) and costs money. To prevent it, set *CV review* to Off in Settings → AI and save before the upload.
+> With a key and models saved, advice on your CV starts by itself after you upload it: this sends its text to the provider of the model (Anthropic, OpenAI or Google) and costs money. To prevent it, set *CV review* to Off in Settings → AI and save before the upload.
 
 ## How it works
 
@@ -196,7 +197,7 @@ The server updates the database by itself on start. There is no way back except 
 
 Everything is stored in the MongoDB on your machine. This is what leaves it:
 
-- **To the AI** (your agent, or Anthropic or OpenAI with your key): the vacancies and your criteria. The text of your CV goes there only for advice on it, which [your API key](#your-api-key) starts at the upload.
+- **To the AI** (your agent, or Anthropic, OpenAI or Google with your key): the vacancies and your criteria. The text of your CV goes there only for advice on it, which [your API key](#your-api-key) starts at the upload.
 - **To the AI's web search:** the names of companies, for their briefs.
 - **To the job sites you switched on:** your search words and locations.
 - **To employers' sites:** requests for the page of a vacancy whose text the job site does not give in full.

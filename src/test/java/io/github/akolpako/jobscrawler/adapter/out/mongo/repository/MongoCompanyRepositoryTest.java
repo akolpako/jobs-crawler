@@ -42,6 +42,8 @@ class MongoCompanyRepositoryTest extends CompanyRepositoryContract {
         return repository;
     }
 
+    private static final String SUGGESTIONS = "<div>Example AG news</div>";
+
     @Test
     void insert_logoStored_storesTheStateWithoutThePicture() {
         Company stored = repository.insert(CompanyFixture.create()
@@ -115,6 +117,23 @@ class MongoCompanyRepositoryTest extends CompanyRepositoryContract {
                 .get()
                 .extracting(Company::brief)
                 .isEqualTo(new Briefs(new Brief("## Summary", LocalDate.of(2026, 11, 13)), null));
+    }
+
+    @Test
+    void insert_briefWithSearchSuggestions_storesThemAsReceived() {
+        Company stored = repository.insert(CompanyFixture.create()
+                .unsaved()
+                .withBrief(new Briefs(
+                        new Brief("## Summary", LocalDate.of(2026, 11, 13), List.of(), List.of(SUGGESTIONS)), null))
+                .build());
+
+        documents
+                .assertThat(CompanyDocument.COLLECTION, stored.id())
+                .hasField("brief.short.searchSuggestions[0]", SUGGESTIONS);
+        assertThat(repository.findById(stored.id()))
+                .get()
+                .extracting(company -> company.brief().shortBrief().searchSuggestions())
+                .isEqualTo(List.of(SUGGESTIONS));
     }
 
     @Test

@@ -1,0 +1,207 @@
+{
+  "provider": "gemini",
+  "pricesAsOf": "2026-12-28",
+  "pricesUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+  "webSearchPer1000": "14",
+  "models": [
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "line": "carbon",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "medium",
+      "price": {
+        "input": "4",
+        "output": "20",
+        "cacheWrite": "5",
+        "cacheRead": "0.20"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "line": "neon",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "defaultEffort": "high",
+      "price": {
+        "input": "3",
+        "output": "15",
+        "cacheWrite": "3.75",
+        "cacheRead": "0.15"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-helium",
+      "name": "Gemini Helium",
+      "line": "helium",
+      "efforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "defaultEffort": "high",
+      "price": {
+        "input": "1.50",
+        "output": "7.50",
+        "cacheWrite": "1.875",
+        "cacheRead": "0.075"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "line": "hydrogen",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "defaultEffort": "high",
+      "price": {
+        "input": "1.50",
+        "output": "7.50",
+        "cacheWrite": "1.875",
+        "cacheRead": "0.075"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "line": "flash",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "medium",
+      "price": {
+        "input": "1.50",
+        "output": "7.50",
+        "cacheWrite": "1.50",
+        "cacheRead": "0.15"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
+      "line": "flash",
+      "efforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "medium",
+      "price": {
+        "input": "1.50",
+        "output": "7.50",
+        "cacheWrite": "1.50",
+        "cacheRead": "0.15"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash-Lite",
+      "line": "flash-lite",
+      "efforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "minimal",
+      "price": {
+        "input": "0.30",
+        "output": "2.50",
+        "cacheWrite": "0.30",
+        "cacheRead": "0.03"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-3.1-pro-preview",
+      "name": "Gemini 3.1 Pro Preview",
+      "line": "pro",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "high",
+      "price": {
+        "input": "2",
+        "output": "12",
+        "cacheWrite": "2",
+        "cacheRead": "0.20"
+      },
+      "forcedToolChoice": true,
+      "longPrompt": {
+        "aboveTokens": 200000,
+        "price": {
+          "input": "4",
+          "output": "18",
+          "cacheWrite": "4",
+          "cacheRead": "0.40"
+        }
+      }
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash-Lite",
+      "line": "flash-lite",
+      "efforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "minimal",
+      "price": {
+        "input": "0.25",
+        "output": "1.50",
+        "cacheWrite": "0.25",
+        "cacheRead": "0.025"
+      },
+      "forcedToolChoice": true
+    },
+    {
+      "id": "gemini-3-flash-preview",
+      "name": "Gemini 3 Flash Preview",
+      "line": "flash",
+      "efforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultEffort": "high",
+      "price": {
+        "input": "0.50",
+        "output": "3",
+        "cacheWrite": "0.50",
+        "cacheRead": "0.05"
+      },
+      "forcedToolChoice": true
+    }
+  ],
+  "tiers": {},
+  "ignored": {}
+}

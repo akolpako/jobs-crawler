@@ -1,0 +1,11 @@
+{
+  "models": [
+    {"name": "models/gemini-4-neon", "displayName": "Gemini 4 Neon", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3.1-pro-preview", "displayName": "Gemini 3.1 Pro Preview", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3.6-flash-001", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3.6-embedding", "supportedGenerationMethods": ["embedContent"]},
+    {"name": "models/gemini-3.5-transcribe", "supportedGenerationMethods": ["generateContent"]},
+    {"name": "models/gemini-3.6-pro", "supportedGenerationMethods": ["bidiGenerateContent"]}
+  ]
+}

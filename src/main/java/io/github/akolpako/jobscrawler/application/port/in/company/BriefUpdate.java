@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * @param rating         {@code null} to keep the stored employer rating
  * @param interviewStyle {@code null} to keep the stored interview style
  * @param sources        the web pages the search of the brief used; empty from the agent
+ * @param searchSuggestions HTML to show with what the search found, as the provider sent it; untrusted
  */
 public record BriefUpdate(
         Kind kind,
@@ -26,7 +27,8 @@ public record BriefUpdate(
         @Nullable List<RedFlag> redFlags,
         @Nullable EmployerRating rating,
         @Nullable InterviewStyle interviewStyle,
-        List<WebPage> sources) {
+        List<WebPage> sources,
+        List<String> searchSuggestions) {
 
     public BriefUpdate {
         Objects.requireNonNull(kind, "kind");
@@ -35,6 +37,7 @@ public record BriefUpdate(
         }
         redFlags = redFlags == null ? null : List.copyOf(redFlags);
         sources = List.copyOf(sources);
+        searchSuggestions = List.copyOf(searchSuggestions);
     }
 
     public BriefUpdate(
@@ -43,11 +46,11 @@ public record BriefUpdate(
             @Nullable List<RedFlag> redFlags,
             @Nullable EmployerRating rating,
             @Nullable InterviewStyle interviewStyle) {
-        this(kind, text, redFlags, rating, interviewStyle, List.of());
+        this(kind, text, redFlags, rating, interviewStyle, List.of(), List.of());
     }
 
-    public BriefUpdate withSources(List<WebPage> pages) {
-        return new BriefUpdate(kind, text, redFlags, rating, interviewStyle, pages);
+    public BriefUpdate withSearch(List<WebPage> pages, List<String> suggestions) {
+        return new BriefUpdate(kind, text, redFlags, rating, interviewStyle, pages, suggestions);
     }
 
     /** Which of the company's briefs is written. */

@@ -1,0 +1,2 @@
+{"id": "v1_ExampleBlocked", "status": "failed", "steps": [],
+ "errors": [{"code": "safety", "message": "Example message of a blocked answer"}]}

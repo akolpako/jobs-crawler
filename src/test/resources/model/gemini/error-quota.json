@@ -1,0 +1,1 @@
+{"error": {"code": "quota_exceeded", "message": "Quota exceeded for metric: example_requests, limit: 20"}}

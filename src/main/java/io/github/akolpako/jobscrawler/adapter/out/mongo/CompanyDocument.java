@@ -211,9 +211,15 @@ public record CompanyDocument(
         }
     }
 
-    /** @param sources {@code null} for a brief without them, those written before they were kept included */
+    /**
+     * @param sources           {@code null} for a brief without them, those written before they were kept included
+     * @param searchSuggestions {@code null} as {@code sources}
+     */
     record BriefDocument(
-            String text, String checkedAt, @Nullable List<PageDocument> sources) {
+            String text,
+            String checkedAt,
+            @Nullable List<PageDocument> sources,
+            @Nullable List<String> searchSuggestions) {
 
         static @Nullable BriefDocument from(@Nullable Brief brief) {
             return brief == null
@@ -225,11 +231,13 @@ public record CompanyDocument(
                                     ? null
                                     : brief.sources().stream()
                                             .map(page -> new PageDocument(page.url(), page.title()))
-                                            .toList());
+                                            .toList(),
+                            brief.searchSuggestions().isEmpty() ? null : brief.searchSuggestions());
         }
 
         Brief toDomain() {
             List<PageDocument> pages = sources;
+            List<String> suggestions = searchSuggestions;
             return new Brief(
                     text,
                     LocalDate.parse(Objects.requireNonNull(checkedAt, "checkedAt")),
@@ -237,7 +245,8 @@ public record CompanyDocument(
                             ? List.of()
                             : pages.stream()
                                     .map(page -> new WebPage(page.url(), page.title()))
-                                    .toList());
+                                    .toList(),
+                    suggestions == null ? List.of() : suggestions);
         }
     }
 

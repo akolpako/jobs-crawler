@@ -22,6 +22,7 @@ import { TASKS } from './plan-draft';
 const CONSOLES: Readonly<Record<ProviderKind, { readonly name: string; readonly url: string }>> = {
   anthropic: { name: 'console.anthropic.com', url: 'https://console.anthropic.com/settings/keys' },
   openai: { name: 'platform.openai.com', url: 'https://platform.openai.com/api-keys' },
+  gemini: { name: 'aistudio.google.com', url: 'https://aistudio.google.com/apikey' },
 };
 
 interface Result {

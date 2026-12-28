@@ -90,7 +90,8 @@ class ModelPlanIntegrationTest {
                    {"task": "cv_review", "stage": "prepare", "costPer": "call"}, {"task": "cv_fit", "stage": "prepare"}],
                  "providers": [{"provider": "anthropic", "name": "Anthropic", "state": "unchecked", "hint": "AbCd",
                                 "modelsAsOf": null, "webSearch": true},
-                               {"provider": "openai", "name": "OpenAI", "state": "missing", "hint": null}],
+                               {"provider": "openai", "name": "OpenAI", "state": "missing", "hint": null},
+                               {"provider": "gemini", "name": "Google Gemini", "state": "missing", "hint": null}],
                  "estimate": {"vacancies": 100, "followsEffort": false}}""");
     }
 

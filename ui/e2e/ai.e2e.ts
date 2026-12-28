@@ -196,6 +196,7 @@ test.describe('Settings, AI', () => {
     await expectAccessible(page, 'app-ai-page');
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     await expect(picker(page, 'Rating')).toBeFocused();
     await expect(picker(page, 'Rating')).not.toHaveAccessibleName('Rating: Sonnet 5.5, Anthropic');

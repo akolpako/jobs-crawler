@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
  * @param raw        the answer as the provider sent it, to hand back to the model when it has to correct it
  * @param pages      the web pages a search of the request cites or read, of every call it took; empty from a
  *                   provider whose sources the server does not keep
+ * @param searchSuggestions HTML a provider asks to be shown with what its search found, as received; untrusted
  */
 public record ProviderReply(
         @Nullable JsonNode toolInput,
@@ -25,7 +26,8 @@ public record ProviderReply(
         String stopReason,
         TokenUsage usage,
         String raw,
-        List<WebPage> pages) {
+        List<WebPage> pages,
+        List<String> searchSuggestions) {
 
     public ProviderReply {
         Objects.requireNonNull(text, "text");
@@ -33,6 +35,17 @@ public record ProviderReply(
         Objects.requireNonNull(usage, "usage");
         Objects.requireNonNull(raw, "raw");
         pages = List.copyOf(pages);
+        searchSuggestions = List.copyOf(searchSuggestions);
+    }
+
+    public ProviderReply(
+            @Nullable JsonNode toolInput,
+            String text,
+            String stopReason,
+            TokenUsage usage,
+            String raw,
+            List<WebPage> pages) {
+        this(toolInput, text, stopReason, usage, raw, pages, List.of());
     }
 
     public ProviderReply(@Nullable JsonNode toolInput, String text, String stopReason, TokenUsage usage, String raw) {

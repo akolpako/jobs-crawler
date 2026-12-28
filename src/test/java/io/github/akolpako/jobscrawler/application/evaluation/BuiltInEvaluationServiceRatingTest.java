@@ -55,6 +55,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TaskChoice;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -1324,6 +1325,24 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(run.errors())
                     .containsExactly("Task company briefs is off for the rest of the run:"
                             + " Anthropic answered with REJECTED_REQUEST");
+        }
+    }
+
+    @Nested
+    class NoWebSearchOfKey {
+
+        @Test
+        void run_keyWithoutWebSearch_blocksOnlyTheBriefsAndRates() {
+            model.thenBriefFails(ProviderFailure.WEB_SEARCH_UNAVAILABLE);
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStopReason(StopReason.DONE)
+                    .hasBlockedTask(AiTask.COMPANY_BRIEFS, TaskProblem.WEB_SEARCH_UNAVAILABLE);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
         }
     }
 

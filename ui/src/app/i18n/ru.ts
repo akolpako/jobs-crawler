@@ -220,6 +220,7 @@ export const ru: Catalog = {
       providers: {
         anthropic: 'Anthropic',
         openai: 'OpenAI',
+        gemini: 'Google Gemini',
       },
       key: {
         field: 'API-ключ',
@@ -2306,6 +2307,7 @@ export const ru: Catalog = {
         no_choice: 'модель не выбрана',
         model_unavailable: 'ключу эта модель не доступна',
         no_web_search: 'модель не умеет искать в интернете',
+        web_search_unavailable: 'ключ не даёт поиск в интернете',
         price_unknown: 'цена модели неизвестна, и лимит по деньгам соблюсти нельзя',
       },
       taskOff: (problem: string) => `В этом запуске выключена: ${problem}.`,
@@ -2374,6 +2376,7 @@ export const ru: Catalog = {
           billing: 'оплата',
           model_unavailable: 'модель недоступна',
           rejected_request: 'запрос отклонён',
+          web_search_unavailable: 'ключ не даёт поиск в интернете',
           too_large: 'запрос слишком велик',
           rate_limited: 'частота запросов ограничена',
           unavailable: 'провайдер недоступен',

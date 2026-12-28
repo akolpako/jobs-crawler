@@ -150,6 +150,7 @@ export function company(overrides: Partial<Company> = {}): Company {
       checkedAt: '2026-11-10',
       stale: false,
       sources: [],
+      searchSuggestions: [],
     },
     fullBrief: null,
     reapplyAfter: null,

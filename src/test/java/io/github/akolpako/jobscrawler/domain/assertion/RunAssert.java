@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelRefFixture;
 import io.github.akolpako.jobscrawler.domain.model.AiTask;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TaskProblem;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -337,6 +338,14 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     /** A run of the built-in evaluation whose tasks work with exactly this; none before it chose its models. */
     public RunAssert hasTasks(List<RunTask> expected) {
         Assertions.assertThat(builtIn().tasks()).as("tasks of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation that goes on without {@code task}. */
+    public RunAssert hasBlockedTask(AiTask task, TaskProblem problem) {
+        Assertions.assertThat(builtIn().tasks())
+                .as("tasks of %s", subject())
+                .contains(new RunTask.Blocked(task, problem));
         return this;
     }
 

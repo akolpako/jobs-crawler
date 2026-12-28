@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.cv.advice.AdviceChecks;
 import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
 import io.github.akolpako.jobscrawler.domain.cv.advice.CvArea;
@@ -105,6 +106,32 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
             offered("gpt-6.2-sol", "gpt-6.2-sol", null),
             offered("gpt-6.3-astra", "gpt-6.3-astra", null));
 
+    /** The last one has no price in the server's list. */
+    private static final List<OfferedModel> GEMINI = List.of(
+            offered("gemini-4-carbon", "Gemini 4 Carbon", "carbon"),
+            offered("gemini-4-neon", "Gemini 4 Neon", "neon"),
+            offered("gemini-3.8-flash", "Gemini 3.8 Flash", "flash"),
+            offered("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "flash-lite"),
+            offered("gemini-3.9-flash", "Gemini 3.9 Flash", "flash"));
+
+    /** The search suggestions under a brief of Gemini: markup with its own style, as the Google Search returns. */
+    public static final String SEARCH_SUGGESTIONS = """
+            <style>
+            .chips { display: flex; gap: 8px; overflow-x: auto; white-space: nowrap; padding: 12px 2px;
+              font: 14px sans-serif; }
+            .chip { padding: 8px 14px; border: 1px solid #c7c7c7; border-radius: 20px; color: #1f1f1f;
+              background: #fff; text-decoration: none; }
+            @media (prefers-color-scheme: dark) {
+              .chip { color: #e8e8e8; background: #303134; border-color: #5f6368; }
+            }
+            </style>
+            <div class="chips">
+              <a class="chip" href="https://example.com/search?q=company">company reviews</a>
+              <a class="chip" href="https://example.com/search?q=salaries">engineering salaries</a>
+              <a class="chip" href="https://example.com/search?q=layoffs">layoffs 2026</a>
+            </div>
+            """;
+
     @Override
     public List<OfferedModel> modelsQuickly(ProviderKind provider, ProviderAccess access) {
         return models(provider, access);
@@ -121,6 +148,9 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
         }
         if (provider == ProviderKind.OPENAI) {
             return OPENAI;
+        }
+        if (provider == ProviderKind.GEMINI) {
+            return GEMINI;
         }
         if (value.endsWith("fallback")) {
             return List.of(HAIKU, SONNET_OLD, OPUS);
@@ -180,10 +210,17 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
 
     @Override
     public BriefReply brief(BriefCall call) {
-        return new BriefReply.Written(
-                new BriefUpdate(
-                        BriefUpdate.Kind.SHORT, "About " + call.company() + ": not found (e2e)", null, null, null),
-                USAGE);
+        if (keyOf(call.target().access()).endsWith("nosearch")) {
+            throw new ProviderException(ProviderFailure.WEB_SEARCH_UNAVAILABLE, "403 no Google Search (e2e)");
+        }
+        BriefUpdate brief = new BriefUpdate(
+                BriefUpdate.Kind.SHORT, "About " + call.company() + ": not found (e2e)", null, null, null);
+        if (call.target().provider() == ProviderKind.GEMINI) {
+            brief = brief.withSearch(
+                    List.of(new Company.WebPage("https://www.example.com/company", call.company())),
+                    List.of(SEARCH_SUGGESTIONS));
+        }
+        return new BriefReply.Written(brief, USAGE);
     }
 
     @Override

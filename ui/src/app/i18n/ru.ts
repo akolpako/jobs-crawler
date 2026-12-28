@@ -330,6 +330,8 @@ export const ru: Catalog = {
         title: (provider: string) => `Настроить ${provider}`,
         createAt: 'Создать ключ:',
         stays: 'Ключ остаётся на этом сервере: больше не показывается и не экспортируется.',
+        freeTier:
+          'На бесплатном тарифе Google использует отправленное вами для улучшения своих продуктов.',
         rejected: (provider: string) => `${provider} не принял ключ.`,
         nothingSaved: 'Ничего не сохранено.',
         notAnswered: (provider: string) => `${provider} не ответил.`,
@@ -1270,6 +1272,9 @@ export const ru: Catalog = {
       reviews: 'Отзывы',
       interviews: 'Собеседования',
       sources: 'Источники',
+      suggestions: 'Поисковые подсказки',
+      noWebSearch:
+        'Справки нет: последняя встроенная оценка их не написала, потому что ключ не даёт веб-поиска.',
       moreSources: (n: number) => `Ещё источники: ${n}`,
     },
     bands: { green: 'Зелёные', yellow: 'Жёлтые', red: 'Красные' },

@@ -220,6 +220,7 @@ export type PrepareTab = 'cv' | 'vacancy';
           <app-company-card
             [brief]="text"
             [sources]="briefSources()"
+            [suggestions]="briefSuggestions()"
             [reviews]="reviews()"
             [interviewStyle]="interview()"
             short
@@ -498,6 +499,9 @@ export class PreparePane {
   );
   protected readonly brief = computed(() => this.company()?.shortBrief?.text || null);
   protected readonly briefSources = computed(() => this.company()?.shortBrief?.sources ?? []);
+  protected readonly briefSuggestions = computed(
+    () => this.company()?.shortBrief?.searchSuggestions ?? [],
+  );
   protected readonly reviews = computed(() =>
     reviewsText(this.t(), this.i18n.formats(), this.company()),
   );

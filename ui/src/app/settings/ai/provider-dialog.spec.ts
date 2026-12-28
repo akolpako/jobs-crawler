@@ -74,6 +74,23 @@ describe('ProviderDialog', () => {
     expect(labels()).toEqual(['Cancel', 'Save key']);
   });
 
+  it.each(['missing', 'accepted'] as const)(
+    'warns about the free tier of Google with a key %s',
+    (state) => {
+      open({ ...NO_PROVIDER_KEY, provider: 'gemini', name: 'Google Gemini', state });
+
+      expect(textOf(element.querySelector('#provider-hint'))).toContain(
+        'On the free tier Google uses what you send to improve its products.',
+      );
+    },
+  );
+
+  it('does not warn about the free tier for another provider', () => {
+    open(ANTHROPIC);
+
+    expect(textOf(element.querySelector('#provider-hint'))).not.toContain('free tier');
+  });
+
   it('sends the key without the spaces around it and gives the provider to the page', async () => {
     open(NO_PROVIDER_KEY);
 

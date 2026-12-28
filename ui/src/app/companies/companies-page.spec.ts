@@ -53,6 +53,7 @@ describe('CompaniesPage', () => {
   let element: HTMLElement;
   let vacancies: object;
   let vacanciesDown = false;
+  let runs: object[] = [];
 
   async function open(
     url: string,
@@ -85,6 +86,9 @@ describe('CompaniesPage', () => {
         if (vacanciesDown) flushProblem(request, 503, 'Down');
         else request.flush(vacancies);
       });
+    http
+      .match((request) => request.url === '/api/runs')
+      .forEach((request) => request.flush({ items: runs }));
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
@@ -93,8 +97,9 @@ describe('CompaniesPage', () => {
 
   afterEach(() => {
     vacanciesDown = false;
+    runs = [];
     Element.prototype.scrollIntoView = scrollIntoView;
-    http.match((request) => request.url === '/api/vacancies');
+    http.match((request) => request.url === '/api/vacancies' || request.url === '/api/runs');
     http.verify();
   });
 
@@ -202,6 +207,19 @@ describe('CompaniesPage', () => {
     await render();
     expect(names()).toEqual(['Rotsee Mobility']);
   });
+
+  it.each([
+    ['web_search_unavailable', 'the key gives no web search'],
+    [null, 'No brief yet'],
+  ])(
+    'says why a company has no brief after a run whose briefs ended with %s',
+    async (problem, words) => {
+      runs = [{ builtIn: { briefs: 0, tasks: [{ task: 'company_briefs', problem }] } }];
+      await open('/companies?id=c2');
+
+      expect(element.querySelector('app-company-card')?.textContent).toContain(words);
+    },
+  );
 
   it('shows the selected company with its brief and saves its marks', async () => {
     await open('/companies?id=c1');

@@ -212,6 +212,10 @@ public final class E2eServer {
                         data.addBriefSources();
                         return ServerResponse.noContent().build();
                     })
+                    .POST("/e2e/brief-suggestions", request -> {
+                        data.addBriefSuggestions();
+                        return ServerResponse.noContent().build();
+                    })
                     .POST("/e2e/filter-batch", request -> {
                         filterBatch.seed();
                         return ServerResponse.noContent().build();

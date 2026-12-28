@@ -196,6 +196,8 @@
           <app-company-card
             [brief]="company.shortBrief?.text ?? null"
             [sources]="company.shortBrief?.sources ?? []"
+            [suggestions]="company.shortBrief?.searchSuggestions ?? []"
+            [missing]="briefMissing()"
             [reviews]="reviews()"
             [interviewStyle]="company.interviewStyle === 'unknown' ? null : company.interviewStyle"
           />

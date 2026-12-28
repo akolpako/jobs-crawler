@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
@@ -519,6 +520,22 @@ final class E2eData {
                 .toList();
         companies.update(payments.withFindings(
                 new Briefs(new Brief(PAYMENTS_BRIEF, CHECKED_AT, pages), null),
+                payments.redFlags(),
+                payments.rating(),
+                payments.interviewStyle()));
+    }
+
+    /** Gives the brief of Helvetic Payments the pages and the search suggestions of a brief of Gemini. */
+    void addBriefSuggestions() {
+        Company payments = companies.findAll().stream()
+                .filter(company -> company.name().equals("Helvetic Payments AG"))
+                .findFirst()
+                .orElseThrow();
+        List<Company.WebPage> pages =
+                List.of(new Company.WebPage("https://www.example.com/helvetic-payments", "Helvetic Payments"));
+        companies.update(payments.withFindings(
+                new Briefs(
+                        new Brief(PAYMENTS_BRIEF, CHECKED_AT, pages, List.of(E2eModelClient.SEARCH_SUGGESTIONS)), null),
                 payments.redFlags(),
                 payments.rating(),
                 payments.interviewStyle()));

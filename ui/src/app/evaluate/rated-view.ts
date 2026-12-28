@@ -244,6 +244,7 @@ export function ratedCounts(
               <app-company-card
                 [brief]="text"
                 [sources]="briefSources()"
+                [suggestions]="briefSuggestions()"
                 [reviews]="reviews()"
                 [interviewStyle]="interview()"
                 short
@@ -426,6 +427,9 @@ export class RatedView {
   );
   protected readonly brief = computed(() => this.companyRead()?.shortBrief?.text || null);
   protected readonly briefSources = computed(() => this.companyRead()?.shortBrief?.sources ?? []);
+  protected readonly briefSuggestions = computed(
+    () => this.companyRead()?.shortBrief?.searchSuggestions ?? [],
+  );
   protected readonly reviews = computed(() =>
     reviewsText(this.t(), this.i18n.formats(), this.companyRead()),
   );

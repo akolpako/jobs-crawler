@@ -675,13 +675,19 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(text(element.querySelector('h1'))).toBe('Where to search?');
     });
 
-    it('asks for a model, not for a key, of a user with a key of another provider', async () => {
-      await onSummary({ chosenMode: 'builtin' }, OPENAI_KEY_ALONE);
+    it.each(['openai', 'gemini'])(
+      'asks for a model, not for a key, of a user with a key of %s only',
+      async (other) => {
+        await onSummary({ chosenMode: 'builtin' }, {
+          ...OPENAI_KEY_ALONE,
+          providers: [NO_PROVIDER_KEY, { ...OPENAI_KEY_ALONE.providers[1], provider: other }],
+        } as ModelOptions);
 
-      expect(problems()[1]).toBe(
-        'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI. · Finish and open Settings → AI',
-      );
-    });
+        expect(problems()[1]).toBe(
+          'The built-in evaluation will not start yet: once the setup ends, choose a model for each task in Settings → AI. · Finish and open Settings → AI',
+        );
+      },
+    );
 
     it('ends Onboarding and opens Settings → AI, where the models are chosen', async () => {
       await onSummary({ chosenMode: 'builtin' }, OPENAI_KEY_ALONE);

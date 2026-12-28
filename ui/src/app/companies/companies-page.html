@@ -114,13 +114,20 @@
         <app-company-card
           [brief]="company.shortBrief?.text ?? null"
           [sources]="company.shortBrief?.sources ?? []"
+          [suggestions]="company.shortBrief?.searchSuggestions ?? []"
+          [missing]="briefMissing()"
           [reviews]="reviews()"
           [interviewStyle]="company.interviewStyle === 'unknown' ? null : company.interviewStyle"
         />
         @if (company.fullBrief; as full) {
           <details>
             <summary>{{ t().companies.fullBrief(day(full.checkedAt)) }}</summary>
-            <app-company-card class="full" [brief]="full.text" [sources]="full.sources" />
+            <app-company-card
+              class="full"
+              [brief]="full.text"
+              [sources]="full.sources"
+              [suggestions]="full.searchSuggestions"
+            />
           </details>
         }
         @for (flag of company.redFlags; track $index) {

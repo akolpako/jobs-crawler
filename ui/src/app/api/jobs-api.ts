@@ -364,6 +364,13 @@ export class JobsApi {
     return httpResource<RunPage>(() => ({ url: '/api/runs', params: { stage, page: 0 } }));
   }
 
+  /** The records of the built-in evaluation, latest first; nothing is read while they are not asked for. */
+  builtInRuns(asked: () => boolean) {
+    return httpResource<RunPage>(() =>
+      asked() ? { url: '/api/runs', params: { stage: 'evaluate', page: 0 } } : undefined,
+    );
+  }
+
   review() {
     return httpResource<Review>(() => '/api/review');
   }

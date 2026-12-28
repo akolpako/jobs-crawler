@@ -14,6 +14,7 @@ import { Title } from '@angular/platform-browser';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
+import { briefsLackWebSearch } from '../api/briefs-off';
 import { keyLabel } from '../shared/key-label';
 import { DuplicateLink, StatusDecision, VacancyDetail } from '../api/vacancy';
 import { WATCH_LIST } from '../api/review';
@@ -144,6 +145,15 @@ export class VacancyPage {
     () => [this.company],
   );
   protected readonly related = this.api.related(() => this.id());
+  private readonly evaluations = this.api.builtInRuns(
+    () => this.companyData()?.shortBrief === null,
+  );
+  /** Why a company has no brief; `null` when nothing stopped one, or the runs cannot be read. */
+  protected readonly briefMissing = computed(() =>
+    this.evaluations.hasValue() && briefsLackWebSearch(this.evaluations.value().items)
+      ? this.t().shared.companyCard.noWebSearch
+      : null,
+  );
   /** The vacancy this one is merged into; `null` unless it is merged. */
   private readonly primary = this.api.vacancy(() => this.loaded()?.mergedInto ?? null);
   private readonly duplicateLog = this.api.duplicateDecisions(() => ({ vacancyId: this.id() }));

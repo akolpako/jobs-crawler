@@ -65,6 +65,9 @@ interface Result {
           <a [href]="console().url" target="_blank" rel="noopener noreferrer">{{
             console().name
           }}</a>. {{ w().stays }}
+          @if (provider().provider === 'gemini') {
+            {{ w().freeTier }}
+          }
         </p>
         <p class="res" id="provider-result" role="status" [class.bad]="shown()?.bad">
           {{ shown()?.text }}

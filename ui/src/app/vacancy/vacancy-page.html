@@ -185,7 +185,7 @@
         </section>
       }
 
-      @if (companyData(); as company) {
+      @if (companyShown(); as company) {
         @for (flag of redFlags(); track $index) {
           <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
         }
@@ -196,6 +196,8 @@
           <app-company-card
             [brief]="company.shortBrief?.text ?? null"
             [sources]="company.shortBrief?.sources ?? []"
+            [suggestions]="company.shortBrief?.searchSuggestions ?? []"
+            [missing]="briefMissing()"
             [reviews]="reviews()"
             [interviewStyle]="company.interviewStyle === 'unknown' ? null : company.interviewStyle"
           />

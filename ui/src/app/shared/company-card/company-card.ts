@@ -5,6 +5,7 @@ import { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
 import { BriefSource, BriefSources } from './brief-sources';
 import { briefBlocks, splitLead } from './brief-text';
+import { SearchSuggestions } from './search-suggestions';
 
 /** How a company interviews, as the API keys it. */
 export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
@@ -12,11 +13,12 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
  * exists. Markdown signs are not shown. `short` shows its first sentence and the known facts, the rest behind one
- * disclosure. The sources stand under the whole text: behind that disclosure where there is one.
+ * disclosure. The sources stand under the whole text: behind that disclosure where there is one. The search suggestions
+ * of the brief are never behind it.
  */
 @Component({
   selector: 'app-company-card',
-  imports: [BriefSources, More, NgTemplateOutlet],
+  imports: [BriefSources, More, NgTemplateOutlet, SearchSuggestions],
   template: `
     <ng-template #text let-blocks>
       @for (block of blocks; track $index) {
@@ -58,8 +60,9 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
         } @else {
           <app-brief-sources [sources]="sources()" />
         }
+        <app-search-suggestions [suggestions]="suggestions()" />
       } @else {
-        <p class="none">{{ t().shared.companyCard.none }}</p>
+        <p class="none">{{ missing() ?? t().shared.companyCard.none }}</p>
       }
     </div>
   `,
@@ -110,6 +113,10 @@ export class CompanyCard {
   readonly brief = input.required<string | null>();
   /** The web pages the brief was written from; empty when none are kept. */
   readonly sources = input<readonly BriefSource[]>([]);
+  /** The HTML of the search suggestions of the brief; empty when its provider gives none. */
+  readonly suggestions = input<readonly string[]>([]);
+  /** Why there is no brief, where something stopped it; `null` shows that one is written later. */
+  readonly missing = input<string | null>(null);
   /** Headcount; `null` when unknown. */
   readonly size = input<string | null>(null);
   /** Reviews in short; `null` when unknown. */

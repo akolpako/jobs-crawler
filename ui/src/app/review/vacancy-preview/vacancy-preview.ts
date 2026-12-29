@@ -232,6 +232,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <app-company-card
             [brief]="text"
             [sources]="briefSources()"
+            [suggestions]="briefSuggestions()"
             [reviews]="reviews()"
             [interviewStyle]="interview()"
             short
@@ -490,6 +491,9 @@ export class VacancyPreview {
   /** The short brief of the company; without one the pane has no company section. */
   protected readonly brief = computed(() => this.company()?.shortBrief?.text || null);
   protected readonly briefSources = computed(() => this.company()?.shortBrief?.sources ?? []);
+  protected readonly briefSuggestions = computed(
+    () => this.company()?.shortBrief?.searchSuggestions ?? [],
+  );
   protected readonly reviews = computed(() =>
     reviewsText(this.t(), this.i18n.formats(), this.company()),
   );

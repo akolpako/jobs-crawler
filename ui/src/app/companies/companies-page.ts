@@ -14,6 +14,7 @@ import {
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
+import { briefsLackWebSearch } from '../api/briefs-off';
 import { Company, logoAddress } from '../api/company';
 import { isProblemOfType, NAME_TAKEN, problemMessage } from '../api/problem';
 import { shortDay } from '../review/review-view';
@@ -128,6 +129,16 @@ export class CompaniesPage implements HasUnsavedChanges {
   readonly id = input<string>();
 
   protected readonly companies = this.api.companies();
+  /** Read once for the page as soon as a company has no brief, so that choosing another one reads nothing. */
+  private readonly evaluations = this.api.builtInRuns(() =>
+    this.listed().some((company) => company.shortBrief === null),
+  );
+  /** Why a company has no brief; `null` when nothing stopped one, or the runs cannot be read. */
+  protected readonly briefMissing = computed(() =>
+    this.evaluations.hasValue() && briefsLackWebSearch(this.evaluations.value().items)
+      ? this.t().shared.companyCard.noWebSearch
+      : null,
+  );
   /** The companies read; none while the list cannot be read, whose error the page shows instead. */
   private readonly listed = computed(() =>
     this.companies.hasValue() ? this.companies.value() : [],
@@ -195,6 +206,13 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly selected = computed(
     () => this.listed().find((company) => company.id === this.current()) ?? null,
   );
+
+  /** The company the pane draws: one without a brief waits for the reason, so that no text changes once drawn. */
+  protected readonly detail = computed(() => {
+    const company = this.selected();
+    const read = this.evaluations.hasValue() || this.evaluations.error() !== undefined;
+    return company?.shortBrief === null && !read ? null : company;
+  });
 
   protected readonly vacancies = this.api.companyVacancies(() => this.selected()?.id ?? null);
   protected readonly vacancyColumns = computed<readonly Column[]>(() => {

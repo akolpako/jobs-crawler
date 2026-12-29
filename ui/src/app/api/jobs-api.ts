@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Service, inject } from '@angular/core';
+import { Service, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   Application,
@@ -362,6 +362,15 @@ export class JobsApi {
   /** Records of one evaluation stage, latest first: `filter` and `rating` of the agent, `evaluate` of the built-in run. */
   evaluationRuns(stage: 'filter' | 'rating' | 'evaluate') {
     return httpResource<RunPage>(() => ({ url: '/api/runs', params: { stage, page: 0 } }));
+  }
+
+  /** The records of the built-in evaluation, latest first; nothing is read while they are not asked for. */
+  builtInRuns(asked: () => boolean) {
+    // A new request drops the runs already read, so only a change of the answer makes one.
+    const wanted = computed(asked);
+    return httpResource<RunPage>(() =>
+      wanted() ? { url: '/api/runs', params: { stage: 'evaluate', page: 0 } } : undefined,
+    );
   }
 
   review() {

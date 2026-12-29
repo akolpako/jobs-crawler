@@ -171,4 +171,28 @@ describe('CompanyCard', () => {
     expect(element.querySelector('ul')).toBeNull();
     expect(element.querySelector('dl')).toBeNull();
   });
+
+  it.each([
+    ['the full brief', 'Payments. About 900 people.', false],
+    ['a short brief with a rest, outside More on the company', 'Payments. 900 people.', true],
+  ])('shows the search suggestions of %s', (_, brief, short) => {
+    const fixture = TestBed.createComponent(CompanyCard);
+    fixture.componentRef.setInput('brief', brief);
+    fixture.componentRef.setInput('short', short);
+    fixture.componentRef.setInput('suggestions', ['<p>chip</p>']);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelectorAll('iframe')).toHaveLength(1);
+    expect(element.querySelector('app-more iframe')).toBeNull();
+  });
+
+  it('says why there is no brief where something stopped it', () => {
+    const fixture = TestBed.createComponent(CompanyCard);
+    fixture.componentRef.setInput('brief', null);
+    fixture.componentRef.setInput('missing', 'No web search.');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent.trim()).toBe('No web search.');
+  });
 });

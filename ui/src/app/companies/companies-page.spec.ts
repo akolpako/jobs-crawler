@@ -53,6 +53,8 @@ describe('CompaniesPage', () => {
   let element: HTMLElement;
   let vacancies: object;
   let vacanciesDown = false;
+  let runs: object[] = [];
+  let runsPending = false;
 
   async function open(
     url: string,
@@ -85,7 +87,12 @@ describe('CompaniesPage', () => {
         if (vacanciesDown) flushProblem(request, 503, 'Down');
         else request.flush(vacancies);
       });
-    await harness.fixture.whenStable();
+    if (!runsPending) {
+      http
+        .match((request) => request.url === '/api/runs')
+        .forEach((request) => request.flush({ items: runs }));
+    }
+    if (!runsPending) await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
@@ -93,8 +100,10 @@ describe('CompaniesPage', () => {
 
   afterEach(() => {
     vacanciesDown = false;
+    runs = [];
+    runsPending = false;
     Element.prototype.scrollIntoView = scrollIntoView;
-    http.match((request) => request.url === '/api/vacancies');
+    http.match((request) => request.url === '/api/vacancies' || request.url === '/api/runs');
     http.verify();
   });
 
@@ -201,6 +210,46 @@ describe('CompaniesPage', () => {
     search.dispatchEvent(new Event('input'));
     await render();
     expect(names()).toEqual(['Rotsee Mobility']);
+  });
+
+  it.each([
+    ['web_search_unavailable', 'the key gives no web search'],
+    [null, 'No brief yet'],
+  ])(
+    'says why a company has no brief after a run whose briefs ended with %s',
+    async (problem, words) => {
+      runs = [{ builtIn: { briefs: 0, tasks: [{ task: 'company_briefs', problem }] } }];
+      await open('/companies?id=c2');
+
+      expect(element.querySelector('app-company-card')?.textContent).toContain(words);
+    },
+  );
+
+  it('draws a company without a brief only once the reason is read', async () => {
+    runsPending = true;
+    await open('/companies?id=c2');
+
+    expect(element.querySelector('app-company-card')).toBeNull();
+    expect(element.querySelector('.pane-empty')).toBeNull();
+
+    runsPending = false;
+    await render();
+
+    expect(element.querySelector('app-company-card')?.textContent).toContain('No brief yet');
+  });
+
+  it('keeps a company without a brief and the runs it read through a save', async () => {
+    await open('/companies?id=c2');
+    const form = element.querySelector('form[aria-label="Your marks of the company"]');
+
+    (form?.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c2' }));
+    put.flush({ ...COMPANIES[1], version: 2 });
+    TestBed.tick();
+    http.expectNone((request) => request.url === '/api/runs');
+    await render();
+
+    expect(element.querySelector('form[aria-label="Your marks of the company"]')).toBe(form);
   });
 
   it('shows the selected company with its brief and saves its marks', async () => {

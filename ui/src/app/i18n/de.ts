@@ -328,6 +328,8 @@ export const de: Catalog = {
         title: (provider: string) => `${provider} einrichten`,
         createAt: 'Schlüssel erstellen:',
         stays: 'Der Schlüssel bleibt auf diesem Server: nie wieder angezeigt, nie exportiert.',
+        freeTier:
+          'Im kostenlosen Tarif nutzt Google, was Sie senden, um seine Produkte zu verbessern.',
         rejected: (provider: string) => `${provider} hat den Schlüssel abgelehnt.`,
         nothingSaved: 'Es wurde nichts gespeichert.',
         notAnswered: (provider: string) => `${provider} hat nicht geantwortet.`,
@@ -1280,6 +1282,9 @@ export const de: Catalog = {
       reviews: 'Bewertungen',
       interviews: 'Vorstellungsgespräche',
       sources: 'Quellen',
+      suggestions: 'Suchvorschläge',
+      noWebSearch:
+        'Kein Steckbrief: Die letzte integrierte Bewertung hat keine geschrieben, weil der Schlüssel keine Websuche erlaubt.',
       moreSources: (n: number) => `Weitere Quellen: ${n}`,
     },
     bands: { green: 'Grün', yellow: 'Gelb', red: 'Rot' },

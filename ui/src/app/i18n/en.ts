@@ -332,6 +332,7 @@ export const en = {
         title: (provider: string) => `Set up ${provider}`,
         createAt: 'Create one at',
         stays: 'The key stays on this server: never shown again, never exported.',
+        freeTier: 'On the free tier Google uses what you send to improve its products.',
         rejected: (provider: string) => `${provider} rejected the key.`,
         nothingSaved: 'Nothing is saved.',
         notAnswered: (provider: string) => `${provider} did not answer.`,
@@ -1303,6 +1304,9 @@ export const en = {
       reviews: 'Reviews',
       interviews: 'Interviews',
       sources: 'Sources',
+      suggestions: 'Search suggestions',
+      noWebSearch:
+        'No brief: the last built-in evaluation wrote none, because the key gives no web search.',
       moreSources: (n: number) => (n === 1 ? '1 more source' : `${n} more sources`),
     },
     /** The groups of the score, by their key. */
